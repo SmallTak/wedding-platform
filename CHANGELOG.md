@@ -3,6 +3,24 @@
 本文件按时间倒序记录项目实现、验证与部署结果。每次代码、数据库、配置或线上状态变化时，
 必须与 `docs/开发交接.md` 在同一提交更新。禁止记录数据库密码、JWT 密钥、证书私钥或长期账号密码。
 
+## 2026-07-29
+
+### 后端 systemd 自动重启策略调整
+
+- 将 `wedding-platform.service` 的 `Restart` 从 `always` 改为 `no`，保留开机自启，但手动
+  kill 后端 Java 进程后不再由 systemd 自动拉起。
+- 已同步更新仓库 systemd 模板和当前机器 `/etc/systemd/system/wedding-platform.service`。
+- 提交前复核发现后端服务因进程被 `KILL` 处于 `failed`；已执行
+  `systemctl start wedding-platform` 恢复服务。
+- 验证：`systemd-analyze verify deploy/systemd/wedding-platform.service` 和 `git diff --check`
+  通过。
+- 验证：通过
+  `systemctl show wedding-platform -p Restart -p ActiveState -p SubState -p ExecMainPID -p UnitFileState`
+  确认 `Restart=no`，服务为 `active/running`，开机自启状态为 `enabled`。
+- 验证：启动日志确认生产 Flyway 当前版本为 `V15`，无新增迁移执行。
+- 部署：仅调整 systemd 配置并手动恢复后端服务，未发布后端 JAR、官网、工作台、Nginx 配置或
+  数据库迁移；生产应用仍运行 2026-07-21 版本，生产 schema 保持 `V15`。
+
 ## 2026-07-21
 
 ### 作品图片上传限制提升至 50 MB
