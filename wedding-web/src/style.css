@@ -917,7 +917,7 @@ textarea:focus-visible {
   min-height: 126px;
   padding: 28px clamp(22px, 4vw, 72px);
   display: grid;
-  grid-template-columns: 1fr 1fr auto auto;
+  grid-template-columns: 1fr 1fr auto auto auto;
   align-items: center;
   gap: 30px;
   border-top: 1px solid var(--line);
@@ -945,6 +945,15 @@ textarea:focus-visible {
 
 .service-status i.online {
   background: #4d795b;
+}
+
+.site-icp {
+  font-size: 11px;
+  color: #9e9b95;
+  transition: color 180ms;
+}
+.site-icp:hover {
+  color: var(--ink);
 }
 
 /* Collection detail and reviews */

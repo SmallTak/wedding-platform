@@ -543,6 +543,7 @@ function formatDate(value) {
       <BrandLogo />
       <p>东方婚礼影像与美学记录</p>
       <span>© 2026 糖诗·美学</span>
+      <a class="site-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026046322号</a>
       <span class="service-status">
         <i :class="{ online: serviceOnline }"></i>
         {{ serviceOnline ? '服务在线' : '服务维护中' }}
