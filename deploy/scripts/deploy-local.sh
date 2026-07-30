@@ -8,8 +8,8 @@ APP_GROUP="${APP_GROUP:-games}"
 SERVICE_NAME="${SERVICE_NAME:-wedding-platform}"
 ENV_FILE="${ENV_FILE:-/etc/wedding-platform/wedding-platform.env}"
 NGINX_BIN="${NGINX_BIN:-/usr/local/nginx/sbin/nginx}"
-NGINX_CONF="${NGINX_CONF:-/usr/local/nginx/conf/conf.d/photo.shop-hz.top.conf}"
-PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://photo.shop-hz.top}"
+NGINX_CONF="${NGINX_CONF:-/usr/local/nginx/conf/conf.d/vlinkbox.cn.conf}"
+PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://vlinkbox.cn}"
 LOCAL_HEALTH_URL="${LOCAL_HEALTH_URL:-http://127.0.0.1:8080/api/public/status}"
 SKIP_TEST="${SKIP_TEST:-0}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
@@ -201,7 +201,7 @@ if [[ "$DEPLOY_NGINX" == "1" ]]; then
     printf '[wedding-platform] nginx binary not found: %s\n' "$NGINX_BIN" >&2
     false
   }
-  install -o root -g root -m 0644 "$ROOT_DIR/deploy/nginx/photo.shop-hz.top.conf" "$NGINX_CONF"
+  install -o root -g root -m 0644 "$ROOT_DIR/deploy/nginx/vlinkbox.cn.conf" "$NGINX_CONF"
   "$NGINX_BIN" -t
 fi
 

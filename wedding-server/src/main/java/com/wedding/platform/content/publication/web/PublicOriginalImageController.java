@@ -41,8 +41,8 @@ public class PublicOriginalImageController {
     private static final Set<String> ALLOWED_REFERER_HOSTS = Set.of(
             "localhost",
             "127.0.0.1",
-            "photo.shop-hz.top",
-            "www.photo.shop-hz.top"
+            "vlinkbox.cn",
+            "www.vlinkbox.cn"
     );
 
     private final Path storageRoot;

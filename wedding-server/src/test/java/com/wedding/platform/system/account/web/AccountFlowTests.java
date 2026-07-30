@@ -177,7 +177,7 @@ class AccountFlowTests {
     @Test
     void loginAcceptsProductionOrigin() throws Exception {
         mockMvc.perform(post("/api/auth/login")
-                        .header("Origin", "https://photo.shop-hz.top")
+                        .header("Origin", "https://vlinkbox.cn")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mobile\":\"" + ADMIN_MOBILE + "\",\"password\":\"" + ADMIN_PASSWORD + "\"}"))
                 .andExpect(status().isOk())

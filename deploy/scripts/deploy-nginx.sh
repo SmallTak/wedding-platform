@@ -3,9 +3,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TARGET_HOST="${TARGET_HOST:-iot}"
-TLS_CERT_FILE="${TLS_CERT_FILE:-$HOME/Downloads/26141245_photo.shop-hz.top_nginx/photo.shop-hz.top.pem}"
-TLS_KEY_FILE="${TLS_KEY_FILE:-$HOME/Downloads/26141245_photo.shop-hz.top_nginx/photo.shop-hz.top.key}"
-TLS_ARCHIVE="${TLS_ARCHIVE:-$HOME/Downloads/26141245_photo.shop-hz.top_nginx.zip}"
+TLS_CERT_FILE="${TLS_CERT_FILE:-$HOME/Downloads/26141245_vlinkbox.cn_nginx/vlinkbox.cn.pem}"
+TLS_KEY_FILE="${TLS_KEY_FILE:-$HOME/Downloads/26141245_vlinkbox.cn_nginx/vlinkbox.cn.key}"
+TLS_ARCHIVE="${TLS_ARCHIVE:-$HOME/Downloads/26141245_vlinkbox.cn_nginx.zip}"
 DRY_RUN="${DRY_RUN:-0}"
 
 require_cmd() {
@@ -46,8 +46,8 @@ openssl x509 -in "$TEMP_DIR/fullchain.pem" -noout -checkend 86400 >/dev/null || 
 if ! openssl x509 -in "$TEMP_DIR/fullchain.pem" -noout -checkend 1209600 >/dev/null; then
   printf '[wedding-platform] warning: certificate expires within 14 days\n' >&2
 fi
-openssl x509 -in "$TEMP_DIR/fullchain.pem" -noout -ext subjectAltName | grep -q 'DNS:photo.shop-hz.top' || {
-  printf '[wedding-platform] certificate does not cover photo.shop-hz.top\n' >&2
+openssl x509 -in "$TEMP_DIR/fullchain.pem" -noout -ext subjectAltName | grep -q 'DNS:vlinkbox.cn' || {
+  printf '[wedding-platform] certificate does not cover vlinkbox.cn\n' >&2
   exit 1
 }
 
@@ -58,7 +58,7 @@ private_public_key="$(openssl pkey -in "$TEMP_DIR/privkey.pem" -pubout -outform 
   exit 1
 }
 
-install -m 0644 "$ROOT_DIR/deploy/nginx/photo.shop-hz.top.conf" "$TEMP_DIR/photo.shop-hz.top.conf"
+install -m 0644 "$ROOT_DIR/deploy/nginx/vlinkbox.cn.conf" "$TEMP_DIR/vlinkbox.cn.conf"
 install -m 0755 "$ROOT_DIR/deploy/scripts/install-nginx-assets.sh" "$TEMP_DIR/install-nginx-assets.sh"
 
 if [[ "$DRY_RUN" == "1" ]]; then
@@ -69,5 +69,5 @@ fi
 
 printf '[wedding-platform] uploading HTTPS assets to %s\n' "$TARGET_HOST"
 ssh "$TARGET_HOST" "rm -rf /tmp/wedding-platform-nginx && install -d -m 0700 /tmp/wedding-platform-nginx"
-rsync -a "$TEMP_DIR/fullchain.pem" "$TEMP_DIR/privkey.pem" "$TEMP_DIR/photo.shop-hz.top.conf" "$TEMP_DIR/install-nginx-assets.sh" "$TARGET_HOST:/tmp/wedding-platform-nginx/"
+rsync -a "$TEMP_DIR/fullchain.pem" "$TEMP_DIR/privkey.pem" "$TEMP_DIR/vlinkbox.cn.conf" "$TEMP_DIR/install-nginx-assets.sh" "$TARGET_HOST:/tmp/wedding-platform-nginx/"
 ssh "$TARGET_HOST" "bash /tmp/wedding-platform-nginx/install-nginx-assets.sh"

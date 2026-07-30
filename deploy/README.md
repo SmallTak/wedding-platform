@@ -38,9 +38,9 @@ STORAGE_ROOT=/home/apps/wedding-platform/storage
 - 后端端口：`8080`，只由 Nginx 反向代理。
 - systemd 服务：`wedding-platform.service`。
 - Nginx：`/usr/local/nginx/sbin/nginx`。
-- Nginx 站点配置：`/usr/local/nginx/conf/conf.d/photo.shop-hz.top.conf`。
-- 证书目录：`/usr/local/nginx/conf/ssl/photo.shop-hz.top`。
-- 域名：`photo.shop-hz.top`，`www.photo.shop-hz.top` 跳转到主域名。
+- Nginx 站点配置：`/usr/local/nginx/conf/conf.d/vlinkbox.cn.conf`。
+- 证书目录：`/usr/local/nginx/conf/ssl/vlinkbox.cn`。
+- 域名：`vlinkbox.cn`，`www.vlinkbox.cn` 跳转到主域名。
 - MySQL：复用参考项目所在实例，独立使用 `wedding_platform` schema 和 `wedding_app` 用户。
 
 iot 服务器只有 JDK 17，因此项目以 Java 17 为生产目标编译。
@@ -48,21 +48,21 @@ iot 服务器只有 JDK 17，因此项目以 Java 17 为生产目标编译。
 阿里云 DNS 当前已配置主域名：
 
 ```text
-photo.shop-hz.top      A      47.104.21.68
+vlinkbox.cn      A      47.104.21.68
 ```
 
-`www.photo.shop-hz.top` 证书已覆盖，但只有在需要该别名时才需要额外添加同 IP 的 A 记录。
+`www.vlinkbox.cn` 证书已覆盖，但只有在需要该别名时才需要额外添加同 IP 的 A 记录。
 
 ## 证书
 
 证书和私钥保留在工作站，不提交 Git。默认读取：
 
 ```text
-~/Downloads/26141245_photo.shop-hz.top_nginx/photo.shop-hz.top.pem
-~/Downloads/26141245_photo.shop-hz.top_nginx/photo.shop-hz.top.key
+~/Downloads/26141245_vlinkbox.cn_nginx/vlinkbox.cn.pem
+~/Downloads/26141245_vlinkbox.cn_nginx/vlinkbox.cn.key
 ```
 
-如果原始文件不存在，脚本会回退读取下载目录下的 `26141245_photo.shop-hz.top_nginx.zip`。
+如果原始文件不存在，脚本会回退读取下载目录下的 `26141245_vlinkbox.cn_nginx.zip`。
 部署前会检查有效期、域名和公私钥是否匹配。远端私钥权限固定为 `0600`。
 
 只校验证书和部署输入，不修改服务器：
@@ -119,9 +119,9 @@ SKIP_TEST=1 SKIP_BUILD=1 sudo ./deploy/scripts/deploy-local.sh
 ```bash
 ssh iot 'systemctl status wedding-platform --no-pager'
 ssh iot '/usr/local/nginx/sbin/nginx -t'
-curl -I http://photo.shop-hz.top/
-curl -I https://photo.shop-hz.top/
-curl https://photo.shop-hz.top/api/public/status
+curl -I http://vlinkbox.cn/
+curl -I https://vlinkbox.cn/
+curl https://vlinkbox.cn/api/public/status
 ```
 
 截至 2026-07-21，生产服务、HTTPS、主域名解析、登录接口、审核中心、密码访问、客户中心、
