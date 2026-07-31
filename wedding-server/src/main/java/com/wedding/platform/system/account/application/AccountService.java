@@ -3,6 +3,7 @@ package com.wedding.platform.system.account.application;
 import com.wedding.platform.platform.audit.AuditLogService;
 import com.wedding.platform.platform.security.JwtService;
 import com.wedding.platform.platform.web.ApiException;
+import com.wedding.platform.operations.site.application.HomepageCache;
 import com.wedding.platform.system.account.persistence.entity.CreatorProfile;
 import com.wedding.platform.system.account.persistence.entity.CustomerProfile;
 import com.wedding.platform.system.account.persistence.entity.ProfessionalRole;
@@ -39,6 +40,7 @@ public class AccountService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuditLogService auditLogService;
+    private final HomepageCache homepageCache;
 
     public AccountService(
             SystemUserRepository userRepository,
@@ -49,7 +51,8 @@ public class AccountService {
             PermissionRepository permissionRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            HomepageCache homepageCache
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -60,6 +63,7 @@ public class AccountService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.auditLogService = auditLogService;
+        this.homepageCache = homepageCache;
     }
 
     @Transactional(noRollbackFor = ApiException.class)
@@ -170,6 +174,9 @@ public class AccountService {
         }
         userRepository.saveAndFlush(user);
         auditLogService.record(userId, user.getAccountType(), "ACCOUNT", "UPDATE_PROFILE", "SYS_USER", userId, "Profile completed", null);
+        if ("CREATOR".equals(user.getAccountType())) {
+            homepageCache.invalidateAfterCommit();
+        }
         return toResponse(user, permissions(userId));
     }
 
@@ -262,6 +269,7 @@ public class AccountService {
         user.setAccountStatus(status);
         userRepository.saveAndFlush(user);
         auditLogService.record(operatorId, "ADMIN", "ACCOUNT", "UPDATE_CREATOR_STATUS", "SYS_USER", creatorId, status, ipAddress);
+        homepageCache.invalidateAfterCommit();
         return toResponse(user, permissions(creatorId));
     }
 
@@ -325,6 +333,7 @@ public class AccountService {
         userRepository.saveAndFlush(user);
         auditLogService.record(operatorId, "ADMIN", "ACCOUNT", "DELETE_CREATOR",
                 "SYS_USER", creatorId, "Creator account logically deleted", ipAddress);
+        homepageCache.invalidateAfterCommit();
     }
 
     @Transactional(readOnly = true)

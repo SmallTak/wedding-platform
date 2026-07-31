@@ -15,6 +15,7 @@ import com.wedding.platform.content.shared.ReviewStatus;
 import com.wedding.platform.operations.site.persistence.repository.HomepageCarouselItemRepository;
 import com.wedding.platform.operations.site.persistence.repository.HomepageFeatureRepository;
 import com.wedding.platform.operations.inquiry.persistence.repository.ConsultationLeadRepository;
+import com.wedding.platform.operations.site.application.HomepageCache;
 import com.wedding.platform.system.account.persistence.entity.SystemRole;
 import com.wedding.platform.system.account.persistence.entity.SystemUser;
 import com.wedding.platform.system.account.persistence.repository.SystemRoleRepository;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -39,6 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -79,6 +82,9 @@ class OperationsFlowTests {
     private HomepageCarouselItemRepository homepageCarouselItemRepository;
 
     @Autowired
+    private HomepageCache homepageCache;
+
+    @Autowired
     private ConsultationLeadRepository consultationLeadRepository;
 
     @Autowired
@@ -95,6 +101,7 @@ class OperationsFlowTests {
         creator = ensureAccount(CREATOR_MOBILE, "CREATOR", "Reviewed Creator");
         outsider = ensureAccount(OUTSIDER_MOBILE, "CREATOR", "Outside Creator");
         collection = ensurePublicCollection();
+        homepageCache.invalidate();
     }
 
     @Test
@@ -368,6 +375,15 @@ class OperationsFlowTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("HOMEPAGE_CAROUSEL_DUPLICATE"));
 
+        String staleEtag = mockMvc.perform(get("/api/public/home"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "public, no-cache"))
+                .andExpect(header().exists(HttpHeaders.ETAG))
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        mockMvc.perform(get("/api/public/home")
+                        .header(HttpHeaders.IF_NONE_MATCH, staleEtag))
+                .andExpect(status().isNotModified());
+
         mockMvc.perform(put("/api/admin/site/home/carousel")
                         .header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -386,8 +402,10 @@ class OperationsFlowTests {
                 .andExpect(jsonPath("$.items[0].focalY").value(60))
                 .andExpect(jsonPath("$.items[0].valid").value(true));
 
-        mockMvc.perform(get("/api/public/home"))
+        String refreshedEtag = mockMvc.perform(get("/api/public/home")
+                        .header(HttpHeaders.IF_NONE_MATCH, staleEtag))
                 .andExpect(status().isOk())
+                .andExpect(header().exists(HttpHeaders.ETAG))
                 .andExpect(jsonPath("$.carousel.length()").value(1))
                 .andExpect(jsonPath("$.carousel[0].collectionId").value(fixture.collection().getId()))
                 .andExpect(jsonPath("$.carousel[0].collectionTitle").value("Operations Carousel Collection"))
@@ -397,12 +415,19 @@ class OperationsFlowTests {
                 .andExpect(jsonPath("$.carousel[0].locationText").value("杭州"))
                 .andExpect(jsonPath("$.carousel[0].originalUrl")
                         .value("/api/public/images/photos/" + fixture.photo().getId() + "/original"))
-                .andExpect(jsonPath("$.carousel[0].previewUrl").value("/media/previews/operations-carousel.jpg"));
+                .andExpect(jsonPath("$.carousel[0].previewUrl").value("/media/previews/operations-carousel.jpg"))
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        org.junit.jupiter.api.Assertions.assertNotEquals(staleEtag, refreshedEtag);
+        mockMvc.perform(get("/api/public/home")
+                        .header(HttpHeaders.IF_NONE_MATCH, refreshedEtag))
+                .andExpect(status().isNotModified());
 
         fixture.collection().setVisibility(ContentVisibility.HIDDEN);
         collectionRepository.saveAndFlush(fixture.collection());
+        homepageCache.invalidate();
 
-        mockMvc.perform(get("/api/public/home"))
+        mockMvc.perform(get("/api/public/home")
+                        .header(HttpHeaders.IF_NONE_MATCH, refreshedEtag))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.carousel.length()").value(0));
 
@@ -419,6 +444,7 @@ class OperationsFlowTests {
         restoredCollection = collectionRepository.findById(fixture.collection().getId()).orElseThrow();
         restoredCollection.setCoverPhotoId(null);
         collectionRepository.saveAndFlush(restoredCollection);
+        homepageCache.invalidate();
 
         mockMvc.perform(get("/api/public/home"))
                 .andExpect(status().isOk())

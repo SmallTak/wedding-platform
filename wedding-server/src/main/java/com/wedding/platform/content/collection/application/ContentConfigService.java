@@ -7,6 +7,7 @@ import com.wedding.platform.content.collection.persistence.repository.ContentCat
 import com.wedding.platform.content.collection.persistence.repository.ContentTagRepository;
 import com.wedding.platform.content.collection.persistence.repository.WorkCollectionRepository;
 import com.wedding.platform.content.collection.web.ContentConfigDtos;
+import com.wedding.platform.operations.site.application.HomepageCache;
 import com.wedding.platform.platform.audit.AuditLogService;
 import com.wedding.platform.platform.web.ApiException;
 import com.wedding.platform.system.account.persistence.entity.SystemUser;
@@ -28,6 +29,7 @@ public class ContentConfigService {
     private final CollectionTagRepository collectionTagRepository;
     private final SystemUserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final HomepageCache homepageCache;
 
     public ContentConfigService(
             ContentCategoryRepository categoryRepository,
@@ -35,7 +37,8 @@ public class ContentConfigService {
             WorkCollectionRepository collectionRepository,
             CollectionTagRepository collectionTagRepository,
             SystemUserRepository userRepository,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            HomepageCache homepageCache
     ) {
         this.categoryRepository = categoryRepository;
         this.tagRepository = tagRepository;
@@ -43,6 +46,7 @@ public class ContentConfigService {
         this.collectionTagRepository = collectionTagRepository;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
+        this.homepageCache = homepageCache;
     }
 
     @Transactional(readOnly = true)
@@ -74,6 +78,7 @@ public class ContentConfigService {
 
         auditLogService.record(operatorId, actor.getAccountType(), "CONTENT_CONFIG", "CREATE_CATEGORY",
                 "CONTENT_CATEGORY", category.getId(), "Content category created", ipAddress);
+        homepageCache.invalidateAfterCommit();
         return toResponse(category);
     }
 
@@ -101,6 +106,7 @@ public class ContentConfigService {
 
         auditLogService.record(operatorId, actor.getAccountType(), "CONTENT_CONFIG", "UPDATE_CATEGORY",
                 "CONTENT_CATEGORY", categoryId, "Content category updated", ipAddress);
+        homepageCache.invalidateAfterCommit();
         return toResponse(category);
     }
 
@@ -128,6 +134,7 @@ public class ContentConfigService {
         categoryRepository.saveAndFlush(category);
         auditLogService.record(operatorId, actor.getAccountType(), "CONTENT_CONFIG", "DELETE_CATEGORY",
                 "CONTENT_CATEGORY", categoryId, "Content category logically deleted", ipAddress);
+        homepageCache.invalidateAfterCommit();
     }
 
     @Transactional(readOnly = true)
@@ -158,6 +165,7 @@ public class ContentConfigService {
 
         auditLogService.record(operatorId, actor.getAccountType(), "CONTENT_CONFIG", "CREATE_TAG",
                 "CONTENT_TAG", tag.getId(), "Content tag created", ipAddress);
+        homepageCache.invalidateAfterCommit();
         return toResponse(tag);
     }
 
@@ -184,6 +192,7 @@ public class ContentConfigService {
 
         auditLogService.record(operatorId, actor.getAccountType(), "CONTENT_CONFIG", "UPDATE_TAG",
                 "CONTENT_TAG", tagId, "Content tag updated", ipAddress);
+        homepageCache.invalidateAfterCommit();
         return toResponse(tag);
     }
 
@@ -211,6 +220,7 @@ public class ContentConfigService {
         tagRepository.saveAndFlush(tag);
         auditLogService.record(operatorId, actor.getAccountType(), "CONTENT_CONFIG", "DELETE_TAG",
                 "CONTENT_TAG", tagId, "Content tag logically deleted", ipAddress);
+        homepageCache.invalidateAfterCommit();
     }
 
     private SystemUser requireAdmin(Long userId) {

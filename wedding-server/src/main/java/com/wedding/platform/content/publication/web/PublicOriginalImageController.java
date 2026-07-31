@@ -31,6 +31,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -88,8 +89,18 @@ public class PublicOriginalImageController {
                 .filter(item -> "SUCCESS".equals(item.getProcessStatus()))
                 .orElseThrow(() -> notFound());
         Resource resource = originalResource(brandedPathResolver.relativePath(asset.getOriginalPath()));
+        String eTag = imageETag(photo, asset, resource);
+        if (eTagMatches(request.getHeader(HttpHeaders.IF_NONE_MATCH), eTag)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
+                    .eTag(eTag)
+                    .header(HttpHeaders.VARY, "Referer")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .build();
+        }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
+                .eTag(eTag)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
                 .header(HttpHeaders.VARY, "Referer")
                 .header("X-Content-Type-Options", "nosniff")
@@ -149,6 +160,28 @@ public class PublicOriginalImageController {
         } catch (MalformedURLException exception) {
             throw notFound();
         }
+    }
+
+    private String imageETag(CollectionPhoto photo, MediaAsset asset, Resource resource) {
+        try {
+            return "\"photo-" + photo.getId()
+                    + "-" + asset.getId()
+                    + "-" + asset.getChecksum()
+                    + "-" + resource.contentLength()
+                    + "-" + resource.lastModified()
+                    + "\"";
+        } catch (Exception exception) {
+            return "\"photo-" + photo.getId() + "-" + asset.getId() + "-" + asset.getChecksum() + "\"";
+        }
+    }
+
+    private boolean eTagMatches(String ifNoneMatch, String eTag) {
+        if (ifNoneMatch == null || ifNoneMatch.isBlank()) {
+            return false;
+        }
+        return Arrays.stream(ifNoneMatch.split(","))
+                .map(String::trim)
+                .anyMatch(candidate -> "*".equals(candidate) || eTag.equals(candidate));
     }
 
     private MediaType contentType(String mimeType) {

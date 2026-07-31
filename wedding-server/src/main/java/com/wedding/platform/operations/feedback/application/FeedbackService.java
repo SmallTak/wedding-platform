@@ -16,6 +16,7 @@ import com.wedding.platform.operations.feedback.web.FeedbackDtos;
 import com.wedding.platform.operations.notification.application.UserNotificationService;
 import com.wedding.platform.operations.notification.persistence.entity.UserNotificationRelatedType;
 import com.wedding.platform.operations.notification.persistence.entity.UserNotificationType;
+import com.wedding.platform.operations.site.application.HomepageCache;
 import com.wedding.platform.platform.audit.AuditLogService;
 import com.wedding.platform.platform.web.ApiException;
 import com.wedding.platform.system.account.persistence.entity.ProfessionalRole;
@@ -45,6 +46,7 @@ public class FeedbackService {
     private final SystemUserRepository userRepository;
     private final UserNotificationService notificationService;
     private final AuditLogService auditLogService;
+    private final HomepageCache homepageCache;
 
     public FeedbackService(
             CustomerFeedbackRepository feedbackRepository,
@@ -53,7 +55,8 @@ public class FeedbackService {
             CollectionCreatorRepository collectionCreatorRepository,
             SystemUserRepository userRepository,
             UserNotificationService notificationService,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            HomepageCache homepageCache
     ) {
         this.feedbackRepository = feedbackRepository;
         this.replyRepository = replyRepository;
@@ -62,6 +65,7 @@ public class FeedbackService {
         this.userRepository = userRepository;
         this.notificationService = notificationService;
         this.auditLogService = auditLogService;
+        this.homepageCache = homepageCache;
     }
 
     @Transactional(readOnly = true)
@@ -293,6 +297,7 @@ public class FeedbackService {
                 "Customer feedback approved and published",
                 ipAddress
         );
+        homepageCache.invalidateAfterCommit();
         return toResponse(feedback);
     }
 
@@ -327,6 +332,7 @@ public class FeedbackService {
                 request.reason().trim(),
                 ipAddress
         );
+        homepageCache.invalidateAfterCommit();
         return toResponse(feedback);
     }
 
@@ -361,6 +367,7 @@ public class FeedbackService {
                 request.reason().trim(),
                 ipAddress
         );
+        homepageCache.invalidateAfterCommit();
         return toResponse(feedback);
     }
 
@@ -411,6 +418,7 @@ public class FeedbackService {
                 "Feedback reply saved by administrator",
                 ipAddress
         );
+        homepageCache.invalidateAfterCommit();
         return toResponse(feedback);
     }
 
@@ -457,6 +465,7 @@ public class FeedbackService {
                 "Feedback reply approved and published",
                 ipAddress
         );
+        homepageCache.invalidateAfterCommit();
         return toResponse(feedback);
     }
 

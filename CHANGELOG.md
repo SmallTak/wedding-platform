@@ -3,6 +3,46 @@
 本文件按时间倒序记录项目实现、验证与部署结果。每次代码、数据库、配置或线上状态变化时，
 必须与 `docs/开发交接.md` 在同一提交更新。禁止记录数据库密码、JWT 密钥、证书私钥或长期账号密码。
 
+## 2026-07-31
+
+### 官网首页公开数据缓存与条件请求
+
+- `GET /api/public/home` 增加后端单进程内存缓存，响应返回 `ETag` 和
+  `Cache-Control: public, no-cache`；客户端携带匹配的 `If-None-Match` 时返回
+  `304 Not Modified`，减少低带宽环境下首页轮播、近作选章和评价数据的重复传输。
+- 首页配置、首页轮播、作品集发布或下架、公开评价和回复状态、分类标签、创作者展示资料或
+  账号状态变更后，在事务提交后清理首页缓存，避免数据更新后继续返回旧首页。
+- `GET /api/public/images/photos/{photoId}/original` 增加 `ETag` 和 `If-None-Match` 命中
+  `304` 支持；接口仍先校验官网 Referer、作品集公开状态和密码访问会话，并保留
+  `Cache-Control: private, max-age=3600` 与 `Vary: Referer`。
+- 本批次没有 Flyway 迁移或数据库数据变更，生产 schema 继续保持 `V15`。
+- 验证：执行
+  `cd wedding-server && JAVA_HOME=/opt/java/jdk17 PATH=/opt/java/jdk17/bin:$PATH ./gradlew test --tests com.wedding.platform.operations.web.OperationsFlowTests --tests com.wedding.platform.content.review.web.CollectionReviewFlowTests`，
+  定向缓存与受控图片条件请求集成测试通过。
+- 验证：执行
+  `cd wedding-server && JAVA_HOME=/opt/java/jdk17 PATH=/opt/java/jdk17/bin:$PATH ./gradlew test`，
+  后端完整测试通过。
+- 验证：本机 Node 版本低于 Vite 要求，使用 Docker `node:22.18.0-bookworm-slim` 分别执行
+  `cd wedding-web && npm run build` 和 `cd wedding-console && npm run build`，官网和工作台
+  生产构建均通过。
+- 部署：执行 `./deploy/scripts/deploy-local.sh`，脚本内后端 `clean test`、官网生产构建、
+  工作台 `/console/` 生产构建、Spring Boot JAR 构建、高清品牌图回填、应用与配置备份、
+  服务重启、Nginx 校验和正式域名验收均通过；首次缓存发布备份目录为
+  `/home/apps/wedding-platform/backups/20260731-232000`。
+- 部署：推送前发现远端 `main` 新增 `7303a91` 域名迁移提交，将缓存提交变基到最新主线，
+  保留 `vlinkbox.cn` 的 Nginx、CORS 和图片 Referer 配置后重新执行完整发布；最终备份目录为
+  `/home/apps/wedding-platform/backups/20260731-234546`，两次高清品牌图回填结果均为
+  `generated=0 skipped=227`。
+- 验证：生产 `wedding-platform.service` 为 `active/running`，`Restart=no`，开机自启为
+  `enabled`；Nginx 配置检查通过，官网、工作台和 `/api/public/status` 返回 `200`。
+- 验证：正式 `https://vlinkbox.cn/api/public/home` 返回 `200`、`ETag` 和
+  `Cache-Control: public, no-cache`，携带相同 `If-None-Match` 返回 `304` 且下载字节为 0；
+  受控图片接口携带 `https://vlinkbox.cn/` Referer 时返回 `200`、`ETag`、
+  `Cache-Control: private, max-age=3600` 和 `Vary: Referer`，条件请求返回 `304` 且下载字节为 0。
+- 验证：启动日志确认生产 Flyway 当前版本为 `V15`，没有执行数据库迁移。线上 JAR SHA-256
+  为 `46dfc3fca7443246e15dd05d5f2ca6e906ed0c3d8015e2b3e5d4bc5a95b62baf`，
+  与本次构建产物一致。
+
 ## 2026-07-29
 
 ### 后端 systemd 自动重启策略调整

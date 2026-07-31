@@ -54,6 +54,7 @@ public class HomepageService {
     private final PublicFeedbackService feedbackService;
     private final SystemUserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final HomepageCache homepageCache;
 
     public HomepageService(
             HomepageFeatureRepository featureRepository,
@@ -64,7 +65,8 @@ public class HomepageService {
             PublicCollectionService collectionService,
             PublicFeedbackService feedbackService,
             SystemUserRepository userRepository,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            HomepageCache homepageCache
     ) {
         this.featureRepository = featureRepository;
         this.carouselRepository = carouselRepository;
@@ -75,10 +77,20 @@ public class HomepageService {
         this.feedbackService = feedbackService;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
+        this.homepageCache = homepageCache;
     }
 
     @Transactional(readOnly = true)
     public HomepageDtos.PublicHomepage publicHomepage() {
+        return cachedPublicHomepage().body();
+    }
+
+    @Transactional(readOnly = true)
+    public HomepageCache.CacheEntry<HomepageDtos.PublicHomepage> cachedPublicHomepage() {
+        return homepageCache.publicHomepage(this::buildPublicHomepage);
+    }
+
+    private HomepageDtos.PublicHomepage buildPublicHomepage() {
         List<PublicCollectionDtos.CollectionSummary> collections = collectionService.latestCollections(COLLECTION_LIMIT);
         List<PublicFeedbackDtos.Feedback> feedback = configuredFeedback();
         if (feedback.isEmpty()) {
@@ -149,6 +161,7 @@ public class HomepageService {
                 "Configured " + features.size() + " homepage features",
                 ipAddress
         );
+        homepageCache.invalidateAfterCommit();
         return options(adminId);
     }
 
@@ -206,6 +219,7 @@ public class HomepageService {
                 "Configured " + items.size() + " homepage carousel photos",
                 ipAddress
         );
+        homepageCache.invalidateAfterCommit();
         return buildCarouselOptions();
     }
 

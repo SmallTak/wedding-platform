@@ -124,8 +124,9 @@ curl -I https://vlinkbox.cn/
 curl https://vlinkbox.cn/api/public/status
 ```
 
-截至 2026-07-21，生产服务、HTTPS、主域名解析、登录接口、审核中心、密码访问、客户中心、
-数据统计、统一站内消息、官网分级图片展示和单张 50 MB 作品图片上传均已部署，生产数据库保持
-Flyway `V15`。作品图片上传接口继续要求有效 JWT、`/content/collections` 权限和作品集参与关系。
+截至 2026-07-31，生产服务、HTTPS、主域名解析、登录接口、审核中心、密码访问、客户中心、
+数据统计、统一站内消息、官网分级图片展示、单张 50 MB 作品图片上传、官网首页公开数据缓存
+和受控图片 `ETag` 条件请求均已部署，生产数据库保持 Flyway `V15`。作品图片上传接口继续要求
+有效 JWT、`/content/collections` 权限和作品集参与关系。
 首个生产管理员已经创建，
 `BOOTSTRAP_ADMIN_ENABLED` 保持为 `false`，环境文件中不保留临时密码。

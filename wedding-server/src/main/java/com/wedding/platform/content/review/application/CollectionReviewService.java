@@ -22,6 +22,7 @@ import com.wedding.platform.content.shared.ReviewStatus;
 import com.wedding.platform.operations.notification.application.UserNotificationService;
 import com.wedding.platform.operations.notification.persistence.entity.UserNotificationRelatedType;
 import com.wedding.platform.operations.notification.persistence.entity.UserNotificationType;
+import com.wedding.platform.operations.site.application.HomepageCache;
 import com.wedding.platform.platform.audit.AuditLogService;
 import com.wedding.platform.platform.web.ApiException;
 import com.wedding.platform.system.account.persistence.entity.SystemUser;
@@ -57,6 +58,7 @@ public class CollectionReviewService {
     private final ReviewRevisionService reviewRevisionService;
     private final PublicContentAccessService contentAccessService;
     private final UserNotificationService notificationService;
+    private final HomepageCache homepageCache;
 
     public CollectionReviewService(
             WorkCollectionRepository collectionRepository,
@@ -71,7 +73,8 @@ public class CollectionReviewService {
             AuditLogService auditLogService,
             ReviewRevisionService reviewRevisionService,
             PublicContentAccessService contentAccessService,
-            UserNotificationService notificationService
+            UserNotificationService notificationService,
+            HomepageCache homepageCache
     ) {
         this.collectionRepository = collectionRepository;
         this.photoRepository = photoRepository;
@@ -85,6 +88,7 @@ public class CollectionReviewService {
         this.reviewRevisionService = reviewRevisionService;
         this.contentAccessService = contentAccessService;
         this.notificationService = notificationService;
+        this.homepageCache = homepageCache;
     }
 
     @Transactional
@@ -462,6 +466,7 @@ public class CollectionReviewService {
         );
         auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION_PUBLICATION", "PUBLISH_COLLECTION",
                 "WORK_COLLECTION", collectionId, "Collection published as " + request.visibility(), ipAddress);
+        homepageCache.invalidateAfterCommit();
         return detail(operatorId, collectionId);
     }
 
@@ -493,6 +498,7 @@ public class CollectionReviewService {
         );
         auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION_PUBLICATION", "OFFLINE_COLLECTION",
                 "WORK_COLLECTION", collectionId, request.reason().trim(), ipAddress);
+        homepageCache.invalidateAfterCommit();
         return detail(operatorId, collectionId);
     }
 

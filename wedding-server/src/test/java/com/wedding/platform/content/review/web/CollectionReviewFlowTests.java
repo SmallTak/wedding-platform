@@ -331,7 +331,7 @@ class CollectionReviewFlowTests {
                 .andReturn().getResponse().getHeader(HttpHeaders.SET_COOKIE);
         Cookie accessCookie = accessCookie(accessCookieHeader);
 
-        mockMvc.perform(get("/api/public/collections/{collectionId}", collectionId.longValue())
+        String publicDetailJson = mockMvc.perform(get("/api/public/collections/{collectionId}", collectionId.longValue())
                         .cookie(accessCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.photos.length()").value(1))
@@ -342,7 +342,21 @@ class CollectionReviewFlowTests {
                         .value(org.hamcrest.Matchers.startsWith("/api/public/images/photos/")))
                 .andExpect(jsonPath("$.photos[0].previewUrl")
                         .value(org.hamcrest.Matchers.startsWith("/media/previews/")))
-                .andExpect(jsonPath("$.photos[0].originalPath").doesNotExist());
+                .andExpect(jsonPath("$.photos[0].originalPath").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+
+        String originalUrl = JsonPath.read(publicDetailJson, "$.photos[0].originalUrl");
+        String imageETag = mockMvc.perform(get(originalUrl)
+                        .header(HttpHeaders.REFERER, "http://localhost/")
+                        .cookie(accessCookie))
+                .andExpect(status().isOk())
+                .andExpect(header().exists(HttpHeaders.ETAG))
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        mockMvc.perform(get(originalUrl)
+                        .header(HttpHeaders.REFERER, "http://localhost/")
+                        .header(HttpHeaders.IF_NONE_MATCH, imageETag)
+                        .cookie(accessCookie))
+                .andExpect(status().isNotModified());
 
         mockMvc.perform(delete("/api/collections/{collectionId}", collectionId.longValue())
                         .header("Authorization", bearer(ownerToken))
