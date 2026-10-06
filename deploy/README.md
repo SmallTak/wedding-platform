@@ -1,5 +1,13 @@
 # Deploy
 
+2026-10-06：按用户要求将 `vlinkbox.cn` 恢复到婚礼项目。官网 `/`、工作台 `/console/`、
+API `/api/` 和派生图片目录已恢复，婚礼服务为 `active/running`、`enabled`。实际应用目录
+`/home/apps/wedding-platform1` 通过 `/home/apps/wedding-platform` 软链接兼容现有服务和存储配置。
+本次复用现有 JAR 和前端产物，数据库保持 `V15`，未执行新迁移。Nginx 配置已同步到
+`deploy/nginx/vlinkbox.cn.conf`，其中保留趣迹净的视频接口和管理端路由。
+切换前备份：`/home/apps/wedding-platform1/backups/domain-restore-20261006-232541/`。
+家具应用与数据仍保留，但其旧发布脚本会覆盖本域名，后续发布家具项目前必须先调整域名目标。
+
 第一阶段部署采用 Nginx、Spring Boot 和 MySQL，图片文件保存在服务器本地磁盘。
 Nginx 公开高清品牌图、预览图和缩略图目录，原始文件只在服务器磁盘保存，不通过 Nginx
 公开。官网列表和封面使用缩略图或预览图，作品灯箱按需加载高清品牌图。
@@ -51,7 +59,7 @@ iot 服务器只有 JDK 17，因此项目以 Java 17 为生产目标编译。
 vlinkbox.cn      A      47.104.21.68
 ```
 
-`www.vlinkbox.cn` 证书已覆盖，但只有在需要该别名时才需要额外添加同 IP 的 A 记录。
+`www.vlinkbox.cn` 已解析到同一服务器，证书覆盖该别名，Nginx 将其重定向到主域名。
 
 ## 证书
 

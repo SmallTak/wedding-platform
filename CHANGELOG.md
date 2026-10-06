@@ -3,6 +3,20 @@
 本文件按时间倒序记录项目实现、验证与部署结果。每次代码、数据库、配置或线上状态变化时，
 必须与 `docs/开发交接.md` 在同一提交更新。禁止记录数据库密码、JWT 密钥、证书私钥或长期账号密码。
 
+## 2026-10-06
+
+### 恢复婚礼项目及 vlinkbox.cn 域名
+
+- 按用户要求，将 `vlinkbox.cn` 的官网、`/console/`、`/api/` 和派生图片路由恢复到原婚礼项目；保留现有 HTTPS、www 跳转及趣迹净全部视频路由。
+- 找到保留在 `/home/apps/wedding-platform1` 的部署文件，创建 `/home/apps/wedding-platform` 兼容软链接后启动并启用 `wedding-platform.service`。沿用 `127.0.0.1:8080` 和 `Restart=no`；原家具进程与数据保留。
+- 复用原 JAR、前端构建产物、环境配置、数据库和图片。启动日志确认 15 个 Flyway 迁移校验成功，schema 保持 `V15`，没有执行新迁移。
+- 线上 Nginx 配置同步至 `deploy/nginx/vlinkbox.cn.conf`；备份位于 `/home/apps/wedding-platform1/backups/domain-restore-20261006-232541/`。
+- 验证：`/usr/local/nginx/sbin/nginx -t` 通过并平滑重载；`systemctl is-active/is-enabled wedding-platform.service` 分别为 `active`、`enabled`。
+- 验证：通过正式域名检查 HTTP/www 跳转、婚礼官网、工作台及深层路由、官网/工作台 JS/CSS、首页 API、服务状态、预览图和缩略图均符合预期；匿名管理 API 返回 `401`，原图静态目录返回 `404`，趣迹净管理端返回 `200`。受控原图携带官网 Referer 和 Range 返回 `206 image/jpeg`；对比确认 7 个视频 location 块逐字保持一致。
+- 验证：使用本机 Docker `node:22.18.0-bookworm-slim` 分别执行官网 `npm run build` 和工作台 `VITE_BASE_PATH=/console/ npm run build`，均通过；本次不替换生产构建产物。
+
+- 验证：`cd wedding-server && JAVA_HOME=/opt/java/jdk17 PATH=/opt/java/jdk17/bin:$PATH ./gradlew test --console=plain` 通过，共 25 个测试，失败和错误均为 0；测试使用隔离 H2 数据库。`git diff --check` 通过。
+
 ## 2026-07-31
 
 ### 官网首页公开数据缓存与条件请求
