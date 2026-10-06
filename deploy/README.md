@@ -6,7 +6,8 @@ API `/api/` 和派生图片目录已恢复，婚礼服务为 `active/running`、
 本次复用现有 JAR 和前端产物，数据库保持 `V15`，未执行新迁移。Nginx 配置已同步到
 `deploy/nginx/vlinkbox.cn.conf`，其中保留趣迹净的视频接口和管理端路由。
 切换前备份：`/home/apps/wedding-platform1/backups/domain-restore-20261006-232541/`。
-家具应用与数据仍保留，但其旧发布脚本会覆盖本域名，后续发布家具项目前必须先调整域名目标。
+家具项目同日已接入 `/furniture/`，登录为 `/furniture/login`，API 为 `/furniture/api/`。
+本仓库 Nginx 快照已包含家具路由；家具发布脚本已改为增量维护自身路由，两套项目可共用域名。
 
 第一阶段部署采用 Nginx、Spring Boot 和 MySQL，图片文件保存在服务器本地磁盘。
 Nginx 公开高清品牌图、预览图和缩略图目录，原始文件只在服务器磁盘保存，不通过 Nginx

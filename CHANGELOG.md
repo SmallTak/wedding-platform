@@ -5,6 +5,13 @@
 
 ## 2026-10-06
 
+### 家具项目通过子路径共用域名
+
+- 按用户追加要求，将家具官网和后台接入 `/furniture/`，家具 API 使用 `/furniture/api/` 转发至 `9028`；婚礼首页、`/console/`、`/api/` 和图片路由保留。
+- 同步本仓库共享 Nginx 配置；家具会话 Cookie 限定至 `/furniture/api`，家具发布脚本增量维护自身路由。婚礼应用和数据库没有变更。
+- 配置备份：`/home/apps/furniture-ledger/backups/shared-domain-20261006-233950/nginx.before.conf`。
+- 验证：`nginx -t` 通过并重载；原共享配置在家具块外逐字一致；家具前端 lint、类型检查、构建和正式域名浏览器登录/刷新/图片/手机/退出检查通过。婚礼官网、工作台和 `wedding-server` 状态接口、趣迹净接口保持可用；两项 systemd 服务均为 `active`、`enabled`。
+
 ### 恢复婚礼项目及 vlinkbox.cn 域名
 
 - 按用户要求，将 `vlinkbox.cn` 的官网、`/console/`、`/api/` 和派生图片路由恢复到原婚礼项目；保留现有 HTTPS、www 跳转及趣迹净全部视频路由。
