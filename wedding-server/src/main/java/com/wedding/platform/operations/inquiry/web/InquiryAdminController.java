@@ -2,6 +2,11 @@ package com.wedding.platform.operations.inquiry.web;
 
 import com.wedding.platform.operations.inquiry.application.ConsultationLeadService;
 import com.wedding.platform.operations.inquiry.persistence.entity.InquiryFollowStatus;
+import com.wedding.platform.operations.inquiry.persistence.entity.InquiryActivityType;
+import com.wedding.platform.operations.inquiry.persistence.entity.SiteVisitStatus;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
+import com.wedding.platform.operations.inquiry.persistence.entity.InquiryTaskType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,9 +37,48 @@ public class InquiryAdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) InquiryFollowStatus followStatus
+            @RequestParam(required = false) InquiryFollowStatus followStatus,
+            @RequestParam(required = false) InquiryActivityType activityType,
+            @RequestParam(required = false) SiteVisitStatus siteVisitStatus,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate eventDateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate eventDateTo,
+            @RequestParam(required = false) InquiryTaskType task,
+            @RequestParam(defaultValue = "false") boolean mine,
+            @RequestParam(defaultValue = "false") boolean overdue
     ) {
-        return leadService.list(userId(jwt), page, size, keyword, followStatus);
+        return leadService.list(userId(jwt), page, size, keyword, followStatus,
+                activityType, siteVisitStatus, eventDateFrom, eventDateTo, task, mine, overdue);
+    }
+
+    @GetMapping("/assignees")
+    public java.util.List<InquiryDtos.Assignee> assignees(@AuthenticationPrincipal Jwt jwt) {
+        return leadService.assignees(userId(jwt));
+    }
+
+    @PutMapping("/{leadId}/workflow")
+    public InquiryDtos.InquiryResponse workflow(@AuthenticationPrincipal Jwt jwt, @PathVariable Long leadId,
+            @Valid @RequestBody InquiryDtos.WorkflowRequest request, HttpServletRequest servletRequest) {
+        return leadService.workflow(userId(jwt), leadId, request, clientIp(servletRequest));
+    }
+
+    @GetMapping("/tasks")
+    public InquiryDtos.InquiryTasks tasks(@AuthenticationPrincipal Jwt jwt) {
+        return leadService.tasks(userId(jwt));
+    }
+
+    @GetMapping("/{leadId}")
+    public InquiryDtos.InquiryResponse detail(@AuthenticationPrincipal Jwt jwt, @PathVariable Long leadId) {
+        return leadService.detail(userId(jwt), leadId);
+    }
+
+    @PutMapping("/{leadId}/site-visit")
+    public InquiryDtos.InquiryResponse updateSiteVisit(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long leadId,
+            @Valid @RequestBody InquiryDtos.UpdateSiteVisitRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return leadService.updateSiteVisit(userId(jwt), leadId, request, clientIp(servletRequest));
     }
 
     @PutMapping("/{leadId}")

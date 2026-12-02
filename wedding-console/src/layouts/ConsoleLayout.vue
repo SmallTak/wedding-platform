@@ -1,12 +1,12 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   BarChart3,
   Bell,
   CircleUserRound,
   HelpCircle,
-    Images,
+  Images,
   Inbox,
   LayoutDashboard,
   LayoutTemplate,
@@ -14,7 +14,8 @@ import {
   Menu,
   MessageSquareText,
   ShieldCheck,
-  Tags,
+  FolderTree,
+  ShoppingBag,
   UsersRound,
   X,
 } from '@lucide/vue'
@@ -29,6 +30,10 @@ const auth = useAuthStore()
 const notifications = useNotificationStore()
 const serviceOnline = ref(false)
 const mobileMenuOpen = ref(false)
+const mobileMenuTrigger = ref(null)
+const mobileNavigation = ref(null)
+
+watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 
 const navItems = [
   { label: '工作台', to: '/', icon: LayoutDashboard, permission: '/dashboard', route: 'dashboard' },
@@ -42,9 +47,10 @@ const navItems = [
   { label: '审核中心', to: '/reviews', icon: ShieldCheck, permission: '/review/collections', route: 'reviews' },
   { label: '创作者', to: '/creators', icon: UsersRound, permission: '/accounts/creators', route: 'creators' },
   { label: '客户账号', to: '/customers', icon: CircleUserRound, permission: '/accounts/customers', route: 'customers' },
-  { label: '分类标签', to: '/content-config', icon: Tags, permission: '/config/content', route: 'content-config' },
+  { label: '积分商品', to: '/shop', icon: ShoppingBag, permission: '/shop/products', route: 'shop' },
+  { label: '作品分类', to: '/content-config', icon: FolderTree, permission: '/config/content', route: 'content-config' },
   { label: '客户评价', to: '/feedback', icon: MessageSquareText, permission: '/operations/feedback', route: 'feedback' },
-  { label: '咨询线索', to: '/inquiries', icon: Inbox, permission: '/operations/inquiries', route: 'inquiries' },
+  { label: '预约收款', to: '/reservations', icon: Inbox, permission: '/operations/reservations', route: 'reservations' },
   { label: '首页运营', to: '/site-home', icon: LayoutTemplate, permission: '/site/home', route: 'site-home' },
   { label: '数据统计', to: '/analytics', icon: BarChart3, permission: '/analytics', route: 'analytics' },
 ]
@@ -75,8 +81,18 @@ function isActive(item) {
   return item.route ? route.name === item.route : false
 }
 
-function closeMobileMenu() {
+function closeMobileMenu(restoreFocus = false) {
+  if (!mobileMenuOpen.value) return
   mobileMenuOpen.value = false
+  if (restoreFocus) mobileMenuTrigger.value?.focus()
+}
+
+async function toggleMobileMenu() {
+  mobileMenuOpen.value = !mobileMenuOpen.value
+  if (mobileMenuOpen.value) {
+    await nextTick()
+    mobileNavigation.value?.querySelector('a')?.focus()
+  }
 }
 
 function logout() {
@@ -86,9 +102,9 @@ function logout() {
 </script>
 
 <template>
-  <div class="console-shell">
+  <div class="console-shell" @keydown.esc="closeMobileMenu(true)">
     <aside class="sidebar">
-      <RouterLink class="console-brand" to="/" aria-label="糖诗·美学工作台">
+      <RouterLink class="console-brand" to="/" aria-label="知喜鲜花工作台">
         <BrandLogo light />
       </RouterLink>
 
@@ -98,6 +114,9 @@ function logout() {
           :key="item.label"
           :to="item.to"
           :class="{ active: isActive(item) }"
+          :title="item.label"
+          :aria-label="item.label"
+          :aria-current="isActive(item) ? 'page' : undefined"
         >
           <component :is="item.icon" :size="18" />
           <span>{{ item.label }}</span>
@@ -112,6 +131,19 @@ function logout() {
           <span>{{ accountLabel }}</span>
         </div>
       </div>
+      <button
+        ref="mobileMenuTrigger"
+        class="header-icon mobile-nav-trigger"
+        type="button"
+        :aria-label="mobileMenuOpen ? '关闭导航' : '打开导航'"
+        :aria-expanded="mobileMenuOpen"
+        aria-controls="mobile-navigation"
+        @click="toggleMobileMenu"
+      >
+        <X v-if="mobileMenuOpen" :size="19" />
+        <Menu v-else :size="19" />
+        <span>导航</span>
+      </button>
     </aside>
 
     <div class="console-main">
@@ -122,18 +154,8 @@ function logout() {
         </div>
         <div class="console-actions">
           <span class="api-state" :class="{ online: serviceOnline }">
-            {{ serviceOnline ? 'API 正常' : '等待 API' }}
+            {{ serviceOnline ? '服务正常' : '连接中' }}
           </span>
-          <button
-            class="header-icon mobile-nav-trigger"
-            type="button"
-            :aria-label="mobileMenuOpen ? '关闭导航' : '打开导航'"
-            :aria-expanded="mobileMenuOpen"
-            @click="mobileMenuOpen = !mobileMenuOpen"
-          >
-            <X v-if="mobileMenuOpen" :size="19" />
-            <Menu v-else :size="19" />
-          </button>
           <RouterLink
             v-if="auth.hasPermission('/notifications')"
             class="header-icon"
@@ -153,13 +175,15 @@ function logout() {
         </div>
       </header>
 
-      <nav v-if="mobileMenuOpen" class="mobile-navigation" aria-label="手机端工作台导航">
+      <button v-if="mobileMenuOpen" class="mobile-nav-backdrop" type="button" tabindex="-1" aria-label="关闭导航" @click="closeMobileMenu(true)"></button>
+      <nav v-if="mobileMenuOpen" id="mobile-navigation" ref="mobileNavigation" class="mobile-navigation" aria-label="手机端工作台导航">
         <RouterLink
           v-for="item in visibleNavItems"
           :key="item.label"
           :to="item.to"
           :class="{ active: isActive(item) }"
-          @click="closeMobileMenu"
+          :aria-current="isActive(item) ? 'page' : undefined"
+          @click="closeMobileMenu()"
         >
           <component :is="item.icon" :size="18" />
           <span>{{ item.label }}</span>

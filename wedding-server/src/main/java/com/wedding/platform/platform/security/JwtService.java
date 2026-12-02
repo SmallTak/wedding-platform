@@ -41,7 +41,7 @@ public class JwtService {
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
-                .subject(user.getMobile())
+                .subject(user.getMobile() == null ? "user:" + user.getId() : user.getMobile())
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
                 .id(UUID.randomUUID().toString())

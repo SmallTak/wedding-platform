@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import { publicApi } from '../api/public'
@@ -9,12 +9,19 @@ import ContentAccessGate from '../components/ContentAccessGate.vue'
 const route = useRoute()
 const loading = ref(false)
 const errorMessage = ref('')
+const retryable = ref(false)
 const accessRequired = ref(false)
 const accessLoading = ref(false)
 const accessError = ref('')
 const detail = ref(null)
 const activePhotoIndex = ref(null)
 const activePhotoUrl = ref('')
+const lightbox = ref(null)
+const photoLoading = ref(false)
+const photoError = ref(false)
+const photoAttempt = ref(0)
+let previewTrigger = null
+let previousOverflow = ''
 let touchStartX = 0
 let touchStartY = 0
 
@@ -36,12 +43,13 @@ const detailMeta = computed(() => [
 
 onMounted(loadCollection)
 onUnmounted(() => {
-  document.body.style.overflow = ''
+  if (activePhotoIndex.value !== null) document.body.style.overflow = previousOverflow
 })
 
 async function loadCollection() {
   loading.value = true
   errorMessage.value = ''
+  retryable.value = false
   accessRequired.value = false
   try {
     const { data } = await publicApi.collection(route.params.collectionId)
@@ -51,6 +59,7 @@ async function loadCollection() {
     if (error.response?.status === 401 && error.response?.data?.code === 'CONTENT_ACCESS_REQUIRED') {
       accessRequired.value = true
     } else {
+      retryable.value = error.response?.status !== 404
       errorMessage.value = error.response?.status === 404
         ? '该作品集尚未公开或已经下架。'
         : '作品集暂时无法加载，请稍后再试。'
@@ -89,9 +98,22 @@ function showPrevPhoto() {
 }
 
 function handleLightboxKeydown(event) {
+  if (['Escape', 'ArrowRight', 'ArrowLeft'].includes(event.key)) event.preventDefault()
   if (event.key === 'Escape') closePreview()
   if (event.key === 'ArrowRight') showNextPhoto()
   if (event.key === 'ArrowLeft') showPrevPhoto()
+  if (event.key === 'Tab') {
+    const buttons = [...lightbox.value.querySelectorAll('button:not(:disabled)')]
+    const first = buttons[0]
+    const last = buttons[buttons.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
 }
 
 function handleTouchStart(event) {
@@ -111,25 +133,51 @@ function handleTouchEnd(event) {
   }
 }
 
-function openPreview(index) {
+async function openPreview(index) {
   const photo = photos.value[index]
   if (!photo) return
+  const opening = activePhotoIndex.value === null
+  if (opening) {
+    previewTrigger = document.activeElement
+    previousOverflow = document.body.style.overflow
+  }
   activePhotoIndex.value = index
   activePhotoUrl.value = photo.originalUrl || photo.previewUrl || photo.thumbnailUrl
+  photoLoading.value = true
+  photoError.value = false
+  photoAttempt.value = 0
   document.body.style.overflow = 'hidden'
+  if (opening) {
+    await nextTick()
+    lightbox.value?.querySelector('.lightbox-close')?.focus({ preventScroll: true })
+  }
 }
 
-function closePreview() {
+async function closePreview() {
   activePhotoIndex.value = null
   activePhotoUrl.value = ''
-  document.body.style.overflow = ''
+  document.body.style.overflow = previousOverflow
+  await nextTick()
+  if (previewTrigger?.isConnected) previewTrigger.focus({ preventScroll: true })
+}
+
+function retryPhoto() {
+  photoLoading.value = true
+  photoError.value = false
+  photoAttempt.value += 1
+  lightbox.value?.querySelector('.lightbox-close')?.focus({ preventScroll: true })
+}
+
+function photoFailed() {
+  photoLoading.value = false
+  photoError.value = true
 }
 </script>
 
 <template>
-  <div class="site-shell collection-detail-page">
+  <div class="site-shell collection-detail-page" :aria-busy="loading">
     <header class="site-header detail-header">
-      <RouterLink class="brand" to="/" aria-label="糖诗·美学首页">
+      <RouterLink class="brand" to="/" aria-label="知喜鲜花首页">
         <BrandLogo />
       </RouterLink>
       <RouterLink class="detail-back-link" to="/">
@@ -149,18 +197,19 @@ function closePreview() {
     <main v-else-if="errorMessage" class="detail-state">
       <h1>无法查看作品</h1>
       <p>{{ errorMessage }}</p>
+      <button v-if="retryable" class="text-button state-retry" type="button" @click="loadCollection">重新加载作品</button>
       <RouterLink class="hero-link" to="/">返回首页</RouterLink>
     </main>
     <main v-else-if="collection">
       <section
         class="collection-hero"
         :style="{
-          backgroundImage: `url(${collection.coverOriginalUrl || collection.coverPreviewUrl || collection.coverThumbnailUrl})`,
+          backgroundImage: `url(${collection.coverPreviewUrl || collection.coverThumbnailUrl || collection.coverOriginalUrl})`,
         }"
       >
         <div class="hero-overlay"></div>
         <div class="collection-hero-content">
-          <p>{{ collection.category?.name || 'Wedding collection' }} · 糖诗影像档案</p>
+          <p>{{ collection.category?.name || 'Wedding collection' }} · 知喜鲜花档案</p>
           <h1>{{ collection.title }}</h1>
           <span v-if="detailMeta">{{ detailMeta }}</span>
         </div>
@@ -181,10 +230,6 @@ function closePreview() {
           <div v-if="creatorLabel">
             <dt>创作者</dt>
             <dd>{{ creatorLabel }}</dd>
-          </div>
-          <div v-if="collection.tags.length">
-            <dt>标签</dt>
-            <dd>{{ collection.tags.map((tag) => tag.name).join('、') }}</dd>
           </div>
         </dl>
       </section>
@@ -217,14 +262,18 @@ function closePreview() {
       </section>
     </main>
 
-    <div v-if="activePhoto" class="image-lightbox" role="dialog" aria-modal="true" tabindex="-1" @click.self="closePreview" @keydown="handleLightboxKeydown" @touchstart.passive="handleTouchStart" @touchend.passive="handleTouchEnd">
+    <div v-if="activePhoto" ref="lightbox" class="image-lightbox" role="dialog" aria-modal="true" aria-label="图片预览" tabindex="-1" @click.self="closePreview" @keydown="handleLightboxKeydown" @touchstart.passive="handleTouchStart" @touchend.passive="handleTouchEnd">
       <button class="lightbox-close" type="button" aria-label="关闭预览" title="关闭预览" @click="closePreview">
         <X :size="22" />
       </button>
       <button v-if="photos.length > 1" class="lightbox-nav prev" type="button" aria-label="上一张" @click.stop="showPrevPhoto">
         <ChevronLeft :size="30" />
       </button>
-      <img :src="activePhotoUrl" :alt="collection.title" />
+      <img v-show="!photoLoading && !photoError" :key="`${activePhoto.id}-${photoAttempt}`" :src="activePhotoUrl" :alt="collection.title" @load="photoLoading = false" @error="photoFailed" />
+      <div v-if="photoLoading || photoError" class="lightbox-feedback" role="status">
+        <p>{{ photoError ? '图片暂时无法加载，请重试。' : '正在加载高清图片…' }}</p>
+        <button v-if="photoError" class="text-button" type="button" @click="retryPhoto">重新加载图片</button>
+      </div>
       <button v-if="photos.length > 1" class="lightbox-nav next" type="button" aria-label="下一张" @click.stop="showNextPhoto">
         <ChevronRight :size="30" />
       </button>

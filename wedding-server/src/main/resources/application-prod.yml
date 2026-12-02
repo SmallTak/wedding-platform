@@ -11,6 +11,8 @@ spring:
     enabled: true
 
 app:
+  storage:
+    backend: ${STORAGE_BACKEND:cos}
   security:
     jwt:
       secret: ${JWT_SECRET}

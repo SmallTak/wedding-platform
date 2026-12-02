@@ -27,6 +27,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'com.qcloud:cos_api:5.6.227'
+	implementation 'com.github.wechatpay-apiv3:wechatpay-java:0.2.17'
 	implementation 'com.drewnoakes:metadata-extractor:2.20.0'
 	implementation 'org.flywaydb:flyway-mysql'
 	compileOnly 'org.projectlombok:lombok'
@@ -56,4 +58,33 @@ tasks.register('backfillBrandedImages', JavaExec) {
 	if (project.hasProperty('overwriteBranded')) {
 		args '--overwrite'
 	}
+}
+
+// Credentials are supplied in the environment, never Gradle project arguments.
+tasks.register('migrateMediaToCos', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.wedding.platform.platform.file.CosMediaMigrationTool'
+    args project.findProperty('storageRoot') ?: './data/storage'
+    if (project.hasProperty('verifyOnly')) args '--verify'
+    if (System.getenv('COS_MIGRATION_PROXY')) {
+        def proxy = URI.create(System.getenv('COS_MIGRATION_PROXY'))
+        systemProperty 'https.proxyHost', proxy.host
+        systemProperty 'https.proxyPort', proxy.port
+    }
+}
+
+tasks.register('syncBrandAssetsToCos', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.wedding.platform.platform.file.CosMediaMigrationTool'
+    args '--brand-assets', rootProject.projectDir.parentFile.absolutePath
+}
+
+tasks.register('configureUploadCors', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.wedding.platform.platform.file.CosUploadCorsTool'
+    args project.hasProperty('restoreCors') ? '--restore' : '--apply',
+            project.findProperty('corsBackup') ?: '/tmp/wedding-upload-cors-backup.json'
 }

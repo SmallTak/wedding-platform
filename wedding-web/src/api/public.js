@@ -33,6 +33,12 @@ export const publicApi = {
   submitInquiry(payload) {
     return http.post('/inquiries', payload)
   },
+  inquiryOptions() {
+    return http.get('/inquiries/options')
+  },
+  inquirySourceCollection(collectionId) {
+    return http.get(`/inquiries/source-collections/${collectionId}`)
+  },
   trackVisit(type, targetId = null) {
     return http.post('/analytics/visits', {
       visitorId: visitorId(),

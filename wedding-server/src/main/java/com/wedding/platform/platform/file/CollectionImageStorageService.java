@@ -55,6 +55,7 @@ public class CollectionImageStorageService {
     private static final Set<String> JPEG_FORMATS = Set.of("jpeg", "jpg");
 
     private final Path storageRoot;
+    private final MediaStorage mediaStorage;
     private final String originalsDirectory;
     private final String previewsDirectory;
     private final String thumbnailsDirectory;
@@ -74,8 +75,10 @@ public class CollectionImageStorageService {
             @Value("${app.storage.images.branded-max-width:2560}") int brandedMaxWidth,
             @Value("${app.storage.images.watermark-resource:classpath:/brand/watermark.png}")
             String watermarkResource,
-            BrandedImagePathResolver brandedImagePathResolver
+            BrandedImagePathResolver brandedImagePathResolver,
+            MediaStorage mediaStorage
     ) {
+        this.mediaStorage = mediaStorage;
         this.storageRoot = Path.of(storageRoot).toAbsolutePath().normalize();
         this.originalsDirectory = validateDirectory(originalsDirectory);
         this.previewsDirectory = validateDirectory(previewsDirectory);
@@ -88,19 +91,34 @@ public class CollectionImageStorageService {
     }
 
     public StoredImage store(MultipartFile file) {
+        return store(file, null, null);
+    }
+
+    /** Download for validation/derivatives, then copy the original inside COS without re-uploading it. */
+    public StoredImage storeDirect(String stagingPath, String originalName, long size, String md5) {
+        Path downloaded = null;
+        try {
+            downloaded = Files.createTempFile("wedding-direct-", ".upload");
+            mediaStorage.downloadUpload(stagingPath, downloaded, size, md5);
+            return store(new PathMultipartFile(downloaded, originalName, size), stagingPath, md5);
+        } catch (IOException exception) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "MEDIA_UNAVAILABLE", "Uploaded image could not be read");
+        } finally {
+            if (downloaded != null) cleanup(downloaded);
+        }
+    }
+
+    private StoredImage store(MultipartFile file, String stagingPath, String md5) {
         validateUpload(file);
         String originalName = sanitizeOriginalName(file.getOriginalFilename());
         String identifier = UUID.randomUUID().toString();
-        Path temporaryDirectory = storageRoot.resolve(".tmp").normalize();
+        Path temporaryDirectory = Path.of(System.getProperty("java.io.tmpdir"), "wedding-image-processing");
         Path uploadTemporary = temporaryDirectory.resolve(identifier + ".upload");
         Path brandedTemporary = temporaryDirectory.resolve(identifier + ".branded.jpg");
         Path previewTemporary = temporaryDirectory.resolve(identifier + ".preview.jpg");
         Path thumbnailTemporary = temporaryDirectory.resolve(identifier + ".thumbnail.jpg");
 
-        Path originalTarget = null;
-        Path brandedTarget = null;
-        Path previewTarget = null;
-        Path thumbnailTarget = null;
+        java.util.List<String> attemptedPaths = new java.util.ArrayList<>();
         try {
             Files.createDirectories(temporaryDirectory);
             String checksum = copyUpload(file, uploadTemporary);
@@ -115,11 +133,6 @@ public class CollectionImageStorageService {
             String previewPath = previewsDirectory + "/" + datePath + "/" + identifier + ".jpg";
             String thumbnailPath = thumbnailsDirectory + "/" + datePath + "/" + identifier + ".jpg";
 
-            originalTarget = resolveStoragePath(originalPath);
-            brandedTarget = resolveStoragePath(brandedPath);
-            previewTarget = resolveStoragePath(previewPath);
-            thumbnailTarget = resolveStoragePath(thumbnailPath);
-
             BufferedImage preview = resize(decoded.image(), previewMaxWidth);
             applyWatermark(preview, PREVIEW_WATERMARK_MAX_WIDTH);
             writeJpeg(preview, previewTemporary, 0.88f);
@@ -129,14 +142,15 @@ public class CollectionImageStorageService {
             applyWatermark(branded, BRANDED_WATERMARK_MAX_WIDTH);
             writeJpeg(branded, brandedTemporary, 0.90f);
 
-            Files.createDirectories(originalTarget.getParent());
-            Files.createDirectories(brandedTarget.getParent());
-            Files.createDirectories(previewTarget.getParent());
-            Files.createDirectories(thumbnailTarget.getParent());
-            move(uploadTemporary, originalTarget);
-            move(brandedTemporary, brandedTarget);
-            move(previewTemporary, previewTarget);
-            move(thumbnailTemporary, thumbnailTarget);
+            attemptedPaths.add(originalPath);
+            if (stagingPath == null) mediaStorage.put(originalPath, uploadTemporary, decoded.mimeType());
+            else mediaStorage.copyUpload(stagingPath, originalPath, md5, decoded.mimeType());
+            attemptedPaths.add(brandedPath);
+            mediaStorage.put(brandedPath, brandedTemporary, "image/jpeg");
+            attemptedPaths.add(previewPath);
+            mediaStorage.put(previewPath, previewTemporary, "image/jpeg");
+            attemptedPaths.add(thumbnailPath);
+            mediaStorage.put(thumbnailPath, thumbnailTemporary, "image/jpeg");
 
             return new StoredImage(
                     originalName,
@@ -151,31 +165,45 @@ public class CollectionImageStorageService {
                     thumbnailPath,
                     checksum
             );
-        } catch (ApiException exception) {
-            cleanup(uploadTemporary, brandedTemporary, previewTemporary, thumbnailTemporary);
-            cleanup(originalTarget, brandedTarget, previewTarget, thumbnailTarget);
-            throw exception;
-        } catch (IOException exception) {
-            cleanup(uploadTemporary, brandedTemporary, previewTemporary, thumbnailTemporary);
-            cleanup(originalTarget, brandedTarget, previewTarget, thumbnailTarget);
+        } catch (RuntimeException | IOException exception) {
+            cleanupObjects(attemptedPaths);
+            if (exception instanceof ApiException apiException) throw apiException;
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "IMAGE_PROCESS_FAILED",
                     "The image could not be stored or processed");
+        } finally {
+            cleanup(uploadTemporary, brandedTemporary, previewTemporary, thumbnailTemporary);
         }
+    }
+
+    private record PathMultipartFile(Path path, String originalName, long size) implements MultipartFile {
+        public String getName() { return "files"; }
+        public String getOriginalFilename() { return originalName; }
+        public String getContentType() { return "application/octet-stream"; }
+        public boolean isEmpty() { return size == 0; }
+        public long getSize() { return size; }
+        public byte[] getBytes() throws IOException { return Files.readAllBytes(path); }
+        public InputStream getInputStream() throws IOException { return Files.newInputStream(path); }
+        public void transferTo(java.io.File destination) throws IOException { Files.copy(path, destination.toPath()); }
     }
 
     public void cleanup(StoredImage image) {
-        if (image == null) {
-            return;
+        if (image != null) {
+            cleanupObjects(List.of(image.originalPath(), image.brandedPath(), image.previewPath(), image.thumbnailPath()));
         }
-        cleanup(
-                resolveStoragePath(image.originalPath()),
-                resolveStoragePath(image.brandedPath()),
-                resolveStoragePath(image.previewPath()),
-                resolveStoragePath(image.thumbnailPath())
-        );
+    }
+
+    private void cleanupObjects(List<String> paths) {
+        for (String path : paths) {
+            try {
+                mediaStorage.delete(path);
+            } catch (IOException | RuntimeException ignored) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).warn("Uncommitted image cleanup failed for {}", path);
+            }
+        }
     }
 
     public BrandedBackfillResult backfillBrandedImages(boolean overwrite) {
+        if (mediaStorage.isCos()) throw new IllegalStateException("Backfill local images before COS migration");
         Path originalsRoot = resolveStoragePath(originalsDirectory);
         if (!Files.exists(originalsRoot)) {
             return new BrandedBackfillResult(0, 0);
@@ -419,6 +447,22 @@ public class CollectionImageStorageService {
             BufferedImage image = ImageIO.read(input);
             if (image == null || image.getWidth() < 1 || image.getHeight() < 1) {
                 throw new IllegalStateException("Watermark resource is not a valid image: " + normalized);
+            }
+            if (normalized.equals("classpath:/brand/watermark.png")
+                    || normalized.equals("classpath:brand/watermark.png")) {
+                // The built-in photo mark uses the same alpha silhouette as the approved wordmark.
+                // Tint only the ink so both light/dark versions retain identical handwritten shapes.
+                BufferedImage whiteMark = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                Graphics2D graphics = whiteMark.createGraphics();
+                try {
+                    graphics.drawImage(image, 0, 0, null);
+                    graphics.setComposite(AlphaComposite.SrcIn);
+                    graphics.setColor(Color.WHITE);
+                    graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+                } finally {
+                    graphics.dispose();
+                }
+                return whiteMark;
             }
             return image;
         } catch (IOException exception) {

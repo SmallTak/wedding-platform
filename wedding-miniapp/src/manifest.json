@@ -1,0 +1,23 @@
+{
+  "name": "唐诗美学",
+  "appid": "",
+  "description": "唐诗美学 · 妆造与彩妆",
+  "versionName": "0.1.17",
+  "versionCode": "117",
+  "vueVersion": "3",
+  "locale": "zh-Hans",
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": true,
+      "es6": true,
+      "minified": true
+    },
+    "usingComponents": true
+  },
+  "h5": {
+    "router": {
+      "mode": "hash"
+    }
+  }
+}

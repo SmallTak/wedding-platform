@@ -92,8 +92,8 @@ public class CollectionService {
         SystemUser actor = getActor(operatorId);
         requireCollectionAccount(actor);
         List<CollectionDtos.CategorySummary> categories = categoryRepository
-                .findAllByStatusAndDeletedFalseOrderBySortOrderAscCreatedAtAsc("ACTIVE").stream()
-                .map(category -> new CollectionDtos.CategorySummary(category.getId(), category.getName()))
+                .findActiveHierarchy().stream()
+                .map(category -> new CollectionDtos.CategorySummary(category.getId(), category.getName(), null, true))
                 .toList();
         List<CollectionDtos.TagSummary> tags = tagRepository
                 .findAllByStatusAndDeletedFalseOrderBySortOrderAscCreatedAtAsc("ACTIVE").stream()
@@ -398,7 +398,7 @@ public class CollectionService {
     }
 
     private ContentCategory getSelectableCategory(Long categoryId, Long currentCategoryId) {
-        ContentCategory category = categoryRepository.findByIdAndDeletedFalse(categoryId)
+        ContentCategory category = categoryRepository.lockById(categoryId)
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "COLLECTION_CATEGORY_INVALID",
                         "The selected content category is not available"));
         if (!"ACTIVE".equals(category.getStatus()) && !categoryId.equals(currentCategoryId)) {
@@ -453,7 +453,7 @@ public class CollectionService {
         ContentCategory category = categoryRepository.findById(collection.getCategoryId()).orElse(null);
         CollectionDtos.CategorySummary categorySummary = category == null
                 ? null
-                : new CollectionDtos.CategorySummary(category.getId(), category.getName());
+                : new CollectionDtos.CategorySummary(category.getId(), category.getName(), category.getParentId(), true);
 
         List<CollectionTag> tagRelations = collectionTagRepository.findAllByCollectionId(collection.getId());
         Map<Long, ContentTag> tagsById = tagRepository.findAllById(tagRelations.stream()

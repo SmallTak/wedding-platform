@@ -76,8 +76,8 @@ public class PublicCollectionService {
 
     @Transactional(readOnly = true)
     public List<PublicCollectionDtos.CategorySummary> categories() {
-        return categoryRepository.findAllByStatusAndDeletedFalseOrderBySortOrderAscCreatedAtAsc("ACTIVE").stream()
-                .map(category -> new PublicCollectionDtos.CategorySummary(category.getId(), category.getName()))
+        return categoryRepository.findActiveHierarchy().stream()
+                .map(category -> new PublicCollectionDtos.CategorySummary(category.getId(), category.getName(), null, true))
                 .toList();
     }
 
@@ -180,7 +180,11 @@ public class PublicCollectionService {
                 })
                 .filter(photo -> photo != null)
                 .toList();
-        return new PublicCollectionDtos.CollectionDetail(toSummary(collection), publicPhotos);
+        boolean inquirySourceAvailable = Boolean.FALSE.equals(collection.getDeleted())
+                && collection.getVisibility() == ContentVisibility.PUBLIC
+                && collection.getPublishStatus() == PublishStatus.PUBLISHED
+                && collection.getReviewStatus() == ReviewStatus.APPROVED;
+        return new PublicCollectionDtos.CollectionDetail(toSummary(collection), publicPhotos, inquirySourceAvailable);
     }
 
     @Transactional
@@ -208,7 +212,7 @@ public class PublicCollectionService {
         ContentCategory category = categoryRepository.findById(collection.getCategoryId()).orElse(null);
         PublicCollectionDtos.CategorySummary categorySummary = category == null
                 ? null
-                : new PublicCollectionDtos.CategorySummary(category.getId(), category.getName());
+                : new PublicCollectionDtos.CategorySummary(category.getId(), category.getName(), category.getParentId(), true);
 
         List<CollectionTag> tagRelations = collectionTagRepository.findAllByCollectionId(collection.getId());
         Map<Long, ContentTag> tagsById = tagRepository.findAllById(tagRelations.stream()

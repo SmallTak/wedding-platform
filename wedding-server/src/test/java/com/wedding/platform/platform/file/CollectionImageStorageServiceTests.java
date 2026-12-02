@@ -44,7 +44,8 @@ class CollectionImageStorageServiceTests {
                 480,
                 2560,
                 "",
-                new BrandedImagePathResolver("originals", "branded")
+                new BrandedImagePathResolver("originals", "branded"),
+                MediaStorage.local(storageRoot.toString())
         );
         Color[][] expectedCorners = {
                 null,
@@ -90,7 +91,8 @@ class CollectionImageStorageServiceTests {
                 480,
                 1400,
                 "classpath:/brand/watermark.png",
-                new BrandedImagePathResolver("originals", "branded")
+                new BrandedImagePathResolver("originals", "branded"),
+                MediaStorage.local(storageRoot.toString())
         );
         Color background = new Color(150, 150, 150);
         byte[] source = solidPng(1800, 1200, background);
@@ -114,6 +116,16 @@ class CollectionImageStorageServiceTests {
                 "web-sized branded image should contain the watermark");
         assertTrue(countChangedPixels(preview, background, 20) > 500,
                 "preview should contain the branded watermark");
+        int darkPixels = 0;
+        for (int y = 0; y < preview.getHeight(); y++) {
+            for (int x = 0; x < preview.getWidth(); x++) {
+                Color pixel = new Color(preview.getRGB(x, y));
+                if (Math.min(pixel.getRed(), Math.min(pixel.getGreen(), pixel.getBlue())) < 130) {
+                    darkPixels++;
+                }
+            }
+        }
+        assertTrue(darkPixels < 20, "built-in photo watermark must use white ink, not the dark master colors");
         assertTrue(countChangedPixels(thumbnail, background, 20) < 20,
                 "thumbnail should remain free of the watermark");
         assertTrue(Arrays.equals(source, Files.readAllBytes(storageRoot.resolve(stored.originalPath()))),
@@ -132,7 +144,8 @@ class CollectionImageStorageServiceTests {
                 480,
                 800,
                 "classpath:/brand/watermark.png",
-                resolver
+                resolver,
+                MediaStorage.local(storageRoot.toString())
         );
         Path original = storageRoot.resolve("originals/2026/07/existing.png");
         Files.createDirectories(original.getParent());
@@ -165,7 +178,8 @@ class CollectionImageStorageServiceTests {
                 480,
                 2560,
                 "",
-                new BrandedImagePathResolver("originals", "branded")
+                new BrandedImagePathResolver("originals", "branded"),
+                MediaStorage.local(storageRoot.toString())
         );
         MultipartFile upload = mock(MultipartFile.class);
         when(upload.isEmpty()).thenReturn(false);

@@ -1,4 +1,5 @@
 <script setup>
+import RowActions from '../components/RowActions.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -338,23 +339,26 @@ function canPublish(item) {
       <form class="management-toolbar review-toolbar" role="search" @submit.prevent="runSearch">
         <div class="table-search">
           <Search :size="17" />
-          <input v-model="filters.keyword" type="search" :placeholder="'搜索作品集'" />
+          <input v-model="filters.keyword" type="search" placeholder="搜索作品集" aria-label="搜索审核作品集" />
         </div>
-        <el-select v-model="filters.reviewStatus" clearable placeholder="全部审核状态">
+        <el-select v-model="filters.reviewStatus" clearable placeholder="全部审核状态" aria-label="审核状态" @change="runSearch">
           <el-option label="待审核" value="PENDING" />
           <el-option label="部分驳回" value="PARTIALLY_REJECTED" />
           <el-option label="已通过" value="APPROVED" />
           <el-option label="草稿" value="DRAFT" />
         </el-select>
-        <el-select v-model="filters.publishStatus" clearable placeholder="全部发布状态">
+        <el-select v-model="filters.publishStatus" clearable placeholder="全部发布状态" aria-label="发布状态" @change="runSearch">
           <el-option label="未发布" value="UNPUBLISHED" />
           <el-option label="可发布" value="READY" />
           <el-option label="已发布" value="PUBLISHED" />
           <el-option label="已下架" value="OFFLINE" />
         </el-select>
-        <button class="icon-command" type="button" aria-label="重置筛选" title="重置筛选" @click="resetFilters">
-          <RefreshCw :size="17" />
-        </button>
+        <div class="toolbar-commands">
+          <button class="secondary-command" type="submit"><Search :size="16" />查询</button>
+          <button class="icon-command" type="button" aria-label="重置筛选" title="重置筛选" @click="resetFilters">
+            <RefreshCw :size="17" />
+          </button>
+        </div>
       </form>
 
       <div class="management-table review-management-table" role="table" aria-label="内容审核队列">
@@ -391,11 +395,7 @@ function canPublish(item) {
           <span data-label="发布" :class="['state-chip', statusTone(item.publishStatus)]">
             {{ publishStatusLabels[item.publishStatus] || item.publishStatus }}
           </span>
-          <div class="row-commands" data-label="操作">
-            <button type="button" aria-label="打开审核" title="打开审核" @click="openDetail(item)">
-              <Eye :size="16" />
-            </button>
-          </div>
+          <RowActions :label="item.title" :actions="[{ key: 'review', label: '打开审核', shortLabel: '审核', icon: Eye, onClick: () => openDetail(item) }]" />
         </article>
         <div v-if="!loading && queue.length === 0" class="empty-table">{{ emptyQueueMessage }}</div>
       </div>
@@ -405,6 +405,7 @@ function canPublish(item) {
         class="management-pagination"
         background
         layout="prev, pager, next"
+        :pager-count="5"
         :current-page="page + 1"
         :page-size="size"
         :total="totalElements"
@@ -415,9 +416,9 @@ function canPublish(item) {
     <el-drawer v-model="detailVisible" size="min(1040px, 94vw)" class="review-drawer" destroy-on-close>
       <template #header>
         <div class="review-drawer-heading">
-          <div>
+          <div class="review-heading-copy">
             <small>{{ detail?.collection.category?.name }}</small>
-            <h2>{{ currentTarget?.title || '审核详情' }}</h2>
+            <h2 :title="currentTarget?.title || '审核详情'">{{ currentTarget?.title || '审核详情' }}</h2>
           </div>
           <div v-if="currentTarget" class="photo-heading-states">
             <span :class="['state-chip', statusTone(currentTarget.reviewStatus)]">
@@ -590,3 +591,32 @@ function canPublish(item) {
     />
   </main>
 </template>
+
+
+<style scoped>
+.review-drawer-heading {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.review-heading-copy {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.review-drawer-heading h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  max-height: 4.2em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.review-drawer-heading small,
+.review-metadata-band p {
+  overflow-wrap: anywhere;
+}
+.review-drawer-heading .photo-heading-states {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+</style>

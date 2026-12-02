@@ -1,0 +1,48 @@
+.brand-wordmark {
+  --wordmark-leaf: #456c56;
+  --wordmark-rose: #ad5e73;
+  --wordmark-petal: #c9788a;
+  --wordmark-caption: #867044;
+  position: relative;
+}
+
+.brand-lockup.is-light .brand-wordmark {
+  --wordmark-leaf: #bfd5b4;
+  --wordmark-rose: #efb0bf;
+  --wordmark-petal: #f4b7c5;
+  --wordmark-caption: #ddc39d;
+}
+
+.brand-wordmark-ink {
+  display: none;
+}
+
+@supports ((mask-image: none) or (-webkit-mask-image: none)) {
+  .brand-wordmark > img {
+    visibility: hidden;
+  }
+
+  .brand-wordmark-ink {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(100deg, var(--wordmark-rose) 0% 42%, var(--wordmark-leaf) 52% 100%);
+    -webkit-mask: url('./lockup-dark.png') center / 100% 100% no-repeat;
+    mask: url('./lockup-dark.png') center / 100% 100% no-repeat;
+  }
+
+  .brand-wordmark-ink::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 66% 91%;
+    background: var(--wordmark-petal);
+  }
+
+  .brand-wordmark-ink::after {
+    content: '';
+    position: absolute;
+    inset: 88% 0 0;
+    background: var(--wordmark-caption);
+  }
+}

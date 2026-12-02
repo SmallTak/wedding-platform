@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { nextTick } from 'vue'
 import HomeView from '../views/HomeView.vue'
 import { publicApi } from '../api/public'
 import { pinia } from '../stores'
@@ -10,6 +11,23 @@ const trackedPublicRoutes = new Set([
   'reviews',
 ])
 
+function waitForPageContent() {
+  const page = document.querySelector('.site-shell[aria-busy="true"]')
+  if (!page) return Promise.resolve()
+  return new Promise((resolve) => {
+    const finish = () => {
+      observer.disconnect()
+      window.clearTimeout(timeout)
+      resolve()
+    }
+    const observer = new MutationObserver(() => {
+      if (!page.isConnected || page.getAttribute('aria-busy') !== 'true') finish()
+    })
+    const timeout = window.setTimeout(finish, 16000)
+    observer.observe(page.parentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
+  })
+}
+
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -18,7 +36,7 @@ const router = createRouter({
       name: 'home',
       component: HomeView,
       meta: {
-        title: '婚礼作品集',
+        title: '活动策划与仪式美学',
       },
     },
     {
@@ -26,7 +44,7 @@ const router = createRouter({
       name: 'collection-detail',
       component: () => import('../views/CollectionDetailView.vue'),
       meta: {
-        title: '婚礼作品',
+        title: '作品案例',
       },
     },
     {
@@ -75,8 +93,21 @@ const router = createRouter({
         },
       ],
     },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('../views/NotFoundView.vue'),
+      meta: { title: '页面未找到' },
+    },
   ],
-  scrollBehavior() {
+  async scrollBehavior(to, from, savedPosition) {
+    if (savedPosition || to.hash) {
+      await nextTick()
+      await waitForPageContent()
+      if (router.currentRoute.value.fullPath !== to.fullPath) return false
+    }
+    if (savedPosition) return { ...savedPosition, behavior: 'instant' }
+    if (to.hash) return { el: to.hash, top: 24 }
     return { top: 0 }
   },
 })
@@ -116,7 +147,7 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  document.title = `${to.meta.title || '婚礼作品集'} | 糖诗·美学`
+  document.title = `${to.meta.title || '活动策划与仪式美学'} | 知喜鲜花`
   if (trackedPublicRoutes.has(to.name)) {
     publicApi.trackVisit('SITE').catch(() => {})
   }

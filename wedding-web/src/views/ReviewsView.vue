@@ -29,7 +29,7 @@ async function loadFeedback() {
 }
 
 function changePage(nextPage) {
-  if (nextPage < 0 || nextPage >= totalPages.value || nextPage === page.value) return
+  if (loading.value || nextPage < 0 || nextPage >= totalPages.value || nextPage === page.value) return
   page.value = nextPage
   loadFeedback()
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -37,9 +37,9 @@ function changePage(nextPage) {
 </script>
 
 <template>
-  <div class="site-shell reviews-page">
+  <div class="site-shell reviews-page" :aria-busy="loading">
     <header class="site-header detail-header">
-      <RouterLink class="brand" to="/" aria-label="糖诗·美学首页">
+      <RouterLink class="brand" to="/" aria-label="知喜鲜花首页">
         <BrandLogo />
       </RouterLink>
       <RouterLink class="detail-back-link" to="/">
@@ -57,8 +57,11 @@ function changePage(nextPage) {
         <p>婚礼散场以后，照片替时间留下形状。<br />这些话，则替那一天留下温度。</p>
       </section>
       <section class="reviews-content">
-        <div v-if="loading" class="public-loading">正在加载客户评价...</div>
-        <p v-else-if="errorMessage" class="public-error">{{ errorMessage }}</p>
+        <div v-if="loading" class="public-loading" role="status">正在加载客户评价...</div>
+        <div v-else-if="errorMessage" class="public-error" role="alert">
+          <p>{{ errorMessage }}</p>
+          <button class="text-button state-retry" type="button" @click="loadFeedback">重新加载评价</button>
+        </div>
         <div v-else-if="feedback.length" class="public-feedback-list reviews-list">
           <blockquote v-for="(item, index) in feedback" :key="item.id" class="public-feedback-item">
             <span class="feedback-index">{{ String(index + 1 + page * 12).padStart(2, '0') }}</span>
@@ -78,15 +81,15 @@ function changePage(nextPage) {
         </div>
         <div v-else class="public-empty">
           <h3>暂无公开评价</h3>
-          <p>审核通过的客户评价会显示在这里。</p>
+          <p>期待与你一起，留下值得分享的故事。</p>
         </div>
 
         <nav v-if="totalPages > 1" class="public-pagination" aria-label="评价分页">
-          <button type="button" aria-label="上一页" title="上一页" :disabled="page === 0" @click="changePage(page - 1)">
+          <button type="button" aria-label="上一页" title="上一页" :disabled="loading || page === 0" @click="changePage(page - 1)">
             <ChevronLeft :size="18" />
           </button>
           <span>{{ page + 1 }} / {{ totalPages }}</span>
-          <button type="button" aria-label="下一页" title="下一页" :disabled="page + 1 >= totalPages" @click="changePage(page + 1)">
+          <button type="button" aria-label="下一页" title="下一页" :disabled="loading || page + 1 >= totalPages" @click="changePage(page + 1)">
             <ChevronRight :size="18" />
           </button>
         </nav>

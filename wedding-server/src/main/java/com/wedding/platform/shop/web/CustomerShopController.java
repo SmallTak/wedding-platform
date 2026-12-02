@@ -1,0 +1,66 @@
+package com.wedding.platform.shop.web;
+
+import com.wedding.platform.shop.application.ShopService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/customer")
+@PreAuthorize("hasRole('CUSTOMER')")
+public class CustomerShopController {
+    private final ShopService shop;
+
+    public CustomerShopController(ShopService shop) {
+        this.shop = shop;
+    }
+
+    @GetMapping("/points")
+    public ShopDtos.BalanceResponse points(@AuthenticationPrincipal Jwt jwt) {
+        return shop.balance(userId(jwt));
+    }
+
+    @PostMapping("/shop/redemptions")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ShopDtos.RedemptionResponse redeem(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ShopDtos.RedeemRequest request
+    ) {
+        return shop.redeem(userId(jwt), request.productId());
+    }
+
+    @GetMapping("/shop/redemptions")
+    public List<ShopDtos.RedemptionResponse> redemptions(@AuthenticationPrincipal Jwt jwt) {
+        return shop.listForUser(userId(jwt));
+    }
+
+    @PostMapping("/shop/redemptions/{id}/cancel")
+    public ShopDtos.RedemptionResponse cancel(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id,
+            HttpServletRequest request
+    ) {
+        return shop.cancel(userId(jwt), id, true, clientIp(request));
+    }
+
+    private long userId(Jwt jwt) {
+        return Long.parseLong(jwt.getClaimAsString("uid"));
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        return forwarded == null || forwarded.isBlank() ? request.getRemoteAddr() : forwarded.split(",")[0].trim();
+    }
+}

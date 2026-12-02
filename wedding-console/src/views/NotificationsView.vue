@@ -1,4 +1,5 @@
 <script setup>
+import RowActions from '../components/RowActions.vue'
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -150,6 +151,12 @@ function changePage(nextPage) {
   page.value = nextPage
   loadNotifications()
 }
+function notificationActions(item) {
+  return [
+    { key: 'open', label: '查看相关业务', shortLabel: '查看', icon: ArrowUpRight, primary: true, visible: Boolean(destinationFor(item)), onClick: () => openNotification(item) },
+    { key: 'read', label: '标记为已读', shortLabel: '标为已读', icon: Check, visible: !item.readAt, onClick: () => markRead(item) },
+  ]
+}
 </script>
 
 <template>
@@ -201,30 +208,7 @@ function changePage(nextPage) {
             <h3>{{ item.title }}</h3>
             <p>{{ item.content }}</p>
           </button>
-          <div class="workbench-notification-actions">
-            <button
-              v-if="!item.readAt"
-              class="icon-command"
-              type="button"
-              aria-label="标记为已读"
-              title="标记为已读"
-              :disabled="saving"
-              @click="markRead(item)"
-            >
-              <Check :size="16" />
-            </button>
-            <button
-              v-if="destinationFor(item)"
-              class="icon-command"
-              type="button"
-              aria-label="查看相关业务"
-              title="查看相关业务"
-              :disabled="saving"
-              @click="openNotification(item)"
-            >
-              <ArrowUpRight :size="16" />
-            </button>
-          </div>
+          <RowActions class="notification-row-actions" :label="item.title" :actions="notificationActions(item)" :busy="saving" />
         </article>
       </div>
       <div v-else-if="!loading" class="dashboard-empty">
@@ -243,3 +227,12 @@ function changePage(nextPage) {
     </section>
   </main>
 </template>
+
+<style scoped>
+.workbench-notification-body p {
+  overflow-wrap: anywhere;
+}
+.workbench-notification-body > div {
+  flex-wrap: wrap;
+}
+</style>

@@ -13,18 +13,7 @@ export const contentConfigApi = {
   deleteCategory(categoryId, version) {
     return http.delete(`/admin/content/categories/${categoryId}`, { params: { version } })
   },
-  tags() {
-    return http.get('/admin/content/tags')
-  },
-  createTag(payload) {
-    return http.post('/admin/content/tags', payload)
-  },
-  updateTag(tagId, payload) {
-    return http.put(`/admin/content/tags/${tagId}`, payload)
-  },
-  deleteTag(tagId, version) {
-    return http.delete(`/admin/content/tags/${tagId}`, { params: { version } })
-  },
+
 }
 
 export const collectionApi = {
@@ -58,6 +47,24 @@ export const collectionApi = {
 }
 
 export const photoApi = {
+  uploads(collectionId) {
+    return http.get(`/collections/${collectionId}/photo-uploads`)
+  },
+  prepareUpload(collectionId, payload) {
+    return http.post(`/collections/${collectionId}/photo-uploads`, payload)
+  },
+  authorizeUpload(collectionId, id) {
+    return http.post(`/collections/${collectionId}/photo-uploads/${id}/authorize`)
+  },
+  completeUpload(collectionId, id) {
+    return http.post(`/collections/${collectionId}/photo-uploads/${id}/complete`)
+  },
+  retryUpload(collectionId, id) {
+    return http.post(`/collections/${collectionId}/photo-uploads/${id}/retry`)
+  },
+  cancelUpload(collectionId, id) {
+    return http.delete(`/collections/${collectionId}/photo-uploads/${id}`)
+  },
   list(collectionId) {
     return http.get(`/collections/${collectionId}/photos`)
   },
@@ -65,7 +72,7 @@ export const photoApi = {
     const formData = new FormData()
     files.forEach((file) => formData.append('files', file))
     return http.post(`/collections/${collectionId}/photos`, formData, {
-      timeout: 180000,
+      timeout: 3600000,
       onUploadProgress,
     })
   },

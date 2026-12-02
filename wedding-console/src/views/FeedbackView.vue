@@ -1,4 +1,5 @@
 <script setup>
+import RowActions from '../components/RowActions.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -321,6 +322,19 @@ function canReply(item) {
     && item.publishStatus === 'PUBLISHED'
     && item.reply?.reviewStatus !== 'APPROVED'
 }
+function feedbackActions(item) {
+  return [
+    { key: 'approve', label: '通过评价', shortLabel: '通过', icon: Check, primary: true, visible: isAdmin.value && item.reviewStatus === 'PENDING', onClick: () => approve(item) },
+    { key: 'edit', label: '编辑评价', shortLabel: '编辑', icon: Pencil, primary: true, visible: canEdit(item), onClick: () => openEditDialog(item) },
+    { key: 'reply', label: '提交公开回复', shortLabel: '回复', icon: MessageSquareReply, primary: true, visible: canReply(item), onClick: () => openReplyDialog(item) },
+    { key: 'approve-reply', label: '通过回复', icon: Check, primary: true, visible: isAdmin.value && item.reply?.reviewStatus === 'PENDING', onClick: () => approveReply(item) },
+    { key: 'offline', label: '下架评价', icon: Undo2, danger: true, visible: isAdmin.value && item.publishStatus === 'PUBLISHED', onClick: () => offline(item) },
+    { key: 'reject', label: '驳回评价', icon: X, danger: true, visible: isAdmin.value && item.reviewStatus === 'PENDING', onClick: () => reject(item) },
+    { key: 'reject-reply', label: '驳回回复', icon: X, danger: true, visible: isAdmin.value && item.reply?.reviewStatus === 'PENDING', onClick: () => rejectReply(item) },
+    { key: 'withdraw', label: '撤回评价', icon: Trash2, danger: true, visible: canEdit(item), onClick: () => withdraw(item) },
+  ]
+}
+
 </script>
 
 <template>
@@ -400,32 +414,7 @@ function canReply(item) {
             </template>
             <span v-else>尚未回复</span>
           </div>
-          <div class="row-commands" data-label="操作">
-            <button v-if="canEdit(item)" type="button" aria-label="编辑评价" title="编辑评价" @click="openEditDialog(item)">
-              <Pencil :size="16" />
-            </button>
-            <button v-if="canEdit(item)" class="danger-command" type="button" aria-label="撤回评价" title="撤回评价" @click="withdraw(item)">
-              <Trash2 :size="16" />
-            </button>
-            <button v-if="isAdmin && item.reviewStatus === 'PENDING'" type="button" aria-label="通过评价" title="通过评价" @click="approve(item)">
-              <Check :size="16" />
-            </button>
-            <button v-if="isAdmin && item.reviewStatus === 'PENDING'" class="danger-command" type="button" aria-label="驳回评价" title="驳回评价" @click="reject(item)">
-              <X :size="16" />
-            </button>
-            <button v-if="isAdmin && item.publishStatus === 'PUBLISHED'" type="button" aria-label="下架评价" title="下架评价" @click="offline(item)">
-              <Undo2 :size="16" />
-            </button>
-            <button v-if="canReply(item)" type="button" aria-label="提交公开回复" title="提交公开回复" @click="openReplyDialog(item)">
-              <MessageSquareReply :size="16" />
-            </button>
-            <button v-if="isAdmin && item.reply?.reviewStatus === 'PENDING'" type="button" aria-label="通过回复" title="通过回复" @click="approveReply(item)">
-              <Check :size="16" />
-            </button>
-            <button v-if="isAdmin && item.reply?.reviewStatus === 'PENDING'" class="danger-command" type="button" aria-label="驳回回复" title="驳回回复" @click="rejectReply(item)">
-              <X :size="16" />
-            </button>
-          </div>
+          <RowActions :label="`${item.customerDisplayName}的评价`" :actions="feedbackActions(item)" />
         </article>
         <div v-if="!loading && feedback.length === 0" class="empty-table">暂无符合条件的客户评价</div>
       </div>

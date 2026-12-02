@@ -41,6 +41,15 @@ app:
       issuer: wedding-platform-public-content
       ttl: ${CONTENT_ACCESS_TTL:PT30M}
   storage:
+    backend: ${STORAGE_BACKEND:local}
+    cos:
+      secret-id: ${COS_SECRET_ID:}
+      secret-key: ${COS_SECRET_KEY:}
+      session-token: ${COS_SESSION_TOKEN:}
+      region: ${COS_REGION:}
+      bucket: ${COS_BUCKET:}
+      prefix: ${COS_PREFIX:wedding-platform}
+      signed-url-seconds: ${COS_SIGNED_URL_SECONDS:300}
     root: ${STORAGE_ROOT:./data/storage}
     avatars: avatars
     originals: originals
@@ -52,3 +61,14 @@ app:
       thumbnail-max-width: ${IMAGE_THUMBNAIL_MAX_WIDTH:480}
       branded-max-width: ${IMAGE_BRANDED_MAX_WIDTH:2560}
       watermark-resource: ${IMAGE_WATERMARK_RESOURCE:classpath:/brand/watermark.png}
+  wechat:
+    app-id: ${WECHAT_APP_ID:}
+    app-secret: ${WECHAT_APP_SECRET:}
+    pay-enabled: ${WECHAT_PAY_ENABLED:false}
+    merchant-id: ${WECHAT_PAY_MERCHANT_ID:}
+    merchant-serial-number: ${WECHAT_PAY_MERCHANT_SERIAL:}
+    private-key-path: ${WECHAT_PAY_PRIVATE_KEY_PATH:}
+    public-key-path: ${WECHAT_PAY_PUBLIC_KEY_PATH:}
+    public-key-id: ${WECHAT_PAY_PUBLIC_KEY_ID:}
+    api-v3-key: ${WECHAT_PAY_API_V3_KEY:}
+    notify-base-url: ${WECHAT_PAY_NOTIFY_BASE_URL:}

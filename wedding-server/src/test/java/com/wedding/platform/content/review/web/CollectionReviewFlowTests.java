@@ -334,6 +334,7 @@ class CollectionReviewFlowTests {
         String publicDetailJson = mockMvc.perform(get("/api/public/collections/{collectionId}", collectionId.longValue())
                         .cookie(accessCookie))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inquirySourceAvailable").value(false))
                 .andExpect(jsonPath("$.photos.length()").value(1))
                 .andExpect(jsonPath("$.photos[0].id").value(coverPhotoId.longValue()))
                 .andExpect(jsonPath("$.collection.coverOriginalUrl")

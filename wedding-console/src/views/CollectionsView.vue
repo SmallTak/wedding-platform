@@ -1,9 +1,9 @@
 <script setup>
+import RowActions from '../components/RowActions.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  FolderHeart,
   ImagePlus,
   Images,
   Pencil,
@@ -18,6 +18,7 @@ import {
 import { collectionApi, reviewApi } from '../api/content'
 import PublicationDialog from '../components/PublicationDialog.vue'
 import http from '../api/http'
+import { categoryTree, categoryPath } from '../utils/categories'
 import { useAuthStore } from '../stores/auth'
 import {
   apiErrorMessage,
@@ -38,7 +39,6 @@ const deletingId = ref(null)
 const publishingId = ref(null)
 const collections = ref([])
 const categoryOptions = ref([])
-const tagOptions = ref([])
 const allCreators = ref([])
 const creatorChoices = ref([])
 const page = ref(0)
@@ -78,13 +78,8 @@ const formCategoryOptions = computed(() => {
   }
   return options
 })
-const formTagOptions = computed(() => {
-  const options = tagOptions.value.map((item) => ({ ...item, retained: false }))
-  for (const tag of editingCollection.value?.tags || []) {
-    if (!options.some((item) => item.id === tag.id)) options.push({ ...tag, retained: true })
-  }
-  return options
-})
+const filterCategoryTree = computed(() => categoryTree(categoryOptions.value))
+const formCategoryTree = computed(() => categoryTree(formCategoryOptions.value, false))
 onMounted(async () => {
   await Promise.all([loadSupportData(), loadCollections()])
 })
@@ -94,7 +89,6 @@ async function loadSupportData() {
   try {
     const optionResponse = await collectionApi.options()
     categoryOptions.value = optionResponse.data.categories
-    tagOptions.value = optionResponse.data.tags
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '作品集表单选项加载失败'))
   } finally {
@@ -165,7 +159,8 @@ function openEditDialog(collection) {
     title: collection.title,
     description: collection.description || '',
     categoryId: collection.category.id,
-    tagIds: collection.tags.map((tag) => tag.id),
+    // Preserve legacy associations when editing other fields; tags no longer have a UI.
+    tagIds: (collection.tags || []).map((tag) => tag.id),
   })
   formDialogVisible.value = true
 }
@@ -173,10 +168,6 @@ function openEditDialog(collection) {
 function validateForm() {
   if (!form.title.trim() || !form.categoryId) {
     ElMessage.warning('请填写作品集标题并选择主分类')
-    return false
-  }
-  if (form.tagIds.length > 20) {
-    ElMessage.warning('每个作品集最多选择 20 个标签')
     return false
   }
   return true
@@ -263,10 +254,6 @@ function creatorNames(collection) {
   return collection.creators
     .map((creator) => creator.displayName || `用户 ${creator.userId}`)
     .join('、')
-}
-
-function tagNames(collection) {
-  return collection.tags.length ? collection.tags.map((tag) => tag.name).join('、') : '未设置标签'
 }
 
 function openPhotos(collection) {
@@ -363,13 +350,25 @@ function canPublish(collection) {
   return collection.publishStatus === 'READY'
     || (collection.publishStatus === 'OFFLINE' && collection.reviewStatus === 'APPROVED')
 }
+function collectionActions(collection) {
+  const published = collection.publishStatus === 'PUBLISHED'
+  return [
+    { key: 'photos', label: '管理图片', icon: ImagePlus, primary: true, onClick: () => openPhotos(collection) },
+    { key: 'edit', label: '编辑作品集', icon: Pencil, disabled: published, onClick: () => openEditDialog(collection) },
+    { key: 'creators', label: '分配共同创作者', icon: UsersRound, visible: isAdmin.value, disabled: published, onClick: () => openCreatorDialog(collection) },
+    { key: 'publish', label: collection.publishStatus === 'OFFLINE' ? '重新上架作品集' : '发布作品集', icon: Rocket, visible: isAdmin.value && canPublish(collection), onClick: () => publishCollection(collection) },
+    { key: 'offline', label: '下架作品集', icon: Undo2, visible: isAdmin.value && published, onClick: () => offlineCollection(collection) },
+    { key: 'delete', label: '删除作品集', icon: Trash2, danger: true, disabled: published, onClick: () => deleteCollection(collection) },
+  ]
+}
+
 </script>
 
 <template>
   <main class="dashboard-content management-content" v-loading="loading || supportLoading">
     <section class="management-summary" aria-label="作品集概览">
       <div><span>可访问作品集</span><strong>{{ totalElements }}</strong></div>
-      <div><span>本页作品集</span><strong>{{ currentPageIndependent }}</strong></div>
+      <div><span>本页作品集</span><strong>{{ collections.length }}</strong></div>
       <div><span>本页已发布</span><strong>{{ currentPagePublished }}</strong></div>
     </section>
 
@@ -377,17 +376,11 @@ function canPublish(collection) {
       <form class="management-toolbar collection-toolbar" role="search" @submit.prevent="runSearch">
         <div class="table-search">
           <Search :size="17" />
-          <input v-model="filters.keyword" type="search" placeholder="搜索作品集标题或介绍" />
+          <input v-model="filters.keyword" type="search" placeholder="搜索作品集标题或介绍" aria-label="搜索作品集" />
         </div>
-        <el-select v-model="filters.categoryId" clearable placeholder="全部分类">
-          <el-option
-            v-for="category in categoryOptions"
-            :key="category.id"
-            :label="category.name"
-            :value="category.id"
-          />
-        </el-select>
+        <el-tree-select v-model="filters.categoryId" :data="filterCategoryTree" check-strictly clearable filterable placeholder="全部分类" aria-label="作品分类" @change="runSearch" />
         <div class="toolbar-commands">
+          <button class="secondary-command" type="submit"><Search :size="16" />查询</button>
           <button class="icon-command" type="button" aria-label="重置筛选" title="重置筛选" @click="resetFilters">
             <RefreshCw :size="17" />
           </button>
@@ -399,7 +392,7 @@ function canPublish(collection) {
 
       <div class="management-table collection-management-table" role="table" aria-label="作品集">
         <div class="management-row management-table-head" role="row">
-          <span>作品集</span><span>分类标签</span><span>共同创作者</span><span>审核</span><span>发布</span><span>操作</span>
+          <span>作品集</span><span>作品分类</span><span>共同创作者</span><span>审核</span><span>发布</span><span>操作</span>
         </div>
         <article v-for="collection in collections" :key="collection.id" class="management-row" role="row">
           <div class="primary-cell collection-title-cell" data-label="作品集">
@@ -409,9 +402,8 @@ function canPublish(collection) {
               <small>{{ collection.coverPhotoId ? `封面图片 #${collection.coverPhotoId}` : '尚未设置封面' }}</small>
             </div>
           </div>
-          <div class="taxonomy-cell" data-label="分类标签" :title="tagNames(collection)">
-            <strong>{{ collection.category.name }}</strong>
-            <small>{{ tagNames(collection) }}</small>
+          <div class="taxonomy-cell" data-label="作品分类" :title="categoryPath(collection.category, categoryOptions)">
+            <strong>{{ categoryPath(collection.category, categoryOptions) }}</strong>
           </div>
           <div class="creator-cell" data-label="共同创作者" :title="creatorNames(collection)">
             <UsersRound :size="15" />
@@ -423,60 +415,12 @@ function canPublish(collection) {
           <span data-label="发布" :class="['state-chip', statusTone(collection.publishStatus)]">
             {{ publishStatusLabels[collection.publishStatus] || collection.publishStatus }}
           </span>
-          <div class="row-commands" data-label="操作">
-            <button type="button" aria-label="管理图片" title="管理图片" @click="openPhotos(collection)">
-              <ImagePlus :size="16" />
-            </button>
-            <button
-              type="button"
-              aria-label="编辑作品集"
-              title="编辑作品集"
-              :disabled="collection.publishStatus === 'PUBLISHED'"
-              @click="openEditDialog(collection)"
-            >
-              <Pencil :size="16" />
-            </button>
-            <button
-              v-if="isAdmin"
-              type="button"
-              aria-label="分配共同创作者"
-              title="分配共同创作者"
-              :disabled="collection.publishStatus === 'PUBLISHED'"
-              @click="openCreatorDialog(collection)"
-            >
-              <UsersRound :size="16" />
-            </button>
-            <button
-              v-if="isAdmin && canPublish(collection)"
-              type="button"
-              :aria-label="collection.publishStatus === 'OFFLINE' ? '重新上架作品集' : '发布作品集'"
-              :title="collection.publishStatus === 'OFFLINE' ? '重新上架作品集' : '发布作品集'"
-              :disabled="publishingId === collection.id"
-              @click="publishCollection(collection)"
-            >
-              <Rocket :size="16" />
-            </button>
-            <button
-              v-if="isAdmin && collection.publishStatus === 'PUBLISHED'"
-              type="button"
-              aria-label="下架作品集"
-              title="下架作品集"
-              :disabled="publishingId === collection.id"
-              @click="offlineCollection(collection)"
-            >
-              <Undo2 :size="16" />
-            </button>
-            <button
-              class="danger-command"
-              type="button"
-              aria-label="删除作品集"
-              title="删除作品集"
-              :disabled="collection.publishStatus === 'PUBLISHED' || deletingId === collection.id"
-              @click="deleteCollection(collection)"
-            >
-              <Trash2 :size="16" />
-            </button>
-          </div>
+          <RowActions
+            :label="collection.title"
+            :actions="collectionActions(collection)"
+            :note="collection.publishStatus === 'PUBLISHED' ? '已发布 · 下架后可修改' : ''"
+            :busy="publishingId === collection.id || deletingId === collection.id"
+          />
         </article>
         <div v-if="!loading && collections.length === 0" class="empty-table">暂无符合条件的作品集</div>
       </div>
@@ -486,6 +430,7 @@ function canPublish(collection) {
         class="management-pagination"
         background
         layout="prev, pager, next"
+        :pager-count="5"
         :current-page="page + 1"
         :page-size="size"
         :total="totalElements"
@@ -501,29 +446,10 @@ function canPublish(collection) {
     >
       <form id="collection-form" class="dialog-form management-form" @submit.prevent="saveCollection">
         <label class="wide-field">作品集标题<el-input v-model="form.title" maxlength="200" show-word-limit /></label>
-        <label>
-          主分类
-          <el-select v-model="form.categoryId" placeholder="选择分类">
-            <el-option
-              v-for="category in formCategoryOptions"
-              :key="category.id"
-              :label="category.retained ? `${category.name}（已停用，仅保留）` : category.name"
-              :value="category.id"
-              :disabled="category.retained"
-            />
-          </el-select>
-        </label>
-        <label>
-          内容标签
-          <el-select v-model="form.tagIds" multiple collapse-tags collapse-tags-tooltip placeholder="可选择多个标签">
-            <el-option
-              v-for="tag in formTagOptions"
-              :key="tag.id"
-              :label="tag.retained ? `${tag.name}（已停用，仅保留）` : tag.name"
-              :value="tag.id"
-              :disabled="tag.retained"
-            />
-          </el-select>
+        <label class="wide-field">
+          作品分类
+          <el-tree-select v-model="form.categoryId" :data="formCategoryTree" filterable default-expand-all placeholder="选择作品分类" />
+          <small>{{ categoryPath(formCategoryOptions.find(item => item.id === form.categoryId), categoryOptions) }}</small>
         </label>
         <label class="wide-field">作品集介绍<el-input v-model="form.description" type="textarea" :rows="5" maxlength="5000" show-word-limit /></label>
       </form>

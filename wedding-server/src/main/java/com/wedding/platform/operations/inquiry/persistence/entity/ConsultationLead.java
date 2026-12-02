@@ -17,6 +17,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
@@ -24,6 +25,29 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "consultation_lead")
 public class ConsultationLead {
+
+    @Column(name = "service_label", length = 100)
+    private String serviceLabel;
+
+    @Column(name = "source_collection_id")
+    private Long sourceCollectionId;
+
+    @Column(name = "source_collection_title", length = 200)
+    private String sourceCollectionTitle;
+
+    @Column(name = "source_category_name", length = 100)
+    private String sourceCategoryName;
+
+    @Column(name = "customer_id") private Long customerId;
+    @Column(name = "client_request_id", length = 64) private String clientRequestId;
+    @Column(name = "client_request_hash", length = 64) private String clientRequestHash;
+    @Column(name = "service_id", length = 64) private String serviceId;
+    @Column(name = "references_json", columnDefinition = "TEXT") private String referencesJson;
+    @Column(name = "customer_requirements", columnDefinition = "TEXT") private String customerRequirements;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.TIMESTAMP)
+    @Column(name = "next_follow_up_at", columnDefinition = "DATETIME(6)") private Instant nextFollowUpAt;
+    @Column(name = "next_action", length = 1000) private String nextAction;
+    @Column(name = "customer_message", length = 2000) private String customerMessage;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -40,6 +64,42 @@ public class ConsultationLead {
 
     @Column(name = "wedding_date")
     private LocalDate weddingDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "activity_type", length = 32)
+    private InquiryActivityType activityType;
+
+    @Column(name = "guest_count")
+    private Integer guestCount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "budget_range", length = 32)
+    private InquiryBudgetRange budgetRange;
+
+    @Column(name = "venue_address", length = 300)
+    private String venueAddress;
+
+    @Column(name = "site_visit_required")
+    private Boolean siteVisitRequired;
+
+    @Column(name = "preferred_visit_date")
+    private LocalDate preferredVisitDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "site_visit_status", nullable = false, length = 32)
+    private SiteVisitStatus siteVisitStatus = SiteVisitStatus.NOT_REQUESTED;
+
+    @Column(name = "site_visit_at")
+    private LocalDateTime siteVisitAt;
+
+    @Column(name = "site_visit_address", length = 300)
+    private String siteVisitAddress;
+
+    @Column(name = "site_visit_assignee", length = 100)
+    private String siteVisitAssignee;
+
+    @Column(name = "site_visit_note", length = 2000)
+    private String siteVisitNote;
 
     @Column(length = 200)
     private String region;

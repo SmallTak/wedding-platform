@@ -11,11 +11,10 @@ import com.wedding.platform.content.shared.ContentVisibility;
 import com.wedding.platform.content.shared.PublishStatus;
 import com.wedding.platform.content.shared.ReviewStatus;
 import com.wedding.platform.platform.file.BrandedImagePathResolver;
+import com.wedding.platform.platform.file.MediaStorage;
 import com.wedding.platform.platform.web.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,9 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.net.MalformedURLException;
 import java.net.URI;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -46,7 +43,7 @@ public class PublicOriginalImageController {
             "www.vlinkbox.cn"
     );
 
-    private final Path storageRoot;
+    private final MediaStorage mediaStorage;
     private final CollectionPhotoRepository photoRepository;
     private final MediaAssetRepository assetRepository;
     private final WorkCollectionRepository collectionRepository;
@@ -54,14 +51,14 @@ public class PublicOriginalImageController {
     private final BrandedImagePathResolver brandedPathResolver;
 
     public PublicOriginalImageController(
-            @Value("${app.storage.root}") String storageRoot,
+            MediaStorage mediaStorage,
             CollectionPhotoRepository photoRepository,
             MediaAssetRepository assetRepository,
             WorkCollectionRepository collectionRepository,
             PublicContentAccessService contentAccessService,
             BrandedImagePathResolver brandedPathResolver
     ) {
-        this.storageRoot = Path.of(storageRoot).toAbsolutePath().normalize();
+        this.mediaStorage = mediaStorage;
         this.photoRepository = photoRepository;
         this.assetRepository = assetRepository;
         this.collectionRepository = collectionRepository;
@@ -88,7 +85,16 @@ public class PublicOriginalImageController {
                 .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
                 .filter(item -> "SUCCESS".equals(item.getProcessStatus()))
                 .orElseThrow(() -> notFound());
-        Resource resource = originalResource(brandedPathResolver.relativePath(asset.getOriginalPath()));
+        String path = brandedPathResolver.relativePath(asset.getOriginalPath());
+        var signedUrl = mediaStorage.signedUrl(path);
+        if (signedUrl.isPresent()) {
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .cacheControl(CacheControl.noStore())
+                    .header(HttpHeaders.VARY, "Referer, Cookie")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .location(signedUrl.get()).build();
+        }
+        Resource resource = mediaStorage.localResource(path);
         String eTag = imageETag(photo, asset, resource);
         if (eTagMatches(request.getHeader(HttpHeaders.IF_NONE_MATCH), eTag)) {
             return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
@@ -140,26 +146,6 @@ public class PublicOriginalImageController {
             return;
         }
         throw notFound();
-    }
-
-    private Resource originalResource(String originalPath) {
-        Path relative = Path.of(originalPath).normalize();
-        if (relative.isAbsolute() || relative.startsWith("..") || relative.toString().isBlank()) {
-            throw notFound();
-        }
-        Path target = storageRoot.resolve(relative).normalize();
-        if (!target.startsWith(storageRoot)) {
-            throw notFound();
-        }
-        try {
-            Resource resource = new UrlResource(target.toUri());
-            if (!resource.exists() || !resource.isReadable()) {
-                throw notFound();
-            }
-            return resource;
-        } catch (MalformedURLException exception) {
-            throw notFound();
-        }
     }
 
     private String imageETag(CollectionPhoto photo, MediaAsset asset, Resource resource) {

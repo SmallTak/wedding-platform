@@ -73,6 +73,53 @@ public class CollectionPhotoService {
         return toResponse(collection);
     }
 
+    @Transactional(readOnly = true)
+    public void requireUploadAccess(Long operatorId, Long collectionId, boolean editable) {
+        SystemUser actor = getActor(operatorId);
+        WorkCollection collection = getCollection(collectionId);
+        requireAccess(actor, collection);
+        if (editable) requireEditable(collection);
+    }
+
+    /** Called in the job completion transaction, after slow image processing has finished. */
+    @Transactional
+    public Long attachProcessedUpload(Long operatorId, Long collectionId,
+                                      CollectionImageStorageService.StoredImage stored, String ipAddress) {
+        SystemUser actor = getActor(operatorId);
+        WorkCollection collection = getCollection(collectionId);
+        requireAccess(actor, collection);
+        requireEditable(collection);
+        prepareContentChange(collection, operatorId);
+        MediaAsset asset = new MediaAsset();
+        asset.setOriginalName(stored.originalName());
+        asset.setStorageName(stored.storageName());
+        asset.setMimeType(stored.mimeType());
+        asset.setFileSize(stored.fileSize());
+        asset.setWidth(stored.width());
+        asset.setHeight(stored.height());
+        asset.setOriginalPath(stored.originalPath());
+        asset.setPreviewPath(stored.previewPath());
+        asset.setThumbnailPath(stored.thumbnailPath());
+        asset.setChecksum(stored.checksum());
+        asset.setProcessStatus("SUCCESS");
+        asset.setCreatedBy(operatorId);
+        asset.setUpdatedBy(operatorId);
+        asset = assetRepository.saveAndFlush(asset);
+        CollectionPhoto photo = new CollectionPhoto();
+        photo.setCollectionId(collectionId);
+        photo.setAssetId(asset.getId());
+        photo.setSortOrder(photoRepository.findMaxSortOrder(collectionId) + 1);
+        photo.setReviewStatus(ReviewStatus.DRAFT);
+        photo.setCreatedBy(operatorId);
+        photo.setUpdatedBy(operatorId);
+        photo = photoRepository.saveAndFlush(photo);
+        markContentChanged(collection, operatorId);
+        bumpCollection(collection, operatorId);
+        auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION_PHOTO", "UPLOAD_PHOTOS",
+                "WORK_COLLECTION", collectionId, "Uploaded 1 collection photo via direct upload", ipAddress);
+        return photo.getId();
+    }
+
     @Transactional
     public PhotoDtos.PhotoBatchResponse upload(
             Long operatorId,

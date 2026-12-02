@@ -8,6 +8,7 @@ import com.wedding.platform.content.collection.persistence.repository.ContentTag
 import com.wedding.platform.content.collection.persistence.repository.WorkCollectionRepository;
 import com.wedding.platform.content.collection.web.ContentConfigDtos;
 import com.wedding.platform.operations.site.application.HomepageCache;
+import com.wedding.platform.operations.site.application.ServiceCatalogService;
 import com.wedding.platform.platform.audit.AuditLogService;
 import com.wedding.platform.platform.web.ApiException;
 import com.wedding.platform.system.account.persistence.entity.SystemUser;
@@ -30,6 +31,7 @@ public class ContentConfigService {
     private final SystemUserRepository userRepository;
     private final AuditLogService auditLogService;
     private final HomepageCache homepageCache;
+    private final ServiceCatalogService serviceCatalog;
 
     public ContentConfigService(
             ContentCategoryRepository categoryRepository,
@@ -38,7 +40,8 @@ public class ContentConfigService {
             CollectionTagRepository collectionTagRepository,
             SystemUserRepository userRepository,
             AuditLogService auditLogService,
-            HomepageCache homepageCache
+            HomepageCache homepageCache,
+            ServiceCatalogService serviceCatalog
     ) {
         this.categoryRepository = categoryRepository;
         this.tagRepository = tagRepository;
@@ -47,6 +50,7 @@ public class ContentConfigService {
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
         this.homepageCache = homepageCache;
+        this.serviceCatalog = serviceCatalog;
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +73,7 @@ public class ContentConfigService {
 
         ContentCategory category = new ContentCategory();
         category.setName(name);
+        category.setParentId(null);
         category.setDescription(trimToNull(request.description()));
         category.setSortOrder(request.sortOrder());
         category.setStatus("ACTIVE");
@@ -90,7 +95,7 @@ public class ContentConfigService {
             String ipAddress
     ) {
         SystemUser actor = requireAdmin(operatorId);
-        ContentCategory category = categoryRepository.findByIdAndDeletedFalse(categoryId)
+        ContentCategory category = categoryRepository.lockById(categoryId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CATEGORY_NOT_FOUND",
                         "Content category was not found"));
         requireVersion(category.getVersion(), request.version(), "CATEGORY_VERSION_CONFLICT");
@@ -98,6 +103,7 @@ public class ContentConfigService {
         requireCategoryNameAvailable(name, categoryId);
 
         category.setName(name);
+        category.setParentId(null);
         category.setDescription(trimToNull(request.description()));
         category.setSortOrder(request.sortOrder());
         category.setStatus(request.status());
@@ -118,10 +124,13 @@ public class ContentConfigService {
             String ipAddress
     ) {
         SystemUser actor = requireAdmin(operatorId);
-        ContentCategory category = categoryRepository.findByIdAndDeletedFalse(categoryId)
+        ContentCategory category = categoryRepository.lockById(categoryId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CATEGORY_NOT_FOUND",
                         "Content category was not found"));
         requireVersion(category.getVersion(), version, "CATEGORY_VERSION_CONFLICT");
+        if (serviceCatalog.referencesCategory(categoryId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "CATEGORY_SERVICE_LINKED", "该分类仍关联首页服务，请先在服务板块解除关联，或使用停用");
+        }
         if (collectionRepository.existsByCategoryIdAndDeletedFalse(categoryId)) {
             throw new ApiException(HttpStatus.CONFLICT, "CATEGORY_IN_USE",
                     "The category is still used by an active work collection");
@@ -267,6 +276,8 @@ public class ContentConfigService {
         return new ContentConfigDtos.CategoryResponse(
                 category.getId(),
                 category.getName(),
+                null,
+                true,
                 category.getDescription(),
                 category.getSortOrder(),
                 category.getStatus(),

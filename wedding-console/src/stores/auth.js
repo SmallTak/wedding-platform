@@ -49,7 +49,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function uploadAvatar(file) {
     const formData = new FormData()
     formData.append('file', file)
-    const { data } = await http.post('/account/avatar', formData)
+    const { data } = await http.post('/account/avatar', formData, { timeout: 300000 })
     return data.path
   }
 

@@ -25,7 +25,8 @@ public final class BrandedImageBackfillTool {
                 480,
                 2560,
                 "classpath:/brand/watermark.png",
-                pathResolver
+                pathResolver,
+                MediaStorage.local(args[0])
         );
         CollectionImageStorageService.BrandedBackfillResult result =
                 service.backfillBrandedImages(overwrite);

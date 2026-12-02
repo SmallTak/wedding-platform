@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowDown,
   ArrowUpRight,
@@ -9,21 +9,28 @@ import {
   Pause,
   Play,
   Search,
-  Send,
   Star,
   UserRound,
   X,
 } from '@lucide/vue'
-import heroImage from '../assets/wedding-hero.png'
+import localHeroImage from '../assets/wedding-hero.png'
 import { publicApi } from '../api/public'
+import brandMark from '../assets/brand/mark-dark.svg'
 import BrandLogo from '../components/BrandLogo.vue'
 
 const menuOpen = ref(false)
+const heroImage = import.meta.env.PROD
+  ? '/api/public/media/assets/2026/10/ee772453-3c76-566a-4519-536076160cf1.png'
+  : localHeroImage
 const searchOpen = ref(false)
+const searchTrigger = ref(null)
+const menuTrigger = ref(null)
+const searchInput = ref(null)
 const serviceOnline = ref(false)
-const loading = ref(false)
+const loading = ref(true)
 const loadError = ref('')
 const categories = ref([])
+const categoriesError = ref(false)
 const collections = ref([])
 const feedback = ref([])
 const carousel = ref([])
@@ -31,24 +38,13 @@ const currentWorkIndex = ref(0)
 const keyword = ref('')
 const appliedKeyword = ref('')
 const selectedCategoryId = ref(null)
-const inquirySubmitting = ref(false)
-const inquiryError = ref('')
-const inquiryReceipt = ref('')
-const inquiryForm = reactive({
-  name: '',
-  contact: '',
-  weddingDate: '',
-  region: '',
-  serviceNeeds: '',
-  remark: '',
-  website: '',
-})
+const heroSection = ref(null)
 
 let workTimer = null
 let touchStartX = 0
 let touchStartY = 0
-const workPaused = ref(false)
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const workPaused = ref(Boolean(reduceMotion))
 const workSlides = computed(() => carousel.value.slice(0, 5))
 const activeSlide = computed(() => workSlides.value[currentWorkIndex.value] || null)
 const isFilteringWorks = computed(() =>
@@ -57,13 +53,42 @@ const isFilteringWorks = computed(() =>
 const resultTitle = computed(() => {
   if (appliedKeyword.value) return `“${appliedKeyword.value}”的作品`
   const category = categories.value.find((item) => item.id === selectedCategoryId.value)
-  return category ? category.name : '近作选章'
+  return category?.name || '近作选章'
 })
 
 onMounted(async () => {
+  document.addEventListener('keydown', handlePageKeydown)
   await Promise.all([loadStatus(), loadCategories(), loadHomepage()])
 })
-onBeforeUnmount(stopWorkRotation)
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handlePageKeydown)
+  stopWorkRotation()
+})
+
+async function toggleSearch() {
+  searchOpen.value = !searchOpen.value
+  menuOpen.value = false
+  if (searchOpen.value) {
+    await nextTick()
+    searchInput.value?.focus()
+  }
+}
+
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value
+  searchOpen.value = false
+}
+
+function handlePageKeydown(event) {
+  if (event.key !== 'Escape') return
+  if (searchOpen.value) {
+    searchOpen.value = false
+    searchTrigger.value?.focus()
+  } else if (menuOpen.value) {
+    menuOpen.value = false
+    menuTrigger.value?.focus()
+  }
+}
 
 watch(
   () => workSlides.value.length,
@@ -86,8 +111,10 @@ async function loadCategories() {
   try {
     const { data } = await publicApi.categories()
     categories.value = data
+    categoriesError.value = false
   } catch {
     categories.value = []
+    categoriesError.value = true
   }
 }
 
@@ -112,7 +139,8 @@ async function loadHomepage() {
 
 function startWorkRotation() {
   stopWorkRotation()
-  if (workPaused.value || reduceMotion || workSlides.value.length < 2) return
+  const hero = heroSection.value
+  if (workPaused.value || hero?.matches(':hover') || hero?.contains(document.activeElement) || workSlides.value.length < 2) return
   workTimer = window.setInterval(() => {
     currentWorkIndex.value = (currentWorkIndex.value + 1) % workSlides.value.length
   }, 7600)
@@ -126,18 +154,16 @@ function stopWorkRotation() {
 }
 
 function pauseWorkRotation() {
-  workPaused.value = true
   stopWorkRotation()
 }
 
 function resumeWorkRotation() {
-  workPaused.value = false
-  startWorkRotation()
+  nextTick(startWorkRotation)
 }
 
 function toggleWorkRotation() {
-  if (workPaused.value) resumeWorkRotation()
-  else pauseWorkRotation()
+  workPaused.value = !workPaused.value
+  startWorkRotation()
 }
 
 function showWorkSlide(index) {
@@ -183,6 +209,7 @@ async function loadCollections() {
 }
 
 async function searchCollections() {
+  if (loading.value) return
   searchOpen.value = false
   selectedCategoryId.value = null
   if (!keyword.value.trim()) {
@@ -196,57 +223,20 @@ async function searchCollections() {
 }
 
 async function selectCategory(categoryId) {
+  if (loading.value) return
   keyword.value = ''
   appliedKeyword.value = ''
-  selectedCategoryId.value = selectedCategoryId.value === categoryId ? null : categoryId
+  selectedCategoryId.value = categoryId
   if (selectedCategoryId.value === null) await loadHomepage()
   else await loadCollections()
-  await nextTick()
-  document.querySelector('#works')?.scrollIntoView({ behavior: 'smooth' })
 }
 
 async function clearFilters() {
+  if (loading.value) return
   keyword.value = ''
   appliedKeyword.value = ''
   selectedCategoryId.value = null
   await loadHomepage()
-}
-
-async function submitInquiry() {
-  if (!inquiryForm.name.trim() || !inquiryForm.contact.trim() || !inquiryForm.serviceNeeds.trim()) {
-    inquiryError.value = '请填写姓名、联系方式和服务需求。'
-    return
-  }
-  inquirySubmitting.value = true
-  inquiryError.value = ''
-  inquiryReceipt.value = ''
-  try {
-    const { data } = await publicApi.submitInquiry({
-      name: inquiryForm.name.trim(),
-      contact: inquiryForm.contact.trim(),
-      weddingDate: inquiryForm.weddingDate || null,
-      region: inquiryForm.region.trim() || null,
-      serviceNeeds: inquiryForm.serviceNeeds.trim(),
-      remark: inquiryForm.remark.trim() || null,
-      website: inquiryForm.website,
-    })
-    inquiryReceipt.value = data.referenceCode
-    Object.assign(inquiryForm, {
-      name: '',
-      contact: '',
-      weddingDate: '',
-      region: '',
-      serviceNeeds: '',
-      remark: '',
-      website: '',
-    })
-  } catch (error) {
-    inquiryError.value = error.response?.data?.code === 'INQUIRY_RATE_LIMITED'
-      ? '提交次数较多，请稍后再试。'
-      : '咨询提交失败，请稍后再试。'
-  } finally {
-    inquirySubmitting.value = false
-  }
 }
 
 function formatDate(value) {
@@ -260,18 +250,16 @@ function formatDate(value) {
 </script>
 
 <template>
-  <div class="site-shell home-page">
+  <div class="site-shell home-page" :aria-busy="loading">
     <header class="site-header">
-      <RouterLink class="brand" to="/" aria-label="糖诗·美学首页">
+      <RouterLink class="brand" to="/" aria-label="知喜鲜花首页">
         <BrandLogo />
       </RouterLink>
 
-      <nav :class="['site-nav', { 'is-open': menuOpen }]" aria-label="主导航">
-        <a href="#story" @click="menuOpen = false">关于糖诗</a>
-        <a href="#works" @click="menuOpen = false">婚礼作品</a>
-        <a href="#categories" @click="menuOpen = false">作品分类</a>
+      <nav id="site-navigation" :class="['site-nav', { 'is-open': menuOpen }]" aria-label="主导航">
+        <a href="#works" @click="menuOpen = false">作品案例</a>
+        <a href="#story" @click="menuOpen = false">关于我们</a>
         <RouterLink :to="{ name: 'reviews' }" @click="menuOpen = false">客户评价</RouterLink>
-        <a href="#contact" @click="menuOpen = false">预约咨询</a>
       </nav>
 
       <div class="header-actions">
@@ -279,21 +267,25 @@ function formatDate(value) {
           <UserRound :size="18" />
         </RouterLink>
         <button
+          ref="searchTrigger"
           class="icon-button"
           type="button"
           aria-label="搜索作品"
           :aria-expanded="searchOpen"
-          @click="searchOpen = !searchOpen"
+          aria-controls="site-search-panel"
+          @click="toggleSearch"
         >
           <Search v-if="!searchOpen" :size="18" />
           <X v-else :size="18" />
         </button>
         <button
+          ref="menuTrigger"
           class="icon-button menu-button"
           type="button"
           :aria-label="menuOpen ? '关闭导航' : '打开导航'"
           :aria-expanded="menuOpen"
-          @click="menuOpen = !menuOpen"
+          aria-controls="site-navigation"
+          @click="toggleMenu"
         >
           <X v-if="menuOpen" :size="19" />
           <Menu v-else :size="19" />
@@ -301,18 +293,19 @@ function formatDate(value) {
       </div>
     </header>
 
-    <form v-if="searchOpen" class="search-bar" role="search" @submit.prevent="searchCollections">
+    <form v-if="searchOpen" id="site-search-panel" class="search-bar" role="search" @submit.prevent="searchCollections">
       <label for="site-search">在作品中寻找</label>
       <div class="search-input-row">
-        <input id="site-search" v-model="keyword" type="search" placeholder="婚礼、地点或风格" autofocus />
-        <button type="submit" aria-label="提交搜索" title="搜索"><Search :size="18" /></button>
+        <input id="site-search" ref="searchInput" v-model="keyword" type="search" placeholder="活动、地点或风格" />
+        <button type="submit" aria-label="提交搜索" title="搜索" :disabled="loading"><Search :size="18" /></button>
       </div>
     </form>
 
     <main>
       <section
+        ref="heroSection"
         class="hero-section"
-        aria-label="精选婚礼作品"
+        aria-label="精选作品"
         @mouseenter="pauseWorkRotation"
         @mouseleave="resumeWorkRotation"
         @focusin="pauseWorkRotation"
@@ -322,7 +315,7 @@ function formatDate(value) {
       >
         <div class="hero-media" aria-hidden="true">
           <div
-            v-if="!workSlides.length"
+            v-if="!loading && !workSlides.length"
             class="hero-slide active"
             :style="{ backgroundImage: `url(${heroImage})` }"
           ></div>
@@ -331,7 +324,7 @@ function formatDate(value) {
             :key="slide.photoId"
             :class="['hero-slide', { active: index === currentWorkIndex }]"
             :style="{
-              backgroundImage: `url(${slide.originalUrl || slide.previewUrl || slide.thumbnailUrl || heroImage})`,
+              backgroundImage: `url(${slide.previewUrl || slide.thumbnailUrl || slide.originalUrl || heroImage})`,
               backgroundPosition: `${Number(slide.focalX ?? 50)}% ${Number(slide.focalY ?? 50)}%`,
             }"
           ></div>
@@ -339,21 +332,12 @@ function formatDate(value) {
         <div class="hero-overlay"></div>
 
         <div class="hero-content">
-          <p class="eyebrow">TANGSHI AESTHETICS · HANGZHOU</p>
-          <h1>一场婚礼，<br />一卷光阴。</h1>
-          <p class="hero-copy">以东方的克制与温度，收藏仪式发生时无法重来的光线、表情与拥抱。</p>
-          <RouterLink
-            v-if="activeSlide"
-            class="hero-link"
-            :to="{ name: 'collection-detail', params: { collectionId: activeSlide.collectionId } }"
-          >
-            查看此卷作品
-            <ArrowUpRight :size="17" />
-          </RouterLink>
-          <a v-else class="hero-link" href="#works">
-            浏览公开作品
-            <ArrowDown :size="17" />
-          </a>
+          <p class="eyebrow">ZHIXI FLOWERS · HANGZHOU</p>
+          <h1>每次相聚，<br />皆有心意。</h1>
+          <p class="hero-copy">从婚礼庆典到品牌活动，从一束花到一方舞台。以东方美学，回应每一个值得认真相待的时刻。</p>
+          <div class="hero-actions">
+            <a class="hero-primary-link" href="#works">浏览作品案例 <ArrowDown :size="17" /></a>
+          </div>
         </div>
 
         <div v-if="workSlides.length > 1" class="hero-controls" aria-label="首屏轮播控制">
@@ -379,37 +363,47 @@ function formatDate(value) {
           </button>
         </div>
 
-        <p v-if="activeSlide" class="hero-caption">
-          <span>{{ activeSlide.collectionTitle }}</span>
+        <RouterLink
+          v-if="activeSlide"
+          class="hero-caption"
+          :to="{ name: 'collection-detail', params: { collectionId: activeSlide.collectionId } }"
+          :aria-label="`查看此卷作品：${activeSlide.collectionTitle}`"
+        >
+          <span>{{ activeSlide.collectionTitle }} <ArrowUpRight :size="14" /></span>
           <span>{{ [activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ') }}</span>
-        </p>
-      </section>
-
-      <section id="story" class="brand-story-section">
-        <div class="brand-story-mark">糖诗</div>
-        <div class="brand-story-heading">
-          <p class="section-kicker">Our point of view</p>
-          <h2>不追逐喧哗，<br />只让真情自然发生。</h2>
-        </div>
-        <div class="brand-story-copy">
-          <p>我们相信，好的婚礼影像不是一场表演，而是替时间留下证词。</p>
-          <p>从晨起梳妆到夜色散场，糖诗以克制的观察、细腻的光影和对人的理解，写下每一场婚礼独有的气韵。</p>
-        </div>
+        </RouterLink>
       </section>
 
       <section id="works" class="content-section featured-section">
         <div class="section-heading">
           <div>
             <p class="section-kicker">Selected stories</p>
-            <h2>{{ resultTitle }}</h2>
+            <h2 id="works-title" tabindex="-1">{{ resultTitle }}</h2>
           </div>
-          <button v-if="isFilteringWorks" class="text-button" type="button" @click="clearFilters">回到近作</button>
-          <p v-else>从相遇、礼成，到夜色深处。<br />每一卷，都是独一无二的叙事。</p>
+          <button v-if="isFilteringWorks" class="text-button" type="button" :disabled="loading" @click="clearFilters">回到近作</button>
+          <p v-else>从现场的细节，读懂每一份心意。<br />这里收录已发布的作品与案例。</p>
         </div>
 
-        <div v-if="loading" class="public-loading">正在展开作品...</div>
-        <p v-else-if="loadError" class="public-error">{{ loadError }}</p>
-        <div v-else-if="collections.length" class="work-grid">
+        <div id="categories" class="work-filters" role="group" aria-label="作品分类">
+          <button type="button" :aria-pressed="!isFilteringWorks" :disabled="loading" @click="clearFilters">
+            精选作品
+          </button>
+          <button
+            v-for="category in categories"
+            :key="category.id"
+            type="button"
+            :aria-pressed="selectedCategoryId === category.id"
+            :disabled="loading"
+            @click="selectCategory(category.id)"
+          >{{ category.name }}</button>
+        </div>
+
+        <div v-if="loading" class="public-loading" role="status">正在展开作品...</div>
+        <div v-else-if="loadError" class="public-error" role="alert">
+          <p>{{ loadError }}</p>
+          <button class="text-button" type="button" @click="isFilteringWorks ? loadCollections() : loadHomepage()">重新加载作品</button>
+        </div>
+        <div v-else-if="collections.length" :class="['work-grid', { 'is-single': collections.length === 1, 'is-pair': collections.length === 2 }]">
           <RouterLink
             v-for="(work, index) in collections"
             :key="work.id"
@@ -419,45 +413,37 @@ function formatDate(value) {
             <div class="work-number">{{ String(index + 1).padStart(2, '0') }}</div>
             <div class="work-image-wrap">
               <img
-                :src="work.coverOriginalUrl || work.coverPreviewUrl || work.coverThumbnailUrl || heroImage"
+                :src="work.coverPreviewUrl || work.coverThumbnailUrl || work.coverOriginalUrl || heroImage"
                 :alt="work.title"
                 loading="lazy"
               />
             </div>
             <div class="work-meta">
               <div>
-                <p>{{ work.category?.name || '婚礼作品' }}</p>
+                <p>{{ work.category?.name || '作品案例' }}</p>
                 <h3>{{ work.title }}</h3>
               </div>
               <span>{{ work.locationText || work.creators.map((creator) => creator.displayName).join('、') }}</span>
             </div>
           </RouterLink>
         </div>
-        <div v-else class="public-empty">
-          <h3>暂无已发布作品</h3>
-          <p>新的婚礼故事将在审核并发布后出现在这里。</p>
+        <div v-else class="public-empty" role="status">
+          <h3>{{ isFilteringWorks ? '暂未找到相关案例' : '暂无已发布作品' }}</h3>
+          <p>可以浏览其他分类。</p>
         </div>
       </section>
 
-      <section id="categories" class="category-band">
-        <div class="category-intro">
-          <p class="section-kicker">Browse the archive</p>
-          <h2>循风格，<br />寻一场心仪婚礼。</h2>
-          <p>从仪式气质进入作品档案，找到与你们相近的表达。</p>
+      <section id="story" class="brand-story-section" aria-labelledby="story-heading">
+        <div class="brand-story-heading">
+          <div class="brand-story-label">
+            <img class="brand-story-mark" :src="brandMark" alt="" />
+            <p class="section-kicker">关于我们 · About us</p>
+          </div>
+          <h2 id="story-heading">不追逐喧哗，<br />只让真情自然发生。</h2>
         </div>
-        <div class="category-list">
-          <button
-            v-for="(category, index) in categories"
-            :key="category.id"
-            type="button"
-            :class="{ active: selectedCategoryId === category.id }"
-            @click="selectCategory(category.id)"
-          >
-            <span>{{ String(index + 1).padStart(2, '0') }}</span>
-            <strong>{{ category.name }}</strong>
-            <ArrowUpRight :size="18" />
-          </button>
-          <p v-if="!categories.length" class="category-empty">分类正在整理中</p>
+        <div class="brand-story-copy">
+          <p>我们相信，值得记住的现场，始于对人和心意的理解。</p>
+          <p>从日常的一束鲜花，到婚礼与重要仪式的现场，知喜鲜花用自然的花材、舒展的枝叶与细致的布置，回应每一份心意。</p>
         </div>
       </section>
 
@@ -465,14 +451,14 @@ function formatDate(value) {
         <div class="section-heading">
           <div>
             <p class="section-kicker">Client voices</p>
-            <h2>他们记住的，<br />不只是照片。</h2>
+            <h2>相聚之后，<br />听听他们的心声。</h2>
           </div>
           <RouterLink class="text-link" :to="{ name: 'reviews' }">
             读更多来信
             <ArrowUpRight :size="17" />
           </RouterLink>
         </div>
-        <div class="public-feedback-list">
+        <div :class="['public-feedback-list', { 'is-single': feedback.length === 1, 'is-pair': feedback.length === 2 }]">
           <blockquote v-for="(item, index) in feedback" :key="item.id" class="public-feedback-item">
             <span class="feedback-index">{{ String(index + 1).padStart(2, '0') }}</span>
             <div class="public-feedback-rating" :aria-label="`${item.rating} 星`">
@@ -491,58 +477,12 @@ function formatDate(value) {
         </div>
       </section>
 
-      <section id="contact" class="contact-section">
-        <div class="contact-heading">
-          <p class="section-kicker">Begin your story</p>
-          <h2>愿我们在恰好的<br />光阴里相见。</h2>
-          <p class="contact-copy">留下婚期、地点与期待。团队会在确认档期后，与你认真聊聊这一天。</p>
-          <span class="contact-seal">预约</span>
-        </div>
-        <form class="inquiry-form" @submit.prevent="submitInquiry">
-          <div class="inquiry-form-grid">
-            <label>
-              <span>你的称呼</span>
-              <input v-model="inquiryForm.name" maxlength="100" autocomplete="name" placeholder="如何称呼你" required />
-            </label>
-            <label>
-              <span>联系方式</span>
-              <input v-model="inquiryForm.contact" minlength="5" maxlength="120" autocomplete="tel" placeholder="手机或微信" required />
-            </label>
-            <label>
-              <span>婚期</span>
-              <input v-model="inquiryForm.weddingDate" type="date" />
-            </label>
-            <label>
-              <span>地点</span>
-              <input v-model="inquiryForm.region" maxlength="200" placeholder="城市或场地" />
-            </label>
-            <label class="inquiry-wide-field">
-              <span>服务期待</span>
-              <input v-model="inquiryForm.serviceNeeds" maxlength="1000" placeholder="婚礼摄影、跟拍、妆造或策划" required />
-            </label>
-            <label class="inquiry-wide-field">
-              <span>想对我们说</span>
-              <textarea v-model="inquiryForm.remark" rows="4" maxlength="2000" placeholder="关于你们、婚礼，或喜欢的影像气质"></textarea>
-            </label>
-            <label class="inquiry-honeypot" aria-hidden="true">
-              网站
-              <input v-model="inquiryForm.website" tabindex="-1" autocomplete="off" />
-            </label>
-          </div>
-          <p v-if="inquiryError" class="inquiry-message error">{{ inquiryError }}</p>
-          <p v-else-if="inquiryReceipt" class="inquiry-message success">已收到咨询，编号 {{ inquiryReceipt }}</p>
-          <button type="submit" :disabled="inquirySubmitting">
-            <Send :size="17" />
-            {{ inquirySubmitting ? '正在送出' : '送出预约' }}
-          </button>
-        </form>
-      </section>
     </main>
 
     <footer class="site-footer">
       <BrandLogo />
-      <p>东方婚礼影像与美学记录</p>
-      <span>© 2026 糖诗·美学</span>
+      <p>活动策划 · 仪式美学 · 影像记录</p>
+      <span>© 2026 知喜鲜花</span>
       <a class="site-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026046322号</a>
       <span class="service-status">
         <i :class="{ online: serviceOnline }"></i>
@@ -551,3 +491,70 @@ function formatDate(value) {
     </footer>
   </div>
 </template>
+
+<style scoped>
+.inquiry-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 6%);
+}
+
+.inquiry-source-content {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.inquiry-source-label {
+  opacity: .75;
+}
+
+.inquiry-source-content strong {
+  font-size: 16px;
+}
+
+.inquiry-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.inquiry-source-actions button {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.inquiry-source-actions button:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+
+.inquiry-source-actions button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.inquiry-source-error {
+  margin: 0;
+  color: #f5c5bd;
+}
+</style>

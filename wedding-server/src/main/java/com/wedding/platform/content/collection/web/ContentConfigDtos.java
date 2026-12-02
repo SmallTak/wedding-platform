@@ -21,7 +21,8 @@ public final class ContentConfigDtos {
             String description,
             @NotNull(message = "Sort order is required")
             @PositiveOrZero(message = "Sort order must not be negative")
-            Integer sortOrder
+            Integer sortOrder,
+            @jakarta.validation.constraints.Positive Long parentId
     ) {
     }
 
@@ -39,7 +40,9 @@ public final class ContentConfigDtos {
             Integer sortOrder,
             @NotBlank(message = "Status is required")
             @Pattern(regexp = "ACTIVE|DISABLED", message = "Status must be ACTIVE or DISABLED")
-            String status
+            String status,
+            @jakarta.validation.constraints.Positive Long parentId,
+            Boolean moveToRoot
     ) {
     }
 
@@ -72,6 +75,8 @@ public final class ContentConfigDtos {
     public record CategoryResponse(
             Long id,
             String name,
+            Long parentId,
+            boolean selectable,
             String description,
             Integer sortOrder,
             String status,

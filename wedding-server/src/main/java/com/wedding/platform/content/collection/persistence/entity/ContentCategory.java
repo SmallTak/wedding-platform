@@ -21,6 +21,9 @@ public class ContentCategory extends BaseBusinessEntity {
     @Column(length = 500)
     private String description;
 
+    @Column(name = "parent_id")
+    private Long parentId;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 

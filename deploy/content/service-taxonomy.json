@@ -1,0 +1,139 @@
+{
+  "groups": [
+    {
+      "id": "business",
+      "label": "商业活动",
+      "description": "品牌亮相、开业与团队相聚，让每一场商业活动都有清晰主题与现场氛围。",
+      "items": [
+        [
+          "OPENING_CEREMONY",
+          "开业盛典",
+          [
+            "开业庆典"
+          ]
+        ],
+        [
+          "BRAND_ROADSHOW",
+          "品牌活动",
+          [
+            "品牌路演"
+          ]
+        ],
+        [
+          "COMPANY_ANNUAL",
+          "企业年会",
+          [
+            "公司年会"
+          ]
+        ],
+        [
+          "ANNIVERSARY",
+          "周年庆典",
+          [
+            "周年庆"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "life",
+      "label": "人生喜事",
+      "description": "婚礼、成长与团圆，把人生里值得庆祝的日子，布置成喜欢的样子。",
+      "items": [
+        [
+          "WEDDING",
+          "婚礼定制",
+          [
+            "婚礼",
+            "新娘主纱"
+          ]
+        ],
+        [
+          "ENGAGEMENT_PROPOSAL",
+          "订婚与求婚",
+          [
+            "订婚求婚"
+          ]
+        ],
+        [
+          "BABY_BANQUET",
+          "宝宝庆生",
+          [
+            "宝宝宴"
+          ]
+        ],
+        [
+          "GRADUATION_BANQUET",
+          "升学庆祝",
+          [
+            "升学宴"
+          ]
+        ],
+        [
+          "BIRTHDAY_PARTY",
+          "生日庆祝",
+          [
+            "生日派对"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "ceremonies",
+      "label": "惊喜策划",
+      "description": "一次告白、一份惊喜、一次新车交付，让特别的心意拥有专属的现场。",
+      "items": [
+        [
+          "SPECIAL_CEREMONY",
+          "专属惊喜",
+          [
+            "特色仪式"
+          ]
+        ],
+        [
+          "VEHICLE_DELIVERY",
+          "提车仪式",
+          [
+            "提车交车"
+          ]
+        ],
+        [
+          "ROMANTIC_CONFESSION",
+          "告白布置",
+          [
+            "浪漫告白"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "specialist",
+      "label": "专项服务",
+      "description": "从舞台、气球到定制花束，按实际需要选择服务，也可以组合搭配。",
+      "items": [
+        [
+          "STAGE_TRUSS",
+          "舞台搭建",
+          [
+            "舞台桁架",
+            "舞台框架"
+          ]
+        ],
+        [
+          "BALLOON_STYLING",
+          "气球布置",
+          [
+            "气球造型"
+          ]
+        ],
+        [
+          "FLOWER_BOUQUET",
+          "定制花束",
+          [
+            "花束定制"
+          ]
+        ]
+      ]
+    }
+  ]
+}

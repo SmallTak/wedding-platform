@@ -12,10 +12,13 @@ import {
   UserRound,
 } from '@lucide/vue'
 import BrandLogo from '../../components/BrandLogo.vue'
-import heroImage from '../../assets/wedding-hero.jpg'
+import localHeroImage from '../../assets/wedding-hero.jpg'
 import { useCustomerAuthStore } from '../../stores/customerAuth'
 
 const route = useRoute()
+const heroImage = import.meta.env.PROD
+  ? '/api/public/media/assets/2026/10/5732c4c2-04ad-fdd6-f85f-19e1f2ffd085.jpg'
+  : localHeroImage
 const router = useRouter()
 const auth = useCustomerAuthStore()
 const submitting = ref(false)
@@ -78,11 +81,11 @@ async function submit() {
 <template>
   <main class="customer-auth-page">
     <section class="customer-auth-visual" :style="{ backgroundImage: `url(${heroImage})` }">
-      <RouterLink class="customer-auth-brand" to="/" aria-label="糖诗·美学首页">
+      <RouterLink class="customer-auth-brand" to="/" aria-label="知喜鲜花首页">
         <BrandLogo light />
       </RouterLink>
       <div class="customer-auth-caption">
-        <span>糖诗影像 · 客户中心</span>
+        <span>知喜鲜花 · 客户中心</span>
         <strong>妥善收好每一次联系，也认真回应婚礼之后的每一份感受。</strong>
       </div>
     </section>

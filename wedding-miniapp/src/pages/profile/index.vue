@@ -1,0 +1,65 @@
+<script setup>
+import { reactive, ref, watch } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { session, ensureLogin, refreshProfile, updateSessionUser, request, uploadAvatar, media, notify } from '../../lib/api'
+const defaults = { nickname: '', avatarPath: '', contactPhone: '', city: '', version: null }
+const form = reactive({ ...defaults })
+const loading = ref(false), saving = ref(false), uploading = ref(false), error = ref(''), ready = ref(false)
+let owner = ''
+watch(() => session.generation, () => { ready.value = false; Object.assign(form, defaults) }, { flush: 'sync' })
+async function load() {
+  if (!session.token || loading.value) return
+  loading.value = true; ready.value = false; error.value = ''; const ownerGeneration = session.generation
+  try {
+    const user = await refreshProfile()
+    if (!user || ownerGeneration !== session.generation) return
+    Object.assign(form, { nickname: user.nickname || user.displayName || '', avatarPath: user.avatarPath || '', contactPhone: user.contactPhone || '', city: user.city || '', version: user.version })
+    owner = ownerGeneration; ready.value = true
+  } catch (e) { error.value = e.message } finally { loading.value = false }
+}
+async function signIn() { try { await ensureLogin(); await load() } catch (e) { notify(e) } }
+async function chooseAvatar(event) {
+  if (uploading.value || saving.value || !ready.value) return
+  uploading.value = true
+  try { const path = await uploadAvatar(event.detail.avatarUrl); if (owner === session.generation) form.avatarPath = path }
+  catch (e) { notify(e) } finally { uploading.value = false }
+}
+// #ifdef H5
+function chooseLocalAvatar() { uni.chooseImage({ count: 1, sizeType: ['compressed'], success: result => chooseAvatar({ detail: { avatarUrl: result.tempFilePaths[0] } }) }) }
+// #endif
+async function save(event) {
+  if (saving.value || uploading.value || !ready.value || owner !== session.generation) return
+  const nickname = (event.detail.value.nickname ?? form.nickname).trim()
+  if (!nickname) return notify('请填写昵称')
+  if (form.contactPhone.trim() && !/^1\d{10}$/.test(form.contactPhone.trim())) return notify('请填写正确的联系手机号')
+  saving.value = true; const ownerGeneration = session.generation
+  try {
+    const user = await request('/account/customer-profile', 'PUT', { ...form, nickname, contactPhone: form.contactPhone.trim(), city: form.city.trim() }, true)
+    if (updateSessionUser(user, ownerGeneration)) { Object.assign(form, { nickname: user.nickname, version: user.version }); notify('基本信息已保存'); uni.navigateBack() }
+  } catch (e) { if (e.status === 409) { ready.value = false; error.value = e.message } notify(e) } finally { saving.value = false }
+}
+onLoad(load)
+</script>
+<template><view class="page profile-page"><text class="eyebrow">A LITTLE ABOUT YOU</text><text class="title">用户基本信息</text><text class="muted">认识你，让每一次沟通更亲切。</text>
+  <view v-if="!session.token" class="empty"><text>{{ session.notice || '登录后完善你的资料' }}</text><button class="primary" @tap="signIn">微信登录</button></view>
+  <view v-else-if="loading" class="empty">正在加载资料…</view>
+  <view v-else-if="error" class="empty">{{ error }}<button class="secondary" @tap="load">重新加载资料</button></view>
+  <form v-else-if="ready" @submit="save">
+    <view class="avatar-field">
+      <!-- #ifdef MP-WEIXIN -->
+      <button class="avatar-button" open-type="chooseAvatar" :disabled="uploading || saving" @chooseavatar="chooseAvatar"><image v-if="form.avatarPath" :src="media(form.avatarPath)" mode="aspectFill"/><text v-else>唐诗</text></button>
+      <!-- #endif -->
+      <!-- #ifdef H5 -->
+      <button class="avatar-button" :disabled="uploading || saving" @tap="chooseLocalAvatar"><image v-if="form.avatarPath" :src="media(form.avatarPath)" mode="aspectFill"/><text v-else>唐诗</text></button>
+      <!-- #endif -->
+      <text class="muted">{{ uploading ? '头像上传中…' : '点击更换头像' }}</text>
+    </view>
+    <view class="field"><text class="label">昵称</text><input v-model="form.nickname" name="nickname" type="nickname" maxlength="100" placeholder="你希望我们怎么称呼你" :disabled="saving"/></view>
+    <view class="field"><text class="label">联系手机 · 选填</text><input v-model="form.contactPhone" name="contactPhone" type="number" maxlength="11" placeholder="方便联系" :disabled="saving"/><text class="muted small field-note">仅作为联系信息，保存不会更改登录方式。</text></view>
+    <view class="field"><text class="label">所在城市 · 选填</text><input v-model="form.city" name="city" maxlength="100" placeholder="例如：西藏拉萨" :disabled="saving"/></view>
+    <button class="primary section" form-type="submit" :loading="saving" :disabled="saving || uploading">保存基本信息</button>
+  </form>
+</view></template>
+<style scoped>
+.avatar-field{display:flex;flex-direction:column;align-items:center;gap:18rpx;margin:38rpx 0}.avatar-button{padding:0;width:132rpx;height:132rpx;border-radius:50%;background:#e8e9dc;color:#294e43;display:flex;align-items:center;justify-content:center;font-family:serif;font-size:18px}.avatar-button image{width:100%;height:100%}.field-note{margin-top:12rpx}
+</style>

@@ -11,9 +11,12 @@ import {
 } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
 import BrandLogo from '../components/BrandLogo.vue'
-import loginImage from '../assets/login-wedding.png'
+import localLoginImage from '../assets/login-wedding.png'
 
 const auth = useAuthStore()
+const loginImage = import.meta.env.PROD
+  ? '/api/public/media/assets/2026/10/ee772453-3c76-566a-4519-536076160cf1.png'
+  : localLoginImage
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
@@ -55,13 +58,13 @@ async function submit() {
     <section
       class="login-visual"
       :style="{ backgroundImage: `url(${loginImage})` }"
-      aria-label="糖诗·美学婚礼影像"
+      aria-label="知喜鲜花婚礼花艺"
     >
       <div class="login-visual-brand">
         <BrandLogo light />
       </div>
       <div class="login-visual-caption">
-        <span>婚礼影像运营工作台</span>
+        <span>鲜花与活动运营工作台</span>
         <strong>让每一次交付，都保持作品应有的秩序与质感。</strong>
       </div>
     </section>

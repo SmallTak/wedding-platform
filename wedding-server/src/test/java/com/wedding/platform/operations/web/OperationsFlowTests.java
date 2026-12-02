@@ -237,6 +237,94 @@ class OperationsFlowTests {
     }
 
     @Test
+    void inquirySourceIsValidatedAndStoredAsTrustedHistoricalSnapshot() throws Exception {
+        String title = collection.getTitle();
+        var category = categoryRepository.findById(collection.getCategoryId()).orElseThrow();
+        String categoryName = category.getName();
+        mockMvc.perform(get("/api/public/collections/{id}", collection.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inquirySourceAvailable").value(true));
+        mockMvc.perform(get("/api/public/inquiries/source-collections/{id}", collection.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value(title))
+                .andExpect(jsonPath("$.categoryName").value(categoryName));
+        String receipt = mockMvc.perform(post("/api/public/inquiries")
+                        .header("X-Real-IP", "198.51.100.180").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Source customer","contact":"source-contact","serviceNeeds":"Flowers",
+                                 "serviceLabel":"Original service","sourceCollectionId":%d,
+                                 "sourceCollectionTitle":"Forged title","sourceCategoryName":"Forged category"}
+                                """.formatted(collection.getId())))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String reference = JsonPath.read(receipt, "$.referenceCode");
+        try {
+            collection.setTitle("Renamed source");
+            collection.setPublishStatus(PublishStatus.OFFLINE);
+            collection = collectionRepository.saveAndFlush(collection);
+            category.setName("Renamed source category");
+            category = categoryRepository.saveAndFlush(category);
+            mockMvc.perform(get("/api/admin/inquiries").header("Authorization", bearer(login(ADMIN_MOBILE)))
+                            .param("keyword", reference))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].sourceCollectionId").value(collection.getId()))
+                    .andExpect(jsonPath("$.content[0].sourceCollectionTitle").value(title))
+                    .andExpect(jsonPath("$.content[0].sourceCategoryName").value(categoryName))
+                    .andExpect(jsonPath("$.content[0].serviceLabel").value("Original service"));
+            mockMvc.perform(get("/api/admin/inquiries").param("keyword", reference))
+                    .andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/admin/inquiries").param("keyword", reference)
+                            .header("Authorization", bearer(login(CREATOR_MOBILE))))
+                    .andExpect(status().isForbidden());
+        } finally {
+            collection = collectionRepository.findById(collection.getId()).orElseThrow();
+            collection.setTitle(title); collection.setPublishStatus(PublishStatus.PUBLISHED);
+            collectionRepository.saveAndFlush(collection);
+            category = categoryRepository.findById(category.getId()).orElseThrow();
+            category.setName(categoryName); categoryRepository.saveAndFlush(category);
+        }
+    }
+
+    @Test
+    void inquirySourceRejectsUnavailableCollectionsAndInvalidIds() throws Exception {
+        try {
+            for (String state : new String[]{"HIDDEN", "PASSWORD", "OFFLINE", "PENDING", "DELETED", "MISSING"}) {
+                collection.setVisibility(state.equals("HIDDEN") ? ContentVisibility.HIDDEN
+                        : state.equals("PASSWORD") ? ContentVisibility.PASSWORD : ContentVisibility.PUBLIC);
+                collection.setPublishStatus(state.equals("OFFLINE") ? PublishStatus.OFFLINE : PublishStatus.PUBLISHED);
+                collection.setReviewStatus(state.equals("PENDING") ? ReviewStatus.PENDING : ReviewStatus.APPROVED);
+                collection.setDeleted(state.equals("DELETED"));
+                collection = collectionRepository.saveAndFlush(collection);
+                long id = state.equals("MISSING") ? Long.MAX_VALUE : collection.getId();
+                mockMvc.perform(get("/api/public/inquiries/source-collections/{id}", id))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.code").value("INQUIRY_SOURCE_UNAVAILABLE"))
+                        .andExpect(jsonPath("$.title").doesNotExist());
+                mockMvc.perform(post("/api/public/inquiries").header("X-Real-IP", "198.51.100.181")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {"name":"Source customer","contact":"source-contact","serviceNeeds":"Flowers",
+                                         "sourceCollectionId":%d}
+                                        """.formatted(id)))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("INQUIRY_SOURCE_UNAVAILABLE"));
+            }
+        } finally {
+            collection = collectionRepository.findById(collection.getId()).orElseThrow();
+            collection.setVisibility(ContentVisibility.PUBLIC);
+            collection.setPublishStatus(PublishStatus.PUBLISHED);
+            collection.setReviewStatus(ReviewStatus.APPROVED); collection.setDeleted(false);
+            collectionRepository.saveAndFlush(collection);
+        }
+        for (long id : new long[]{0, -1}) {
+            mockMvc.perform(post("/api/public/inquiries").contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"name":"Source customer","contact":"source-contact","serviceNeeds":"Flowers",
+                                     "sourceCollectionId":%d}
+                                    """.formatted(id)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void publicInquiryCanBeFollowedOnlyByAdministrator() throws Exception {
         String adminToken = login(ADMIN_MOBILE);
         String creatorToken = login(CREATOR_MOBILE);
@@ -272,6 +360,14 @@ class OperationsFlowTests {
                         .param("keyword", referenceCode))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].followStatus").value("NEW"))
+                .andExpect(jsonPath("$.content[0].weddingDate").value("2026-10-18"))
+                .andExpect(jsonPath("$.content[0].eventDate").value("2026-10-18"))
+                .andExpect(jsonPath("$.content[0].sourceCollectionId").doesNotExist())
+                .andExpect(jsonPath("$.content[0].sourceCollectionTitle").doesNotExist())
+                .andExpect(jsonPath("$.content[0].sourceCategoryName").doesNotExist())
+                .andExpect(jsonPath("$.content[0].activityType").doesNotExist())
+                .andExpect(jsonPath("$.content[0].siteVisitRequired").doesNotExist())
+                .andExpect(jsonPath("$.content[0].siteVisitStatus").value("NOT_REQUESTED"))
                 .andReturn().getResponse().getContentAsString();
         Number leadId = JsonPath.read(listJson, "$.content[0].id");
         Number version = JsonPath.read(listJson, "$.content[0].version");
@@ -288,8 +384,149 @@ class OperationsFlowTests {
                                 """.formatted(version.longValue())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.followStatus").value("CONTACTED"))
-                .andExpect(jsonPath("$.assignedAdminId").value(admin.getId()));
+                .andExpect(jsonPath("$.assignedAdminId").doesNotExist());
 
+    }
+
+    @Test
+    void activityInquirySupportsFilteringAndVersionedAdminSiteVisitWorkflow() throws Exception {
+        String adminToken = login(ADMIN_MOBILE);
+        String creatorToken = login(CREATOR_MOBILE);
+        mockMvc.perform(get("/api/public/inquiries/options"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$..value", org.hamcrest.Matchers.hasItems(
+                        "OPENING_CEREMONY", "COMPANY_ANNUAL", "BABY_BANQUET", "VEHICLE_DELIVERY",
+                        "STAGE_TRUSS", "BALLOON_STYLING", "FLOWER_BOUQUET", "WEDDING")));
+
+        String receipt = mockMvc.perform(post("/api/public/inquiries")
+                        .header("X-Real-IP", "198.51.100.121")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"活动客户","contact":"wechat-activity",
+                                 "serviceNeeds":"千人年会，舞台和气球布置",
+                                 "eventDate":"2030-12-20","activityType":"COMPANY_ANNUAL",
+                                 "guestCount":1200,"budgetRange":"ABOVE_100000",
+                                 "region":"拉萨","venueAddress":" 会展中心一号厅 ",
+                                 "siteVisitRequired":true,"preferredVisitDate":"2030-12-01"}
+                                """))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String reference = JsonPath.read(receipt, "$.referenceCode");
+        String list = mockMvc.perform(get("/api/admin/inquiries")
+                        .header("Authorization", bearer(adminToken))
+                        .param("keyword", reference).param("activityType", "COMPANY_ANNUAL")
+                        .param("siteVisitStatus", "REQUESTED")
+                        .param("eventDateFrom", "2030-12-20").param("eventDateTo", "2030-12-20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].eventDate").value("2030-12-20"))
+                .andExpect(jsonPath("$.content[0].weddingDate").value("2030-12-20"))
+                .andExpect(jsonPath("$.content[0].guestCount").value(1200))
+                .andExpect(jsonPath("$.content[0].budgetRange").value("ABOVE_100000"))
+                .andExpect(jsonPath("$.content[0].venueAddress").value("会展中心一号厅"))
+                .andExpect(jsonPath("$.content[0].siteVisitRequired").value(true))
+                .andExpect(jsonPath("$.content[0].preferredVisitDate").value("2030-12-01"))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(list, "$.content[0].id")).longValue();
+        long version = ((Number) JsonPath.read(list, "$.content[0].version")).longValue();
+        for (String[] filter : new String[][] {
+                {"activityType", "BIRTHDAY_PARTY"}, {"siteVisitStatus", "COMPLETED"},
+                {"eventDateFrom", "2031-01-01"}, {"eventDateTo", "2029-12-31"}}) {
+            mockMvc.perform(get("/api/admin/inquiries").header("Authorization", bearer(adminToken))
+                            .param("keyword", reference).param(filter[0], filter[1]))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        }
+        String schedule = """
+                {"version":%d,"status":"SCHEDULED","scheduledAt":"2030-12-01T10:30:00",
+                 "address":"会展中心一号厅","assignee":"勘场负责人","note":"客户已确认"}
+                """.formatted(version);
+        mockMvc.perform(put("/api/admin/inquiries/{id}/site-visit", id)
+                        .contentType(MediaType.APPLICATION_JSON).content(schedule))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/admin/inquiries/{id}/site-visit", id)
+                        .header("Authorization", bearer(creatorToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(schedule))
+                .andExpect(status().isForbidden());
+        String scheduled = mockMvc.perform(put("/api/admin/inquiries/{id}/site-visit", id)
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(schedule))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteVisitStatus").value("SCHEDULED"))
+                .andExpect(jsonPath("$.siteVisitAt").value("2030-12-01T10:30:00"))
+                .andExpect(jsonPath("$.siteVisitAssignee").value("勘场负责人"))
+                .andExpect(jsonPath("$.assignedAdminId").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        long scheduledVersion = ((Number) JsonPath.read(scheduled, "$.version")).longValue();
+        org.junit.jupiter.api.Assertions.assertTrue(scheduledVersion > version);
+        mockMvc.perform(put("/api/admin/inquiries/{id}/site-visit", id)
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(schedule))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INQUIRY_VERSION_CONFLICT"));
+        // Legacy follow-up updates must preserve all newly added visit and activity fields.
+        String followed = mockMvc.perform(put("/api/admin/inquiries/{id}", id)
+                        .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":%d,"followStatus":"FOLLOWING","followNote":"安排方案沟通"}
+                                """.formatted(scheduledVersion)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteVisitStatus").value("SCHEDULED"))
+                .andExpect(jsonPath("$.activityType").value("COMPANY_ANNUAL"))
+                .andReturn().getResponse().getContentAsString();
+        long followedVersion = ((Number) JsonPath.read(followed, "$.version")).longValue();
+        mockMvc.perform(put("/api/admin/inquiries/{id}/site-visit", id)
+                        .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":%d,"status":"COMPLETED","scheduledAt":"2030-12-01T10:30:00",
+                                 "address":"会展中心一号厅","assignee":"勘场负责人","note":"已核实舞台尺寸和电源"}
+                                """.formatted(followedVersion)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.siteVisitStatus").value("COMPLETED"));
+    }
+
+    @Test
+    void invalidActivityAndSiteVisitInputsAreRejectedWithoutChangingLeads() throws Exception {
+        String adminToken = login(ADMIN_MOBILE);
+        long before = consultationLeadRepository.count();
+        for (String fields : new String[] {
+                "\"guestCount\":0", "\"guestCount\":100001", "\"activityType\":\"UNKNOWN\"",
+                "\"budgetRange\":\"UNKNOWN\"",
+                "\"eventDate\":\"2030-12-20\",\"weddingDate\":\"2030-12-21\"",
+                "\"siteVisitRequired\":false,\"preferredVisitDate\":\"2030-12-01\""}) {
+            mockMvc.perform(post("/api/public/inquiries").header("X-Real-IP", "198.51.100.122")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"活动客户\",\"contact\":\"wechat-valid\",\"serviceNeeds\":\"活动策划\"," + fields + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(before, consultationLeadRepository.count());
+        mockMvc.perform(get("/api/admin/inquiries").header("Authorization", bearer(adminToken))
+                        .param("eventDateFrom", "2031-01-01").param("eventDateTo", "2030-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INQUIRY_DATE_RANGE_INVALID"));
+
+        String receipt = mockMvc.perform(post("/api/public/inquiries").header("X-Real-IP", "198.51.100.123")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name":"勘场客户","contact":"wechat-site-visit","serviceNeeds":"花束定制",
+                                 "activityType":"FLOWER_BOUQUET","siteVisitRequired":true}
+                                """))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String reference = JsonPath.read(receipt, "$.referenceCode");
+        var lead = consultationLeadRepository.findAll().stream()
+                .filter(item -> reference.equals(item.getReferenceCode())).findFirst().orElseThrow();
+        for (String fields : new String[] {
+                "\"status\":\"SCHEDULED\"", "\"status\":\"NOT_REQUESTED\"",
+                "\"status\":\"CANCELLED\",\"note\":\"  \"",
+                "\"status\":\"COMPLETED\",\"scheduledAt\":\"2030-12-01T10:30:00\",\"address\":\"会场\",\"assignee\":\"负责人\""}) {
+            mockMvc.perform(put("/api/admin/inquiries/{id}/site-visit", lead.getId())
+                            .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"version\":" + lead.getVersion() + "," + fields + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        var unchanged = consultationLeadRepository.findById(lead.getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals(lead.getVersion(), unchanged.getVersion());
+        org.junit.jupiter.api.Assertions.assertEquals("REQUESTED", unchanged.getSiteVisitStatus().name());
+        mockMvc.perform(put("/api/admin/inquiries/{id}/site-visit", lead.getId())
+                        .header("Authorization", bearer(adminToken)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":" + lead.getVersion() + ",\"status\":\"CANCELLED\",\"note\":\"客户改为线上沟通\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.siteVisitStatus").value("CANCELLED"));
     }
 
     @Test

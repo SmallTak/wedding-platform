@@ -26,6 +26,12 @@ public class CustomerProfile {
     @Column(length = 100)
     private String nickname;
 
+    @Column(name = "contact_phone", length = 32)
+    private String contactPhone;
+
+    @Column(length = 100)
+    private String city;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

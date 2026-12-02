@@ -10,7 +10,7 @@
 - `wedding-console`：Vue 3、Vite、Vue Router、Pinia、Element Plus。
 - `wedding-server`：Java 17、Spring Boot、Gradle、Spring Data JPA、Spring Security、Flyway。
 - 生产数据库：MySQL。
-- 图片：服务器本地磁盘；Nginx 公开原图、预览图与缩略图，官网业务图片使用原图。
+- 图片：生产使用腾讯云 COS 私有对象存储；本地模式仅供开发测试和显式回退。原图不公开，官网大图经权限校验后跳转短时签名的高清品牌图，预览图与缩略图保留稳定访问路径。
 
 ## 工程约束
 

@@ -185,14 +185,26 @@ public class AccountService {
             Long userId,
             AccountDtos.UpdateCustomerProfileRequest request
     ) {
+        userRepository.lockById(userId).orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "ACCOUNT_NOT_FOUND", "Account is not available"));
         SystemUser user = getUser(userId);
         if (!"CUSTOMER".equals(user.getAccountType())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "CUSTOMER_ACCOUNT_REQUIRED",
                     "Only customer accounts can update customer profiles");
         }
         String nickname = request.nickname().trim();
+        if (request.version() != null && !request.version().equals(user.getVersion())) {
+            throw new ApiException(HttpStatus.CONFLICT, "PROFILE_VERSION_CONFLICT", "资料已更新，请重新加载后再保存");
+        }
+        if (request.avatarPath() != null) {
+            String avatar = request.avatarPath().trim();
+            if (!avatar.isEmpty() && !avatar.matches("^/api/public/avatars/" + userId + "/[0-9a-fA-F-]{36}\\.(jpg|png|webp)$")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "AVATAR_PATH_INVALID", "请使用当前账号上传的头像");
+            }
+            user.setAvatarPath(trimToNull(avatar));
+        }
         user.setDisplayName(nickname);
         user.setProfileCompleted(true);
+        user.setUpdatedAt(java.time.Instant.now());
         userRepository.saveAndFlush(user);
 
         CustomerProfile profile = customerProfileRepository.findById(userId).orElseGet(() -> {
@@ -201,6 +213,8 @@ public class AccountService {
             return created;
         });
         profile.setNickname(nickname);
+        if (request.contactPhone() != null) profile.setContactPhone(trimToNull(request.contactPhone()));
+        if (request.city() != null) profile.setCity(trimToNull(request.city()));
         customerProfileRepository.save(profile);
 
         auditLogService.record(
@@ -390,6 +404,8 @@ public class AccountService {
                 user.getDisplayName(),
                 customerProfile == null ? null : customerProfile.getNickname(),
                 user.getAvatarPath(),
+                customerProfile == null ? null : customerProfile.getContactPhone(),
+                customerProfile == null ? null : customerProfile.getCity(),
                 user.getAccountType(),
                 user.getAccountStatus(),
                 Boolean.TRUE.equals(user.getMustChangePassword()),

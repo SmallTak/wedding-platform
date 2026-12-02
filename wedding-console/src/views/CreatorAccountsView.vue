@@ -1,4 +1,5 @@
 <script setup>
+import RowActions from '../components/RowActions.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { KeyRound, Power, Search, Trash2, UserPlus } from '@lucide/vue'
@@ -133,6 +134,14 @@ async function deleteCreator(creator) {
 function formatDate(value) {
   return value ? new Intl.DateTimeFormat('zh-CN').format(new Date(value)) : '-'
 }
+function creatorActions(creator) {
+  return [
+    { key: 'password', label: '重置密码', icon: KeyRound, primary: true, onClick: () => resetPassword(creator) },
+    { key: 'status', label: creator.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号', icon: Power, onClick: () => toggleStatus(creator) },
+    { key: 'delete', label: '删除账号', icon: Trash2, danger: true, onClick: () => deleteCreator(creator) },
+  ]
+}
+
 </script>
 
 <template>
@@ -174,11 +183,7 @@ function formatDate(value) {
             {{ creator.accountStatus === 'ACTIVE' ? '正常' : '已停用' }}
           </span>
           <time data-label="开通时间">{{ formatDate(creator.createdAt) }}</time>
-          <div class="row-commands" data-label="操作">
-            <button type="button" :aria-label="creator.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号'" :title="creator.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号'" @click="toggleStatus(creator)"><Power :size="16" /></button>
-            <button type="button" aria-label="重置密码" title="重置密码" @click="resetPassword(creator)"><KeyRound :size="16" /></button>
-            <button class="danger-command" type="button" aria-label="删除账号" title="删除账号" :disabled="deletingId === creator.id" @click="deleteCreator(creator)"><Trash2 :size="16" /></button>
-          </div>
+          <RowActions :label="creator.displayName || creator.mobile" :actions="creatorActions(creator)" :busy="deletingId === creator.id" />
         </article>
         <div v-if="!loading && filteredCreators.length === 0" class="empty-table">暂无匹配的创作者账号</div>
       </div>

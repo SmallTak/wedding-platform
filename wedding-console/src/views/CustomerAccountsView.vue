@@ -1,21 +1,27 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import RowActions from '../components/RowActions.vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Check,
   CircleUserRound,
+  Coins,
   KeyRound,
   Power,
   RefreshCw,
   Search,
   X,
 } from '@lucide/vue'
-import { customerAdminApi } from '../api/operations'
+import { customerAdminApi, shopApi } from '../api/operations'
 import { apiErrorMessage, formatDateTime } from '../utils/content'
 
 const activeTab = ref('accounts')
 const loadingAccounts = ref(false)
 const customers = ref([])
+const points = ref({})
+const pointDialog = ref(false)
+const savingPoints = ref(false)
+const pointForm = reactive({ customerId: null, name: '', delta: 0, reason: '' })
 const query = ref('')
 const page = ref(0)
 const totalPages = ref(0)
@@ -44,9 +50,17 @@ const applicationLabels = {
 }
 
 onMounted(async () => {
-  await loadCustomers()
+  await Promise.all([loadCustomers(), loadBalances()])
 })
 
+async function loadBalances() {
+  try {
+    const { data } = await shopApi.balances()
+    points.value = Object.fromEntries(data.map((item) => [item.userId, item.balance]))
+  } catch (error) {
+    if (error.response?.status !== 403) ElMessage.error(apiErrorMessage(error, '积分余额加载失败'))
+  }
+}
 async function loadCustomers() {
   loadingAccounts.value = true
   try {
@@ -112,6 +126,42 @@ function changePage(nextPage) {
 function formatDate(value) {
   return value ? new Intl.DateTimeFormat('zh-CN').format(new Date(value)) : '-'
 }
+function openPoints(customer) {
+  pointForm.customerId = customer.id
+  pointForm.name = customer.nickname || customer.displayName || customer.mobile
+  pointForm.delta = 0
+  pointForm.reason = ''
+  pointDialog.value = true
+}
+async function savePoints() {
+  if (!pointForm.delta) {
+    ElMessage.warning('积分变动不能为 0')
+    return
+  }
+  if (!pointForm.reason.trim()) {
+    ElMessage.warning('请填写调整原因')
+    return
+  }
+  savingPoints.value = true
+  try {
+    const { data } = await shopApi.adjust(pointForm.customerId, { delta: pointForm.delta, reason: pointForm.reason.trim() })
+    points.value = { ...points.value, [data.userId]: data.balance }
+    pointDialog.value = false
+    ElMessage.success('积分已更新')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '积分调整失败'))
+  } finally {
+    savingPoints.value = false
+  }
+}
+function customerActions(customer) {
+  return [
+    { key: 'password', label: '重置密码', icon: KeyRound, primary: true, onClick: () => resetPassword(customer) },
+    { key: 'points', label: '调整积分', icon: Coins, onClick: () => openPoints(customer) },
+    { key: 'status', label: customer.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号', icon: Power, onClick: () => toggleStatus(customer) },
+  ]
+}
+
 </script>
 
 <template>
@@ -145,7 +195,7 @@ function formatDate(value) {
                 <span>{{ (customer.nickname || customer.mobile).slice(0, 1) }}</span>
                 <div>
                   <strong>{{ customer.nickname || customer.displayName || '未填写昵称' }}</strong>
-                  <small>{{ customer.mobile }}</small>
+                  <small>{{ customer.mobile }} · 积分 {{ points[customer.id] ?? 0 }}</small>
                 </div>
               </div>
               <span data-label="账号状态" :class="['account-state', { disabled: customer.accountStatus !== 'ACTIVE' }]">
@@ -156,24 +206,26 @@ function formatDate(value) {
               </span>
               <time data-label="最近登录">{{ customer.lastLoginAt ? formatDateTime(customer.lastLoginAt) : '从未登录' }}</time>
               <time data-label="注册时间">{{ formatDate(customer.createdAt) }}</time>
-              <div class="row-commands" data-label="操作">
-                <button
-                  type="button"
-                  :aria-label="customer.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号'"
-                  :title="customer.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号'"
-                  @click="toggleStatus(customer)"
-                >
-                  <Power :size="16" />
-                </button>
-                <button type="button" aria-label="重置密码" title="重置密码" @click="resetPassword(customer)">
-                  <KeyRound :size="16" />
-                </button>
-              </div>
+              <RowActions :label="customer.nickname || customer.mobile" :actions="customerActions(customer)" />
             </article>
             <div v-if="!loadingAccounts && filteredCustomers.length === 0" class="empty-table">暂无匹配的客户账号</div>
           </div>
         </el-tab-pane>
       </el-tabs>
     </section>
+    <el-dialog v-model="pointDialog" title="调整积分" width="460px">
+      <form id="point-form" class="dialog-form" @submit.prevent="savePoints">
+        <p>{{ pointForm.name }} 当前积分 {{ points[pointForm.customerId] ?? 0 }}</p>
+        <label>变动值
+          <el-input-number v-model="pointForm.delta" :min="-1000000" :max="1000000" :step="1" controls-position="right" />
+          <small>正数增加，负数扣减。余额不能小于 0。</small>
+        </label>
+        <label>原因<el-input v-model="pointForm.reason" maxlength="200" show-word-limit placeholder="例如：到店消费补记" /></label>
+      </form>
+      <template #footer>
+        <el-button @click="pointDialog = false">取消</el-button>
+        <el-button type="primary" native-type="submit" form="point-form" :loading="savingPoints">保存</el-button>
+      </template>
+    </el-dialog>
   </main>
 </template>

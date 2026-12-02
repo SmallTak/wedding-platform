@@ -67,7 +67,7 @@ const router = createRouter({
           path: 'content-config',
           name: 'content-config',
           component: () => import('../views/ContentConfigView.vue'),
-          meta: { title: '分类标签', permission: '/config/content' },
+          meta: { title: '作品分类', permission: '/config/content' },
         },
         {
           path: 'feedback',
@@ -76,16 +76,22 @@ const router = createRouter({
           meta: { title: '客户评价', permission: '/operations/feedback' },
         },
         {
-          path: 'inquiries',
-          name: 'inquiries',
-          component: () => import('../views/InquiriesView.vue'),
-          meta: { title: '咨询线索', permission: '/operations/inquiries' },
-        },
-        {
           path: 'site-home',
           name: 'site-home',
           component: () => import('../views/SiteHomeView.vue'),
           meta: { title: '首页运营', permission: '/site/home' },
+        },
+        {
+          path: 'shop',
+          name: 'shop',
+          component: () => import('../views/ProductsView.vue'),
+          meta: { title: '积分商品', permission: '/shop/products' },
+        },
+        {
+          path: 'reservations',
+          name: 'reservations',
+          component: () => import('../views/ReservationsView.vue'),
+          meta: { title: '预约收款', permission: '/operations/reservations' },
         },
         {
           path: 'analytics',
@@ -134,7 +140,7 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  document.title = `${to.meta.title || '工作台'} | 糖诗·美学`
+  document.title = `${to.meta.title || '工作台'} | 知喜鲜花`
 })
 
 export default router

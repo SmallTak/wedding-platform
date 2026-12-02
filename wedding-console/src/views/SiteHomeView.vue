@@ -1,4 +1,5 @@
 <script setup>
+import RowActions from '../components/RowActions.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -13,9 +14,11 @@ import {
   Trash2,
 } from '@lucide/vue'
 import { homepageApi } from '../api/operations'
+import ServiceCatalogPanel from '../components/ServiceCatalogPanel.vue'
 import { apiErrorMessage, formatDate } from '../utils/content'
 
 const loading = ref(false)
+const activeSection = ref('services')
 const saving = ref(false)
 const carouselSaving = ref(false)
 const activeTab = ref('FEEDBACK')
@@ -283,16 +286,29 @@ async function saveFeatures() {
     saving.value = false
   }
 }
+function carouselActions(item) {
+  return [
+    { key: 'up', label: '上移', icon: ArrowUp, disabled: orderedCarouselItems.value[0] === item, onClick: () => moveCarouselItem(item, -1) },
+    { key: 'down', label: '下移', icon: ArrowDown, disabled: orderedCarouselItems.value[orderedCarouselItems.value.length - 1] === item, onClick: () => moveCarouselItem(item, 1) },
+    { key: 'remove', label: '移除轮播作品', icon: Trash2, danger: true, onClick: () => removeCarouselItem(item) },
+  ]
+}
 </script>
 
 <template>
   <main class="dashboard-content management-content" v-loading="loading">
-    <section class="management-summary operations-summary homepage-summary" aria-label="首页推荐概览">
+    <nav class="homepage-section-tabs" aria-label="首页运营内容">
+      <button type="button" :aria-pressed="activeSection === 'services'" @click="activeSection = 'services'">服务板块</button>
+      <button type="button" :aria-pressed="activeSection === 'carousel'" @click="activeSection = 'carousel'">作品轮播</button>
+      <button type="button" :aria-pressed="activeSection === 'feedback'" @click="activeSection = 'feedback'">客户评价</button>
+    </nav>
+    <ServiceCatalogPanel v-show="activeSection === 'services'" />
+    <section v-show="activeSection !== 'services'" class="management-summary operations-summary homepage-summary" aria-label="首页推荐概览">
       <div><span>轮播作品</span><strong>{{ carouselItems.length }}</strong></div>
       <div><span>已选评价</span><strong>{{ configured.filter((item) => item.targetType === 'FEEDBACK').length }}</strong></div>
     </section>
 
-    <section class="dashboard-section management-panel homepage-carousel-panel">
+    <section v-show="activeSection === 'carousel'" class="dashboard-section management-panel homepage-carousel-panel">
       <div class="management-toolbar homepage-toolbar">
         <div class="homepage-panel-title">
           <strong>作品轮播</strong>
@@ -356,26 +372,7 @@ async function saveFeatures() {
             >
               <GripVertical :size="17" />
             </button>
-            <button
-              class="icon-command"
-              type="button"
-              :disabled="orderedCarouselItems[0] === item"
-              aria-label="上移"
-              title="上移"
-              @click="moveCarouselItem(item, -1)"
-            >
-              <ArrowUp :size="15" />
-            </button>
-            <button
-              class="icon-command"
-              type="button"
-              :disabled="orderedCarouselItems[orderedCarouselItems.length - 1] === item"
-              aria-label="下移"
-              title="下移"
-              @click="moveCarouselItem(item, 1)"
-            >
-              <ArrowDown :size="15" />
-            </button>
+
           </div>
           <div class="carousel-selection-copy">
             <strong>{{ item.collectionTitle || `作品集 #${item.photoId}` }}</strong>
@@ -405,15 +402,7 @@ async function saveFeatures() {
             <span>垂直焦点 <strong>{{ Number(item.focalY) }}%</strong></span>
             <el-slider v-model="item.focalY" :min="0" :max="100" />
           </label>
-          <button
-            class="danger-command"
-            type="button"
-            aria-label="移除轮播作品"
-            title="移除轮播作品"
-            @click="removeCarouselItem(item)"
-          >
-            <Trash2 :size="17" />
-          </button>
+          <RowActions class="carousel-row-actions" :label="item.collectionTitle || `轮播图片 ${item.photoId}`" :actions="carouselActions(item)" :busy="carouselSaving" />
         </article>
       </div>
       <div v-else class="empty-table">未配置作品轮播，官网将隐藏该区域</div>
@@ -460,7 +449,7 @@ async function saveFeatures() {
       </div>
     </section>
 
-    <section class="dashboard-section management-panel">
+    <section v-show="activeSection === 'feedback'" class="dashboard-section management-panel">
       <div class="management-toolbar homepage-toolbar">
         <div class="segmented-control" aria-label="首页内容类型">
           <button type="button" :class="{ active: activeTab === 'FEEDBACK' }" @click="activeTab = 'FEEDBACK'">

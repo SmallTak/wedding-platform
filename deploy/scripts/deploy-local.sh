@@ -40,6 +40,13 @@ grep -Eq '^[[:space:]]*BOOTSTRAP_ADMIN_ENABLED=false[[:space:]]*$' "$ENV_FILE" |
   exit 1
 }
 
+STORAGE_BACKEND="$(sed -n 's/^STORAGE_BACKEND=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")"
+STORAGE_BACKEND="${STORAGE_BACKEND:-cos}"
+[[ "$STORAGE_BACKEND" == "cos" || "$STORAGE_BACKEND" == "local" ]] || {
+  printf '[wedding-platform] unsupported storage backend\n' >&2
+  exit 1
+}
+
 if [[ "$SKIP_TEST" != "1" ]]; then
   printf '[wedding-platform] running backend tests\n'
   (
@@ -57,20 +64,25 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
   "$ROOT_DIR/deploy/scripts/build-all.sh"
 fi
 
-printf '[wedding-platform] backfilling web-sized branded images\n'
-(
-  cd "$ROOT_DIR/wedding-server"
-  if [[ -x /opt/java/jdk17/bin/java ]]; then
-    JAVA_HOME=/opt/java/jdk17
-    PATH="$JAVA_HOME/bin:$PATH"
-    export JAVA_HOME PATH
+if [[ "$STORAGE_BACKEND" == "local" ]]; then
+  printf '[wedding-platform] backfilling web-sized branded images\n'
+  (
+    cd "$ROOT_DIR/wedding-server"
+    if [[ -x /opt/java/jdk17/bin/java ]]; then
+      JAVA_HOME=/opt/java/jdk17
+      PATH="$JAVA_HOME/bin:$PATH"
+      export JAVA_HOME PATH
+    fi
+    ./gradlew backfillBrandedImages -PstorageRoot="$APP_ROOT/storage"
+  )
+  if [[ -d "$APP_ROOT/storage/branded" ]]; then
+    chown -R "$APP_USER:$APP_GROUP" "$APP_ROOT/storage/branded"
+    find "$APP_ROOT/storage/branded" -type d -exec chmod 0755 {} +
+    find "$APP_ROOT/storage/branded" -type f -exec chmod 0644 {} +
   fi
-  ./gradlew backfillBrandedImages -PstorageRoot="$APP_ROOT/storage"
-)
-if [[ -d "$APP_ROOT/storage/branded" ]]; then
-  chown -R "$APP_USER:$APP_GROUP" "$APP_ROOT/storage/branded"
-  find "$APP_ROOT/storage/branded" -type d -exec chmod 0755 {} +
-  find "$APP_ROOT/storage/branded" -type f -exec chmod 0644 {} +
+else
+  printf '[wedding-platform] COS storage enabled; local image backfill skipped\n'
+  ENV_FILE="$ENV_FILE" "$ROOT_DIR/deploy/scripts/migrate-media-to-cos.sh" --brand-assets
 fi
 
 JAR_FILE="$(find "$ROOT_DIR/wedding-server/build/libs" -maxdepth 1 -type f \
@@ -178,14 +190,6 @@ rollback() {
 }
 trap rollback ERR
 
-printf '[wedding-platform] deploying website and console\n'
-install -d -o "$APP_USER" -g "$APP_GROUP" "$APP_ROOT/web" "$APP_ROOT/console"
-rsync -a --delete "$ROOT_DIR/wedding-web/dist/" "$APP_ROOT/web/"
-rsync -a --delete "$ROOT_DIR/wedding-console/dist/" "$APP_ROOT/console/"
-chown -R "$APP_USER:$APP_GROUP" "$APP_ROOT/web" "$APP_ROOT/console"
-find "$APP_ROOT/web" "$APP_ROOT/console" -type d -exec chmod 0755 {} +
-find "$APP_ROOT/web" "$APP_ROOT/console" -type f -exec chmod 0644 {} +
-
 printf '[wedding-platform] deploying backend and systemd unit\n'
 install -d -o "$APP_USER" -g "$APP_GROUP" "$APP_ROOT/backend" "$APP_ROOT/storage"
 install -o "$APP_USER" -g "$APP_GROUP" -m 0644 \
@@ -223,6 +227,18 @@ done
   false
 }
 
+printf '[wedding-platform] deploying website and console\n'
+install -d -o "$APP_USER" -g "$APP_GROUP" "$APP_ROOT/web" "$APP_ROOT/console"
+for app in web console; do
+  rsync -a --exclude index.html "$ROOT_DIR/wedding-$app/dist/" "$APP_ROOT/$app/"
+  install -o "$APP_USER" -g "$APP_GROUP" -m 0644 \
+    "$ROOT_DIR/wedding-$app/dist/index.html" "$APP_ROOT/$app/index.html.next"
+  mv "$APP_ROOT/$app/index.html.next" "$APP_ROOT/$app/index.html"
+done
+chown -R "$APP_USER:$APP_GROUP" "$APP_ROOT/web" "$APP_ROOT/console"
+find "$APP_ROOT/web" "$APP_ROOT/console" -type d -exec chmod 0755 {} +
+find "$APP_ROOT/web" "$APP_ROOT/console" -type f -exec chmod 0644 {} +
+
 if [[ "$DEPLOY_NGINX" == "1" ]]; then
   "$NGINX_BIN" -s reload
 fi
@@ -231,29 +247,47 @@ printf '[wedding-platform] validating public routes\n'
 curl -fsS "$PUBLIC_BASE_URL/" >/dev/null
 curl -fsS "$PUBLIC_BASE_URL/console/" >/dev/null
 curl -fsS "$PUBLIC_BASE_URL/api/public/status" >/dev/null
-media_probe_name="deployment-check-$TIMESTAMP.txt"
-media_probe_body="wedding-platform-branded-media-$TIMESTAMP"
-branded_probe_file="$APP_ROOT/storage/branded/$media_probe_name"
-raw_probe_file="$APP_ROOT/storage/originals/$media_probe_name"
-install -d -o "$APP_USER" -g "$APP_GROUP" -m 0755 \
-  "$APP_ROOT/storage/branded" "$APP_ROOT/storage/originals"
-printf '%s' "$media_probe_body" > "$branded_probe_file"
-printf '%s' "$media_probe_body" > "$raw_probe_file"
-chown "$APP_USER:$APP_GROUP" "$branded_probe_file" "$raw_probe_file"
-chmod 0644 "$branded_probe_file" "$raw_probe_file"
-[[ "$(curl -fsS "$PUBLIC_BASE_URL/media/branded/$media_probe_name")" == "$media_probe_body" ]] || {
-  printf '[wedding-platform] branded media route validation failed\n' >&2
-  false
-}
-raw_status="$(curl -sS -o /dev/null -w '%{http_code}' \
-  "$PUBLIC_BASE_URL/media/originals/$media_probe_name")"
-[[ "$raw_status" == "404" ]] || {
-  printf '[wedding-platform] raw original media route must return 404, got %s\n' "$raw_status" >&2
-  false
-}
-rm -f "$branded_probe_file" "$raw_probe_file"
-branded_probe_file=""
-raw_probe_file=""
+if [[ "$STORAGE_BACKEND" == "local" ]]; then
+  media_probe_name="$(date -u +%Y/%m)/$(cat /proc/sys/kernel/random/uuid).jpg"
+  media_probe_body="wedding-platform-branded-media-$TIMESTAMP"
+  branded_probe_file="$APP_ROOT/storage/branded/$media_probe_name"
+  raw_probe_file="$APP_ROOT/storage/originals/$media_probe_name"
+  install -d -o "$APP_USER" -g "$APP_GROUP" -m 0755 \
+    "$(dirname "$branded_probe_file")" "$(dirname "$raw_probe_file")"
+  printf '%s' "$media_probe_body" > "$branded_probe_file"
+  printf '%s' "$media_probe_body" > "$raw_probe_file"
+  chown "$APP_USER:$APP_GROUP" "$branded_probe_file" "$raw_probe_file"
+  chmod 0644 "$branded_probe_file" "$raw_probe_file"
+  [[ "$(curl -fsS "$PUBLIC_BASE_URL/media/branded/$media_probe_name")" == "$media_probe_body" ]] || {
+    printf '[wedding-platform] branded media route validation failed\n' >&2
+    false
+  }
+  raw_status="$(curl -sS -o /dev/null -w '%{http_code}' \
+    "$PUBLIC_BASE_URL/media/originals/$media_probe_name")"
+  [[ "$raw_status" == "404" ]] || {
+    printf '[wedding-platform] raw original media route must return 404, got %s\n' "$raw_status" >&2
+    false
+  }
+  rm -f "$branded_probe_file" "$raw_probe_file"
+  branded_probe_file=""
+  raw_probe_file=""
+else
+  # Stable API URLs mint a fresh, non-cacheable redirect on every access.
+  media_probe_path="$(curl -fsS "$PUBLIC_BASE_URL/api/public/home" | python3 -c '
+import json, sys
+def urls(value):
+    if isinstance(value, dict):
+        for item in value.values(): yield from urls(item)
+    elif isinstance(value, list):
+        for item in value: yield from urls(item)
+    elif isinstance(value, str) and value.startswith("/media/"): yield value
+print(next(urls(json.loads(sys.stdin.buffer.read().decode("utf-8"))), ""))')"
+  if [[ -n "$media_probe_path" ]]; then
+    curl -fsSL "$PUBLIC_BASE_URL$media_probe_path" -o /dev/null
+  fi
+  raw_status="$(curl -sS -o /dev/null -w '%{http_code}' "$PUBLIC_BASE_URL/media/originals/deployment-check.jpg")"
+  [[ "$raw_status" == "404" ]]
+fi
 
 rollback_required=0
 trap - ERR

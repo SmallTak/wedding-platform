@@ -1,0 +1,12 @@
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <!-- The COS SDK logs Authorization headers on transport errors. Both the app
+         and offline migration tools must suppress those SDK request dumps. -->
+    <logger name="com.qcloud.cos" level="OFF"/>
+    <logger name="org.apache.http.headers" level="OFF"/>
+    <logger name="org.apache.http.wire" level="OFF"/>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

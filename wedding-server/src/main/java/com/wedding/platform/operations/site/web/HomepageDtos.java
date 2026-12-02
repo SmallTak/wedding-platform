@@ -143,7 +143,8 @@ public final class HomepageDtos {
             List<CarouselSlide> carousel,
             List<PublicCollectionDtos.CollectionSummary> collections,
             List<PublicFeedbackDtos.Feedback> feedback,
-            List<HeroPhoto> heroPhotos
+            List<HeroPhoto> heroPhotos,
+            List<ServiceCatalogDtos.Group> serviceGroups
     ) {
     }
 

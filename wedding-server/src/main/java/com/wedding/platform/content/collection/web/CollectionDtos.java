@@ -68,7 +68,8 @@ public final class CollectionDtos {
     ) {
     }
 
-    public record CategorySummary(Long id, String name) {
+    public record CategorySummary(Long id, String name, Long parentId, boolean selectable) {
+        public CategorySummary(Long id, String name) { this(id, name, null, true); }
     }
 
     public record TagSummary(Long id, String name) {

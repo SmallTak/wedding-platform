@@ -1,6 +1,7 @@
 <script setup>
-import markDark from '../assets/brand/mark-dark.svg'
-import markLight from '../assets/brand/mark-light.svg'
+import lockupLightBg from '../assets/brand/tangshi-lockup-light-transparent.png'
+import lockupDarkBg from '../assets/brand/tangshi-lockup-dark-transparent.png'
+import sealMark from '../assets/brand/tangshi-seal-transparent.png'
 
 defineProps({
   light: {
@@ -15,11 +16,23 @@ defineProps({
 </script>
 
 <template>
-  <span :class="['brand-lockup', { 'is-compact': compact }]">
-    <img :src="light ? markLight : markDark" alt="" />
-    <span>
-      <strong>糖诗·美学</strong>
-      <small v-if="!compact">TANGSHI AESTHETICS</small>
-    </span>
+  <span :class="['brand-lockup', { 'is-compact': compact, 'is-light': light }]" role="img" aria-label="唐诗美学">
+    <img class="tangshi-logo-img" :src="light ? lockupDarkBg : lockupLightBg" alt="" />
+    <img class="tangshi-logo-seal" :src="sealMark" alt="" />
   </span>
 </template>
+
+<style scoped>
+.tangshi-logo-img {
+  width: 150px;
+  height: auto;
+  display: block;
+}
+.tangshi-logo-seal {
+  height: 40px;
+  width: auto;
+  display: none;
+}
+.is-compact .tangshi-logo-img { display: none; }
+.is-compact .tangshi-logo-seal { display: block; }
+</style>

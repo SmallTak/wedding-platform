@@ -2,8 +2,6 @@ package com.wedding.platform.platform.file;
 
 import com.wedding.platform.platform.web.ApiException;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,13 +23,15 @@ public class AvatarStorageService {
             "image/webp", ".webp"
     );
 
-    private final Path avatarRoot;
+    private final MediaStorage mediaStorage;
+    private final String avatarsDirectory;
 
     public AvatarStorageService(
-            @Value("${app.storage.root}") String storageRoot,
+            MediaStorage mediaStorage,
             @Value("${app.storage.avatars:avatars}") String avatarsDirectory
     ) {
-        this.avatarRoot = Path.of(storageRoot).toAbsolutePath().normalize().resolve(avatarsDirectory).normalize();
+        this.mediaStorage = mediaStorage;
+        this.avatarsDirectory = MediaStorage.key(avatarsDirectory);
     }
 
     public String store(Long userId, MultipartFile file) {
@@ -45,37 +45,29 @@ public class AvatarStorageService {
         }
 
         String fileName = UUID.randomUUID() + extension;
-        Path userDirectory = avatarRoot.resolve(userId.toString()).normalize();
-        Path target = userDirectory.resolve(fileName).normalize();
-        if (!target.startsWith(userDirectory)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "AVATAR_PATH_INVALID", "Avatar path is invalid");
-        }
+        String path = avatarsDirectory + "/" + userId + "/" + fileName;
+        Path temporary = null;
         try {
-            Files.createDirectories(userDirectory);
-            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            temporary = Files.createTempFile("wedding-avatar-", extension);
+            try (var input = file.getInputStream()) {
+                Files.copy(input, temporary, StandardCopyOption.REPLACE_EXISTING);
+            }
+            mediaStorage.put(path, temporary, contentType);
             return "/api/public/avatars/" + userId + "/" + fileName;
-        } catch (IOException exception) {
+        } catch (IOException | RuntimeException exception) {
+            try { mediaStorage.delete(path); } catch (IOException | RuntimeException ignored) { }
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "AVATAR_STORE_FAILED", "Avatar could not be stored");
+        } finally {
+            if (temporary != null) {
+                try { Files.deleteIfExists(temporary); } catch (IOException ignored) { }
+            }
         }
     }
 
-    public Resource load(Long userId, String fileName) {
-        if (!fileName.matches("^[0-9a-fA-F-]{36}\\.(jpg|png|webp)$")) {
+    public String path(Long userId, String fileName) {
+        if (userId == null || userId < 1 || !fileName.matches("^[0-9a-fA-F-]{36}\\.(jpg|png|webp)$")) {
             throw new ApiException(HttpStatus.NOT_FOUND, "AVATAR_NOT_FOUND", "Avatar was not found");
         }
-        Path userDirectory = avatarRoot.resolve(userId.toString()).normalize();
-        Path target = userDirectory.resolve(fileName).normalize();
-        if (!target.startsWith(userDirectory)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "AVATAR_NOT_FOUND", "Avatar was not found");
-        }
-        try {
-            Resource resource = new UrlResource(target.toUri());
-            if (!resource.exists() || !resource.isReadable()) {
-                throw new ApiException(HttpStatus.NOT_FOUND, "AVATAR_NOT_FOUND", "Avatar was not found");
-            }
-            return resource;
-        } catch (java.net.MalformedURLException exception) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "AVATAR_NOT_FOUND", "Avatar was not found");
-        }
+        return avatarsDirectory + "/" + userId + "/" + fileName;
     }
 }

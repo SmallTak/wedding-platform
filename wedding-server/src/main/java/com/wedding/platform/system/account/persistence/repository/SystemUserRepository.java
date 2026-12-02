@@ -8,6 +8,10 @@ import java.util.Optional;
 
 public interface SystemUserRepository extends JpaRepository<SystemUser, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("SELECT u FROM SystemUser u WHERE u.id = :id")
+    Optional<SystemUser> lockById(@org.springframework.data.repository.query.Param("id") Long id);
+
     Optional<SystemUser> findByMobileAndDeletedFalse(String mobile);
 
     boolean existsByMobile(String mobile);

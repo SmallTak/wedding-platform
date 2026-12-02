@@ -1,6 +1,7 @@
 package com.wedding.platform.system.account.web;
 
 import com.wedding.platform.platform.file.AvatarStorageService;
+import com.wedding.platform.platform.file.MediaStorage;
 import com.wedding.platform.system.account.application.AccountService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -24,8 +25,10 @@ public class AvatarController {
 
     private final AvatarStorageService storageService;
     private final AccountService accountService;
+    private final MediaStorage mediaStorage;
 
-    public AvatarController(AvatarStorageService storageService, AccountService accountService) {
+    public AvatarController(AvatarStorageService storageService, AccountService accountService, MediaStorage mediaStorage) {
+        this.mediaStorage = mediaStorage;
         this.storageService = storageService;
         this.accountService = accountService;
     }
@@ -45,7 +48,13 @@ public class AvatarController {
             @PathVariable Long userId,
             @PathVariable String fileName
     ) {
-        Resource resource = storageService.load(userId, fileName);
+        String path = storageService.path(userId, fileName);
+        var signedUrl = mediaStorage.signedUrl(path);
+        if (signedUrl.isPresent()) {
+            return ResponseEntity.status(302).cacheControl(CacheControl.noStore())
+                    .location(signedUrl.get()).build();
+        }
+        Resource resource = mediaStorage.localResource(path);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(30, TimeUnit.DAYS).cachePublic())
                 .contentType(contentType(fileName))

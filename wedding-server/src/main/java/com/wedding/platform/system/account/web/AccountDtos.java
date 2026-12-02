@@ -63,7 +63,11 @@ public final class AccountDtos {
     public record UpdateCustomerProfileRequest(
             @NotBlank(message = "Nickname is required")
             @Size(max = 100, message = "Nickname is too long")
-            String nickname
+            String nickname,
+            @Size(max = 500) String avatarPath,
+            @Pattern(regexp = "^$|^1\\d{10}$", message = "请输入有效的联系手机号") String contactPhone,
+            @Size(max = 100) String city,
+            @jakarta.validation.constraints.PositiveOrZero Long version
     ) {
     }
 
@@ -101,6 +105,8 @@ public final class AccountDtos {
             String displayName,
             String nickname,
             String avatarPath,
+            String contactPhone,
+            String city,
             String accountType,
             String accountStatus,
             boolean mustChangePassword,

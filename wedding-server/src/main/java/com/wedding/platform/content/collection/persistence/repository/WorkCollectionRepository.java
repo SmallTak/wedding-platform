@@ -23,7 +23,10 @@ public interface WorkCollectionRepository extends JpaRepository<WorkCollection, 
             SELECT work
             FROM WorkCollection work
             WHERE work.deleted = false
-              AND (:categoryId IS NULL OR work.categoryId = :categoryId)
+              AND (:categoryId IS NULL OR work.categoryId = :categoryId OR EXISTS (
+                  SELECT category.id FROM ContentCategory category
+                  WHERE category.id = work.categoryId AND category.parentId = :categoryId AND category.deleted = false
+              ))
               AND (
                 :keyword IS NULL
                 OR LOWER(work.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
@@ -51,7 +54,10 @@ public interface WorkCollectionRepository extends JpaRepository<WorkCollection, 
                       AND creator.id.creatorUserId = :userId
                 )
               )
-              AND (:categoryId IS NULL OR work.categoryId = :categoryId)
+              AND (:categoryId IS NULL OR work.categoryId = :categoryId OR EXISTS (
+                  SELECT category.id FROM ContentCategory category
+                  WHERE category.id = work.categoryId AND category.parentId = :categoryId AND category.deleted = false
+              ))
               AND (
                 :keyword IS NULL
                 OR LOWER(work.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
@@ -103,7 +109,10 @@ public interface WorkCollectionRepository extends JpaRepository<WorkCollection, 
             WHERE work.deleted = false
               AND work.publishStatus = :publishStatus
               AND work.visibility = :visibility
-              AND (:categoryId IS NULL OR work.categoryId = :categoryId)
+              AND (:categoryId IS NULL OR work.categoryId = :categoryId OR EXISTS (
+                  SELECT category.id FROM ContentCategory category
+                  WHERE category.id = work.categoryId AND category.parentId = :categoryId AND category.deleted = false
+              ))
               AND (
                 :keyword IS NULL
                 OR LOWER(work.title) LIKE LOWER(CONCAT('%', :keyword, '%'))

@@ -37,15 +37,39 @@ export const feedbackApi = {
 }
 
 export const inquiryApi = {
+  assignees() {
+    return http.get('/admin/inquiries/assignees')
+  },
+  workflow(leadId, payload) {
+    return http.put(`/admin/inquiries/${leadId}/workflow`, payload)
+  },
+  tasks() {
+    return http.get('/admin/inquiries/tasks')
+  },
+  detail(leadId) {
+    return http.get(`/admin/inquiries/${leadId}`)
+  },
+  options() {
+    return http.get('/public/inquiries/options')
+  },
   list(params = {}) {
     return http.get('/admin/inquiries', { params })
   },
   update(leadId, payload) {
     return http.put(`/admin/inquiries/${leadId}`, payload)
   },
+  updateSiteVisit(leadId, payload) {
+    return http.put(`/admin/inquiries/${leadId}/site-visit`, payload)
+  },
 }
 
 export const homepageApi = {
+  services() {
+    return http.get('/admin/site/home/services')
+  },
+  updateServices(payload) {
+    return http.put('/admin/site/home/services', payload)
+  },
   options() {
     return http.get('/admin/site/home')
   },
@@ -57,6 +81,41 @@ export const homepageApi = {
   },
   replaceCarousel(items) {
     return http.put('/admin/site/home/carousel', { items })
+  },
+}
+
+export const shopApi = {
+  products() {
+    return http.get('/admin/shop/products')
+  },
+  create(body) {
+    return http.post('/admin/shop/products', body)
+  },
+  update(id, body) {
+    return http.put(`/admin/shop/products/${id}`, body)
+  },
+  remove(id, version) {
+    return http.delete(`/admin/shop/products/${id}`, { params: { version } })
+  },
+  upload(file) {
+    const body = new FormData()
+    body.append('file', file)
+    return http.post('/admin/shop/products/image', body)
+  },
+  redemptions() {
+    return http.get('/admin/shop/redemptions')
+  },
+  verify(id) {
+    return http.post(`/admin/shop/redemptions/${id}/redeem`)
+  },
+  cancel(id) {
+    return http.post(`/admin/shop/redemptions/${id}/cancel`)
+  },
+  balances() {
+    return http.get('/admin/shop/balances')
+  },
+  adjust(userId, body) {
+    return http.post(`/admin/customers/${userId}/points`, body)
   },
 }
 
