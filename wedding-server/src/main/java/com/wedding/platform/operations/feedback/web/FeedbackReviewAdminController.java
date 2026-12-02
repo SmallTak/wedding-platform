@@ -53,6 +53,16 @@ public class FeedbackReviewAdminController {
         return feedbackService.offline(userId(jwt), feedbackId, request, clientIp(servletRequest));
     }
 
+    @PostMapping("/{feedbackId}/republish")
+    public FeedbackDtos.FeedbackResponse republish(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long feedbackId,
+            @Valid @RequestBody FeedbackDtos.VersionRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return feedbackService.republish(userId(jwt), feedbackId, request, clientIp(servletRequest));
+    }
+
     @PostMapping("/{feedbackId}/reply/approve")
     public FeedbackDtos.FeedbackResponse approveReply(
             @AuthenticationPrincipal Jwt jwt,

@@ -18,7 +18,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
 
 @RestController
 @RequestMapping("/api/feedback")
@@ -38,9 +41,12 @@ public class FeedbackController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) FeedbackReviewStatus reviewStatus,
             @RequestParam(required = false) FeedbackPublishStatus publishStatus,
-            @RequestParam(required = false) Long collectionId
+            @RequestParam(required = false) Long collectionId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant createdFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant createdTo
     ) {
-        return feedbackService.list(userId(jwt), page, size, reviewStatus, publishStatus, collectionId);
+        return feedbackService.list(userId(jwt), page, size, reviewStatus, publishStatus, collectionId, keyword, createdFrom, createdTo);
     }
 
     @GetMapping("/options")

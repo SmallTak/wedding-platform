@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,11 @@ public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedba
               AND (:reviewStatus IS NULL OR feedback.reviewStatus = :reviewStatus)
               AND (:publishStatus IS NULL OR feedback.publishStatus = :publishStatus)
               AND (:collectionId IS NULL OR feedback.collectionId = :collectionId)
+              AND (:keyword IS NULL
+                   OR LOWER(feedback.customerDisplayName) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(feedback.content) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:createdFrom IS NULL OR feedback.createdAt >= :createdFrom)
+              AND (:createdTo IS NULL OR feedback.createdAt < :createdTo)
             ORDER BY
               CASE WHEN feedback.reviewStatus = :pendingStatus THEN 0
                    WHEN feedback.reviewStatus = :rejectedStatus THEN 1
@@ -36,6 +42,9 @@ public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedba
             @Param("reviewStatus") FeedbackReviewStatus reviewStatus,
             @Param("publishStatus") FeedbackPublishStatus publishStatus,
             @Param("collectionId") Long collectionId,
+            @Param("keyword") String keyword,
+            @Param("createdFrom") Instant createdFrom,
+            @Param("createdTo") Instant createdTo,
             @Param("pendingStatus") FeedbackReviewStatus pendingStatus,
             @Param("rejectedStatus") FeedbackReviewStatus rejectedStatus,
             Pageable pageable

@@ -14,11 +14,10 @@ import {
   Trash2,
 } from '@lucide/vue'
 import { homepageApi } from '../api/operations'
-import ServiceCatalogPanel from '../components/ServiceCatalogPanel.vue'
 import { apiErrorMessage, formatDate } from '../utils/content'
 
 const loading = ref(false)
-const activeSection = ref('services')
+const activeSection = ref('carousel')
 const saving = ref(false)
 const carouselSaving = ref(false)
 const activeTab = ref('FEEDBACK')
@@ -29,6 +28,10 @@ const carouselItems = ref([])
 const carouselSearch = ref('')
 const draggingPhotoId = ref(null)
 const guidanceOpen = ref(false)
+const aboutSummary = ref('')
+const aboutOfferings = ref([])
+const aboutVersion = ref(0)
+const aboutSaving = ref(false)
 const limits = {
   FEEDBACK: 6,
 }
@@ -58,6 +61,9 @@ const candidates = computed(() => {
 const selectedCount = computed(() =>
   configured.value.filter((item) => item.targetType === activeTab.value).length,
 )
+const autoDisplayedFeedback = computed(() =>
+  configured.value.some((item) => item.targetType === 'FEEDBACK') ? [] : candidates.value.slice(0, 3),
+)
 const activeLimit = computed(() => limits[activeTab.value])
 
 onMounted(loadSettings)
@@ -65,9 +71,10 @@ onMounted(loadSettings)
 async function loadSettings() {
   loading.value = true
   try {
-    const [featuresResponse, carouselResponse] = await Promise.all([
+    const [featuresResponse, carouselResponse, aboutResponse] = await Promise.all([
       homepageApi.options(),
       homepageApi.carouselOptions(),
+      homepageApi.about(),
     ])
     feedback.value = featuresResponse.data.feedback
     configured.value = featuresResponse.data.features
@@ -75,6 +82,9 @@ async function loadSettings() {
       .map((item) => ({ ...item }))
     carouselCandidates.value = carouselResponse.data.candidates
     carouselItems.value = carouselResponse.data.items.map((item) => ({ ...item }))
+    aboutSummary.value = aboutResponse.data.summary || ''
+    aboutOfferings.value = [...(aboutResponse.data.offerings || [])]
+    aboutVersion.value = aboutResponse.data.version
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '首页运营配置加载失败'))
   } finally {
@@ -286,6 +296,29 @@ async function saveFeatures() {
     saving.value = false
   }
 }
+async function saveAbout() {
+  const summary = aboutSummary.value.trim()
+  if (!summary) {
+    ElMessage.warning('请填写介绍')
+    return
+  }
+  aboutSaving.value = true
+  try {
+    const { data } = await homepageApi.replaceAbout({
+      version: aboutVersion.value,
+      summary,
+    })
+    aboutSummary.value = data.summary
+    aboutOfferings.value = [...(data.offerings || [])]
+    aboutVersion.value = data.version
+    ElMessage.success('介绍已发布')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '介绍发布失败'))
+  } finally {
+    aboutSaving.value = false
+  }
+}
+
 function carouselActions(item) {
   return [
     { key: 'up', label: '上移', icon: ArrowUp, disabled: orderedCarouselItems.value[0] === item, onClick: () => moveCarouselItem(item, -1) },
@@ -298,14 +331,14 @@ function carouselActions(item) {
 <template>
   <main class="dashboard-content management-content" v-loading="loading">
     <nav class="homepage-section-tabs" aria-label="首页运营内容">
-      <button type="button" :aria-pressed="activeSection === 'services'" @click="activeSection = 'services'">服务板块</button>
       <button type="button" :aria-pressed="activeSection === 'carousel'" @click="activeSection = 'carousel'">作品轮播</button>
       <button type="button" :aria-pressed="activeSection === 'feedback'" @click="activeSection = 'feedback'">客户评价</button>
+      <button type="button" :aria-pressed="activeSection === 'about'" @click="activeSection = 'about'">关于糖诗</button>
     </nav>
-    <ServiceCatalogPanel v-show="activeSection === 'services'" />
-    <section v-show="activeSection !== 'services'" class="management-summary operations-summary homepage-summary" aria-label="首页推荐概览">
+    <section class="management-summary operations-summary homepage-summary" aria-label="首页推荐概览">
       <div><span>轮播作品</span><strong>{{ carouselItems.length }}</strong></div>
       <div><span>已选评价</span><strong>{{ configured.filter((item) => item.targetType === 'FEEDBACK').length }}</strong></div>
+      <div><span>介绍项目</span><strong>{{ aboutOfferings.length }}</strong></div>
     </section>
 
     <section v-show="activeSection === 'carousel'" class="dashboard-section management-panel homepage-carousel-panel">
@@ -468,7 +501,13 @@ function carouselActions(item) {
       </div>
 
       <p class="homepage-inline-help">
-        勾选要展示的内容后再发布；排序数字越小越靠前，开启置顶的内容会排在未置顶内容之前。
+        勾选后再发布，首页就只显示这些评价。一条都没选时，首页会显示最新的公开评价。排序数字越小越靠前，置顶的排在前面。
+      </p>
+      <p v-if="autoDisplayedFeedback.length" class="homepage-inline-help">
+        <strong>当前首页实际展示（未手动选择，自动取最新公开评价）：</strong>
+        <span v-for="(candidate, index) in autoDisplayedFeedback" :key="candidate.id">
+          {{ index + 1 }}. {{ candidateTitle(candidate) }}{{ index < autoDisplayedFeedback.length - 1 ? '；' : '' }}
+        </span>
       </p>
 
       <div class="homepage-candidate-list">
@@ -510,6 +549,31 @@ function carouselActions(item) {
         <div v-if="!loading && candidates.length === 0" class="empty-table">
           当前没有可推荐的公开内容
         </div>
+      </div>
+    </section>
+
+    <section v-show="activeSection === 'about'" class="dashboard-section management-panel">
+      <div class="management-toolbar homepage-toolbar">
+        <div class="homepage-panel-title">
+          <strong>关于糖诗</strong>
+        </div>
+        <div class="toolbar-commands">
+          <button class="icon-command" type="button" aria-label="重新加载" title="重新加载" @click="loadSettings">
+            <RefreshCw :size="17" />
+          </button>
+          <button class="primary-command compact-command" type="button" :disabled="aboutSaving" @click="saveAbout">
+            <Save :size="17" />发布介绍
+          </button>
+        </div>
+      </div>
+      <p class="homepage-inline-help">这段介绍出现在官网首页「关于我们」，以及小程序首页作品的下面。项目名称就是已公开的作品分类，在「作品分类」里调整顺序和名称。点一个名称会打开这一类的作品。</p>
+      <label class="brand-about-summary">
+        介绍
+        <textarea v-model="aboutSummary" maxlength="400" rows="4" />
+      </label>
+      <div class="brand-about-names">
+        <span v-for="item in aboutOfferings" :key="item.id">{{ item.name }}</span>
+        <p v-if="!aboutOfferings.length">还没有公开的作品分类。</p>
       </div>
     </section>
   </main>

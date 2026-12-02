@@ -11,6 +11,7 @@ import {
   Star,
   Trash2,
   Undo2,
+  Upload,
   X,
 } from '@lucide/vue'
 import { feedbackApi } from '../api/operations'
@@ -30,6 +31,8 @@ const filters = reactive({
   reviewStatus: '',
   publishStatus: '',
   collectionId: null,
+  keyword: '',
+  dateRange: [],
 })
 const dialogVisible = ref(false)
 const replyDialogVisible = ref(false)
@@ -63,6 +66,7 @@ const publishedCount = computed(() => feedback.value.filter((item) => item.publi
 const pendingReplyCount = computed(() =>
   feedback.value.filter((item) => item.reply?.reviewStatus === 'PENDING').length,
 )
+const filtered = computed(() => Boolean(filters.reviewStatus || filters.publishStatus || filters.collectionId || filters.keyword.trim() || filters.dateRange?.length))
 const selectedCollection = computed(() =>
   options.collections.find((collection) => collection.id === form.collectionId),
 )
@@ -92,7 +96,7 @@ async function loadOptions() {
   try {
     const { data } = await feedbackApi.options()
     options.collections = data.collections || []
-    options.creators = data.creators
+    options.creators = data.creators || []
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '评价选项加载失败'))
   }
@@ -107,6 +111,9 @@ async function loadFeedback() {
       reviewStatus: filters.reviewStatus || undefined,
       publishStatus: filters.publishStatus || undefined,
       collectionId: filters.collectionId || undefined,
+      keyword: filters.keyword.trim() || undefined,
+      createdFrom: dayStartIso(filters.dateRange?.[0]),
+      createdTo: dayAfterIso(filters.dateRange?.[1]),
     })
     feedback.value = data.content
     totalPages.value = data.totalPages
@@ -116,6 +123,18 @@ async function loadFeedback() {
   } finally {
     loading.value = false
   }
+}
+
+function dayStartIso(value) {
+  if (!value) return undefined
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day).toISOString()
+}
+
+function dayAfterIso(value) {
+  if (!value) return undefined
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day + 1).toISOString()
 }
 
 function resetForm() {
@@ -129,8 +148,9 @@ function resetForm() {
   })
 }
 
-function openCreateDialog() {
+async function openCreateDialog() {
   editingId.value = null
+  if (!options.collections.length) await loadOptions()
   resetForm()
   dialogVisible.value = true
 }
@@ -149,8 +169,20 @@ function openEditDialog(item) {
 }
 
 async function saveFeedback() {
-  if (!form.collectionId || !form.creatorUserId || !form.customerDisplayName.trim() || !form.content.trim()) {
-    ElMessage.warning('请完整填写作品集、创作者、客户称呼和评价内容')
+  if (!form.collectionId) {
+    ElMessage.warning('请选择作品集')
+    return
+  }
+  if (!form.creatorUserId) {
+    ElMessage.warning(availableCreators.value.length ? '请选择被评价创作者' : '该作品集暂无可选创作者，请先为作品集添加创作者')
+    return
+  }
+  if (!form.customerDisplayName.trim()) {
+    ElMessage.warning('请填写客户称呼')
+    return
+  }
+  if (!form.content.trim()) {
+    ElMessage.warning('请填写评价内容')
     return
   }
   saving.value = true
@@ -216,6 +248,22 @@ async function offline(item) {
   } catch (error) {
     if (error === 'cancel' || error === 'close') return
     ElMessage.error(apiErrorMessage(error, '评价下架失败'))
+  }
+}
+
+async function republish(item) {
+  try {
+    await ElMessageBox.confirm(
+      '重新公开后，官网首页和评价页会再次显示这条评价。',
+      '重新公开评价',
+      { confirmButtonText: '重新公开', cancelButtonText: '取消' },
+    )
+    await feedbackApi.republish(item.id, item.version)
+    ElMessage.success('评价已重新公开')
+    await loadFeedback()
+  } catch (error) {
+    if (error === 'cancel' || error === 'close') return
+    ElMessage.error(apiErrorMessage(error, '评价重新公开失败'))
   }
 }
 
@@ -317,17 +365,15 @@ function canEdit(item) {
 }
 
 function canReply(item) {
-  return !isAdmin.value
-    && item.creator?.id === auth.user?.id
-    && item.publishStatus === 'PUBLISHED'
-    && item.reply?.reviewStatus !== 'APPROVED'
+  return isAdmin.value && item.publishStatus === 'PUBLISHED'
 }
 function feedbackActions(item) {
   return [
     { key: 'approve', label: '通过评价', shortLabel: '通过', icon: Check, primary: true, visible: isAdmin.value && item.reviewStatus === 'PENDING', onClick: () => approve(item) },
     { key: 'edit', label: '编辑评价', shortLabel: '编辑', icon: Pencil, primary: true, visible: canEdit(item), onClick: () => openEditDialog(item) },
-    { key: 'reply', label: '提交公开回复', shortLabel: '回复', icon: MessageSquareReply, primary: true, visible: canReply(item), onClick: () => openReplyDialog(item) },
+    { key: 'reply', label: item.reply ? '修改公开回复' : '提交公开回复', shortLabel: '回复', icon: MessageSquareReply, primary: true, visible: canReply(item), onClick: () => openReplyDialog(item) },
     { key: 'approve-reply', label: '通过回复', icon: Check, primary: true, visible: isAdmin.value && item.reply?.reviewStatus === 'PENDING', onClick: () => approveReply(item) },
+    { key: 'republish', label: '重新公开', shortLabel: '重新公开', icon: Upload, primary: true, visible: isAdmin.value && item.publishStatus === 'OFFLINE' && item.reviewStatus === 'APPROVED', onClick: () => republish(item) },
     { key: 'offline', label: '下架评价', icon: Undo2, danger: true, visible: isAdmin.value && item.publishStatus === 'PUBLISHED', onClick: () => offline(item) },
     { key: 'reject', label: '驳回评价', icon: X, danger: true, visible: isAdmin.value && item.reviewStatus === 'PENDING', onClick: () => reject(item) },
     { key: 'reject-reply', label: '驳回回复', icon: X, danger: true, visible: isAdmin.value && item.reply?.reviewStatus === 'PENDING', onClick: () => rejectReply(item) },
@@ -340,14 +386,32 @@ function feedbackActions(item) {
 <template>
   <main class="dashboard-content management-content" v-loading="loading">
     <section class="management-summary operations-summary" aria-label="评价概览">
-      <div><span>评价总数</span><strong>{{ totalElements }}</strong></div>
+      <div><span>{{ filtered ? '筛选结果' : '评价总数' }}</span><strong>{{ totalElements }}</strong></div>
       <div><span>本页待审核</span><strong>{{ pendingCount }}</strong></div>
       <div><span>本页已公开</span><strong>{{ publishedCount }}</strong></div>
-      <div><span>待审回复</span><strong>{{ pendingReplyCount }}</strong></div>
+      <div><span>本页待审回复</span><strong>{{ pendingReplyCount }}</strong></div>
     </section>
 
     <section class="dashboard-section management-panel">
       <div class="management-toolbar operations-toolbar">
+        <el-input
+          v-model="filters.keyword"
+          clearable
+          placeholder="搜索客户称呼或评价内容"
+          style="width: 220px"
+          @keyup.enter="runFilter"
+          @clear="runFilter"
+        />
+        <el-date-picker
+          v-model="filters.dateRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          style="width: 260px"
+          @change="runFilter"
+        />
         <el-select v-model="filters.collectionId" clearable filterable placeholder="全部作品集" @change="runFilter">
           <el-option
             v-for="collection in options.collections"
@@ -388,6 +452,7 @@ function feedbackActions(item) {
             <p>{{ item.content }}</p>
             <small>{{ formatDateTime(item.createdAt) }}</small>
             <small v-if="item.rejectionReason" class="negative-text">驳回：{{ item.rejectionReason }}</small>
+            <small v-if="item.offlineReason" class="negative-text">下架：{{ item.offlineReason }}</small>
           </div>
           <div class="feedback-target" data-label="作品集与创作者">
             <strong>{{ item.collection?.title || '作品集已不可用' }}</strong>
@@ -414,7 +479,11 @@ function feedbackActions(item) {
             </template>
             <span v-else>尚未回复</span>
           </div>
-          <RowActions :label="`${item.customerDisplayName}的评价`" :actions="feedbackActions(item)" />
+          <RowActions
+            :label="`${item.customerDisplayName}的评价`"
+            :actions="feedbackActions(item)"
+            :note="item.publishStatus === 'OFFLINE' ? '已下架的评价保留备查，不能删除' : ''"
+          />
         </article>
         <div v-if="!loading && feedback.length === 0" class="empty-table">暂无符合条件的客户评价</div>
       </div>
@@ -430,7 +499,7 @@ function feedbackActions(item) {
       <form id="feedback-form" class="dialog-form" @submit.prevent="saveFeedback">
         <label>
           作品集
-          <el-select v-model="form.collectionId" filterable placeholder="选择作品集">
+          <el-select v-model="form.collectionId" filterable placeholder="选择作品集" no-data-text="暂无作品集">
             <el-option
               v-for="collection in options.collections"
               :key="collection.id"
@@ -441,7 +510,7 @@ function feedbackActions(item) {
         </label>
         <label>
           被评价创作者
-          <el-select v-model="form.creatorUserId" :disabled="!isAdmin" placeholder="选择作品集创作者">
+          <el-select v-model="form.creatorUserId" :disabled="!isAdmin" placeholder="选择作品集创作者" no-data-text="该作品集暂无创作者">
             <el-option
               v-for="creator in availableCreators"
               :key="creator.id"
@@ -452,15 +521,16 @@ function feedbackActions(item) {
         </label>
         <label>
           客户称呼
-          <el-input v-model="form.customerDisplayName" maxlength="100" show-word-limit placeholder="例如：林女士" />
+          <el-input v-model="form.customerDisplayName" :disabled="Boolean(editingId)" maxlength="100" show-word-limit placeholder="例如：林女士" />
         </label>
         <label>
           星级
-          <el-rate v-model="form.rating" />
+          <el-rate v-model="form.rating" :disabled="Boolean(editingId)" />
         </label>
         <label>
           评价内容
-          <el-input v-model="form.content" type="textarea" :rows="6" maxlength="2000" show-word-limit />
+          <el-input v-model="form.content" :disabled="Boolean(editingId)" type="textarea" :rows="6" maxlength="2000" show-word-limit />
+          <small v-if="editingId" style="color: #909399">客户称呼、星级和评价内容为客户原话，不可修改；保存后将重新提交审核。</small>
         </label>
       </form>
       <template #footer>

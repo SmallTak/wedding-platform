@@ -75,14 +75,21 @@ public class FeedbackService {
             int size,
             FeedbackReviewStatus reviewStatus,
             FeedbackPublishStatus publishStatus,
-            Long collectionId
+            Long collectionId,
+            String keyword,
+            Instant createdFrom,
+            Instant createdTo
     ) {
         validatePage(page, size);
         requireAdmin(userId);
+        String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
         Page<CustomerFeedback> result = feedbackRepository.findAllFeedback(
                 reviewStatus,
                 publishStatus,
                 collectionId,
+                normalizedKeyword,
+                createdFrom,
+                createdTo,
                 FeedbackReviewStatus.PENDING,
                 FeedbackReviewStatus.REJECTED,
                 PageRequest.of(page, size));
@@ -194,7 +201,9 @@ public class FeedbackService {
         WorkCollection collection = getCollection(request.collectionId());
         SystemUser creator = getCreator(request.creatorUserId());
         requireCreatorInCollection(collection, creator);
-        apply(feedback, request);
+        // 客户称呼、星级、评价内容是客户原话，编辑时不允许修改，仅可调整作品集与创作者
+        feedback.setCollectionId(request.collectionId());
+        feedback.setCreatorUserId(request.creatorUserId());
         feedback.setReviewStatus(FeedbackReviewStatus.PENDING);
         feedback.setRejectionReason(null);
         feedback.setReviewedBy(null);
@@ -271,7 +280,7 @@ public class FeedbackService {
         if (PublishStatus.PUBLISHED != collection.getPublishStatus()
                 || ContentVisibility.PUBLIC != collection.getVisibility()) {
             throw new ApiException(HttpStatus.CONFLICT, "FEEDBACK_COLLECTION_NOT_PUBLIC",
-                    "Feedback can only be published for a public work collection");
+                    "该评价所属作品集未公开，无法发布评价");
         }
 
         Instant now = Instant.now();
@@ -365,6 +374,46 @@ public class FeedbackService {
                 "CUSTOMER_FEEDBACK",
                 feedbackId,
                 request.reason().trim(),
+                ipAddress
+        );
+        homepageCache.invalidateAfterCommit();
+        return toResponse(feedback);
+    }
+
+    @Transactional
+    public FeedbackDtos.FeedbackResponse republish(
+            Long adminId,
+            Long feedbackId,
+            FeedbackDtos.VersionRequest request,
+            String ipAddress
+    ) {
+        SystemUser admin = requireAdmin(adminId);
+        CustomerFeedback feedback = getFeedback(feedbackId);
+        requireVersion(feedback.getVersion(), request.version(), "FEEDBACK_VERSION_CONFLICT");
+        if (FeedbackPublishStatus.OFFLINE != feedback.getPublishStatus()
+                || FeedbackReviewStatus.APPROVED != feedback.getReviewStatus()) {
+            throw new ApiException(HttpStatus.CONFLICT, "FEEDBACK_NOT_OFFLINE",
+                    "Only approved offline feedback can be published again");
+        }
+        WorkCollection collection = getCollection(feedback.getCollectionId());
+        if (PublishStatus.PUBLISHED != collection.getPublishStatus()
+                || ContentVisibility.PUBLIC != collection.getVisibility()) {
+            throw new ApiException(HttpStatus.CONFLICT, "FEEDBACK_COLLECTION_NOT_PUBLIC",
+                    "该评价所属作品集未公开，无法发布评价");
+        }
+        feedback.setPublishStatus(FeedbackPublishStatus.PUBLISHED);
+        feedback.setPublishedAt(Instant.now());
+        feedback.setOfflineReason(null);
+        feedback.setUpdatedBy(adminId);
+        feedback = feedbackRepository.save(feedback);
+        auditLogService.record(
+                adminId,
+                admin.getAccountType(),
+                "FEEDBACK",
+                "REPUBLISH_FEEDBACK",
+                "CUSTOMER_FEEDBACK",
+                feedbackId,
+                "Offline customer feedback published again",
                 ipAddress
         );
         homepageCache.invalidateAfterCommit();

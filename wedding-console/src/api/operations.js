@@ -28,6 +28,9 @@ export const feedbackApi = {
   offline(feedbackId, payload) {
     return http.post(`/admin/feedback/${feedbackId}/offline`, payload)
   },
+  republish(feedbackId, version) {
+    return http.post(`/admin/feedback/${feedbackId}/republish`, { version })
+  },
   approveReply(feedbackId, version) {
     return http.post(`/admin/feedback/${feedbackId}/reply/approve`, { version })
   },
@@ -82,6 +85,12 @@ export const homepageApi = {
   replaceCarousel(items) {
     return http.put('/admin/site/home/carousel', { items })
   },
+  about() {
+    return http.get('/admin/site/home/about')
+  },
+  replaceAbout(payload) {
+    return http.put('/admin/site/home/about', payload)
+  },
 }
 
 export const shopApi = {
@@ -113,6 +122,9 @@ export const shopApi = {
   },
   balances() {
     return http.get('/admin/shop/balances')
+  },
+  ledger() {
+    return http.get('/admin/shop/ledger')
   },
   adjust(userId, body) {
     return http.post(`/admin/customers/${userId}/points`, body)
