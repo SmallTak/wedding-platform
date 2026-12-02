@@ -2,17 +2,19 @@
 import RowActions from '../components/RowActions.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { KeyRound, Power, Search, Trash2, UserPlus } from '@lucide/vue'
+import { KeyRound, Pencil, Power, Search, Trash2, UserPlus } from '@lucide/vue'
 import http from '../api/http'
 
 const loading = ref(false)
 const saving = ref(false)
 const deletingId = ref(null)
 const dialogVisible = ref(false)
+const roleDialogVisible = ref(false)
 const query = ref('')
 const creators = ref([])
 const professionalRoles = ref([])
 const form = reactive({ mobile: '', initialPassword: '', displayName: '', professionalRoleIds: [] })
+const roleForm = reactive({ id: null, version: null, name: '', professionalRoleIds: [] })
 
 const filteredCreators = computed(() => {
   const keyword = query.value.trim().toLowerCase()
@@ -48,6 +50,38 @@ async function loadData() {
 function openCreateDialog() {
   Object.assign(form, { mobile: '', initialPassword: '', displayName: '', professionalRoleIds: [] })
   dialogVisible.value = true
+}
+
+function openRoleDialog(creator) {
+  Object.assign(roleForm, {
+    id: creator.id,
+    version: creator.version,
+    name: creator.displayName || creator.mobile,
+    professionalRoleIds: creator.professionalRoles.map((role) => role.id),
+  })
+  roleDialogVisible.value = true
+}
+
+async function saveRoles() {
+  if (!roleForm.professionalRoleIds.length) {
+    ElMessage.warning('请至少选择一个职业角色')
+    return
+  }
+  saving.value = true
+  try {
+    const { data } = await http.put(`/admin/creators/${roleForm.id}/professional-roles`, {
+      version: roleForm.version,
+      professionalRoleIds: roleForm.professionalRoleIds,
+    })
+    const index = creators.value.findIndex((item) => item.id === data.id)
+    if (index >= 0) creators.value[index] = data
+    roleDialogVisible.value = false
+    ElMessage.success('职业角色已更新')
+  } catch {
+    ElMessage.error('职业角色更新失败，请重新加载后再试')
+  } finally {
+    saving.value = false
+  }
 }
 
 async function createCreator() {
@@ -136,7 +170,8 @@ function formatDate(value) {
 }
 function creatorActions(creator) {
   return [
-    { key: 'password', label: '重置密码', icon: KeyRound, primary: true, onClick: () => resetPassword(creator) },
+    { key: 'roles', label: '调整职业角色', icon: Pencil, primary: true, onClick: () => openRoleDialog(creator) },
+    { key: 'password', label: '重置密码', icon: KeyRound, onClick: () => resetPassword(creator) },
     { key: 'status', label: creator.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号', icon: Power, onClick: () => toggleStatus(creator) },
     { key: 'delete', label: '删除账号', icon: Trash2, danger: true, onClick: () => deleteCreator(creator) },
   ]
@@ -204,6 +239,22 @@ function creatorActions(creator) {
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="creator-form" :loading="saving" :disabled="form.professionalRoleIds.length === 0">确认开通</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="roleDialogVisible" title="调整职业角色" width="520px" class="account-dialog">
+      <form id="creator-role-form" class="dialog-form" @submit.prevent="saveRoles">
+        <p>{{ roleForm.name }}</p>
+        <fieldset>
+          <legend>职业角色</legend>
+          <el-checkbox-group v-model="roleForm.professionalRoleIds">
+            <el-checkbox v-for="role in professionalRoles" :key="role.id" :value="role.id">{{ role.name }}</el-checkbox>
+          </el-checkbox-group>
+        </fieldset>
+      </form>
+      <template #footer>
+        <el-button @click="roleDialogVisible = false">取消</el-button>
+        <el-button type="primary" native-type="submit" form="creator-role-form" :loading="saving" :disabled="roleForm.professionalRoleIds.length === 0">保存角色</el-button>
       </template>
     </el-dialog>
   </main>

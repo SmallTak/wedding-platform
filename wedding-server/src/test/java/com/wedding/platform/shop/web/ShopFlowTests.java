@@ -75,6 +75,36 @@ class ShopFlowTests {
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("delta", -100, "reason", "减过头"))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("POINT_BALANCE_INVALID"));
         assertEquals(15, points().path("balance").asInt());
+
+        var ledger = mapper.readTree(mvc.perform(get("/api/customer/points/ledger").header("Authorization", customerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(4, ledger.size());
+        assertEquals(10, ledger.get(0).path("delta").asInt());
+        assertEquals(15, ledger.get(0).path("balanceAfter").asInt());
+        assertEquals("取消兑换 花卡", ledger.get(0).path("reason").asText());
+        assertFalse(ledger.get(0).has("operatorId"));
+        assertEquals(-10, ledger.get(1).path("delta").asInt());
+        assertEquals(5, ledger.get(1).path("balanceAfter").asInt());
+        assertEquals("兑换 花卡", ledger.get(1).path("reason").asText());
+        assertEquals("开业赠送", ledger.get(3).path("reason").asText());
+        assertEquals(25, ledger.get(3).path("delta").asInt());
+        assertEquals(25, ledger.get(3).path("balanceAfter").asInt());
+        mvc.perform(get("/api/customer/points/ledger").header("Authorization", adminToken)).andExpect(status().isForbidden());
+
+        var adminLedger = mapper.readTree(mvc.perform(get("/api/admin/shop/ledger").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode grant = null;
+        for (var row : adminLedger) {
+            assertFalse(row.has("operatorId"));
+            if (row.path("userId").asLong() == customerId && "开业赠送".equals(row.path("reason").asText())) grant = row;
+        }
+        assertNotNull(grant);
+        assertEquals(25, grant.path("delta").asInt());
+        assertEquals(25, grant.path("balanceAfter").asInt());
+        assertEquals("13900000881", grant.path("mobile").asText());
+        assertEquals("CUSTOMER", grant.path("customerName").asText());
+        assertTrue(grant.path("avatarPath").isNull());
+        mvc.perform(get("/api/admin/shop/ledger").header("Authorization", customerToken)).andExpect(status().isForbidden());
     }
 
     @Test void disabledProductsStayOutOfThePublicListAndCustomersCannotManageThem() throws Exception {

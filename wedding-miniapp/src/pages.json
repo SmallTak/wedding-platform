@@ -55,6 +55,12 @@
       "style": {
         "navigationBarTitleText": "我的兑换"
       }
+    },
+    {
+      "path": "pages/points/index",
+      "style": {
+        "navigationBarTitleText": "会员积分"
+      }
     }
   ],
   "globalStyle": {
@@ -74,11 +80,11 @@
       },
       {
         "pagePath": "pages/works/index",
-        "text": "糖诗妆造"
+        "text": "妆造"
       },
       {
         "pagePath": "pages/shop/index",
-        "text": "糖诗甄选"
+        "text": "甄选"
       },
       {
         "pagePath": "pages/mine/index",

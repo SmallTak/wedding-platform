@@ -1,19 +1,46 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import BrandLogo from '../../components/BrandLogo.vue'
 import { session, login, logout, notify, ensureLogin, refreshProfile, media, request } from '../../lib/api'
 import { favorites, refreshFavorites } from '../../lib/favorites'
 
 const busy = ref(false), error = ref('')
 const points = ref(null), pointsError = ref('')
+const favoriteTotal = ref(null)
+const savedWorks = ref([])
+const pending = ref([])
+const pendingCount = ref(0)
 let pointsGeneration = 0
+let shelfGeneration = 0
+
 watch(() => session.generation, () => {
   pointsGeneration++
+  shelfGeneration++
   points.value = null
   pointsError.value = ''
   error.value = ''
+  favoriteTotal.value = null
+  savedWorks.value = []
+  pending.value = []
+  pendingCount.value = 0
 }, { flush: 'sync' })
+
+const displayName = computed(() => session.user?.nickname || session.user?.displayName || '欢迎来到糖诗美学')
+const favoriteCount = computed(() => {
+  if (favoriteTotal.value != null) return favoriteTotal.value
+  return favorites.loaded ? favorites.ids.length : null
+})
+const redemptionSide = computed(() => {
+  if (!session.token) return '登录后查看'
+  if (!pendingCount.value) return '查看记录'
+  return pendingCount.value === 1 ? '1 笔待自取' : `${pendingCount.value} 笔待自取`
+})
+const pointsNote = computed(() => {
+  if (!session.token) return '登录后查看'
+  if (pointsError.value) return '暂未加载'
+  if (points.value == null) return '正在读取'
+  return `余额 ${points.value}`
+})
 
 async function refreshPoints() {
   if (!session.token) return
@@ -27,12 +54,35 @@ async function refreshPoints() {
   }
 }
 
+async function refreshShelf() {
+  if (!session.token) return
+  const current = ++shelfGeneration
+  try {
+    const [fav, orders] = await Promise.all([
+      request('/customer/favorites?page=0&size=3', 'GET', undefined, true),
+      request('/customer/shop/redemptions', 'GET', null, true),
+    ])
+    if (current !== shelfGeneration) return
+    favoriteTotal.value = fav.totalElements
+    savedWorks.value = (fav.content || []).filter((item) => item.available && item.collection).slice(0, 3)
+    const waiting = (Array.isArray(orders) ? orders : []).filter((order) => order.status === 'PENDING_PICKUP')
+    pendingCount.value = waiting.length
+    pending.value = waiting.slice(0, 2)
+  } catch {
+    if (current === shelfGeneration) {
+      savedWorks.value = []
+      pending.value = []
+      pendingCount.value = 0
+    }
+  }
+}
+
 async function refresh() {
   if (!session.token) return
   error.value = ''
   const current = session.generation
   try {
-    await Promise.all([refreshProfile(), refreshFavorites(), refreshPoints()])
+    await Promise.all([refreshProfile(), refreshFavorites(), refreshPoints(), refreshShelf()])
   } catch (e) {
     if (session.token && current === session.generation) error.value = e.message
   }
@@ -49,6 +99,13 @@ async function signIn() {
   finally { busy.value = false }
 }
 
+async function editProfile() {
+  try {
+    await ensureLogin()
+    uni.navigateTo({ url: '/pages/profile/index' })
+  } catch (e) { notify(e) }
+}
+
 async function open(page) {
   try {
     await ensureLogin()
@@ -56,12 +113,14 @@ async function open(page) {
   } catch (e) { notify(e) }
 }
 
-function openShop() { uni.switchTab({ url: '/pages/shop/index' }) }
+function openWork(id) {
+  uni.navigateTo({ url: `/pages/detail/index?id=${id}` })
+}
 
 function signOut() {
   uni.showModal({
     title: '退出登录',
-    content: '收藏和基本信息会保留在账号中。',
+    content: '收藏和兑换记录会留在账号里。',
     success: (result) => { if (result.confirm) { logout(); error.value = '' } },
   })
 }
@@ -71,77 +130,101 @@ onShow(refresh)
 
 <template>
   <view class="page mine-page">
-    <BrandLogo />
     <view v-if="!session.token && session.notice" class="notice">{{ session.notice }}</view>
     <view v-if="error" class="notice" @tap="refresh">资料暂未刷新，点击重试</view>
 
-    <view class="member">
-      <view class="member-top">
-        <view class="avatar" @tap="open('profile')">
-          <image v-if="session.user?.avatarPath" :src="media(session.user.avatarPath)" mode="aspectFill" />
-          <text v-else>唐</text>
-        </view>
-        <view class="member-copy">
-          <text class="eyebrow">会员</text>
-          <text class="member-name">{{ session.user?.nickname || session.user?.displayName || '欢迎来到唐诗美学' }}</text>
-          <text class="muted">{{ session.token ? (session.user?.city || '每一份喜欢，都为下一次相遇。') : '登录后，收藏和积分会留在这里。' }}</text>
-        </view>
+    <view class="profile">
+      <view class="avatar" @tap="editProfile">
+        <image v-if="session.user?.avatarPath" :src="media(session.user.avatarPath)" mode="aspectFill" />
+        <text v-else>糖</text>
       </view>
-      <view class="points-band" @tap="open('redemptions')">
-        <view>
-          <text class="eyebrow">会员积分</text>
-          <text class="points-number">{{ session.token ? (points ?? '—') : '—' }}</text>
-        </view>
-        <text class="points-link">兑换记录</text>
+      <view class="profile-copy">
+        <text class="name">{{ displayName }}</text>
+        <text class="hint">{{ session.token ? '轻点头像，修改资料' : '登录后，收藏和兑换会留在这里' }}</text>
+        <text v-if="session.token && session.user?.city" class="hint">{{ session.user.city }}</text>
       </view>
-      <text class="points-note">积分由店里登记，可以兑换糖诗甄选，到店出示取货码。</text>
-      <button v-if="pointsError" class="points-retry" @tap.stop="refreshPoints">积分暂未加载，点击重试</button>
-      <button v-if="!session.token" class="login-button" :loading="busy" :disabled="busy" @tap="signIn">微信登录</button>
     </view>
 
-    <view class="menu">
-      <button @tap="open('favorites')">
-        <text class="menu-label">收藏作品</text>
-        <text class="menu-count">{{ session.token && favorites.loaded ? favorites.ids.length : '♡' }}</text>
-      </button>
-      <button @tap="open('redemptions')">
-        <text class="menu-label">我的兑换</text>
-        <text class="menu-side">取货码与记录</text>
-      </button>
-      <button @tap="openShop">
-        <text class="menu-label">糖诗甄选</text>
-        <text class="menu-side">彩妆 · 到店自取</text>
-      </button>
-      <button @tap="open('profile')">
-        <text class="menu-label">基本信息</text>
-        <text class="menu-side">头像、昵称、城市</text>
-      </button>
+    <button v-if="!session.token" class="login-button" :loading="busy" :disabled="busy" @tap="signIn">微信登录</button>
+
+    <view v-if="pending.length" class="list">
+      <view class="list-label">待取货</view>
+      <view v-for="order in pending" :key="order.id" class="row" @tap="open('redemptions')">
+        <view class="row-copy">
+          <text class="row-title">{{ order.productName }}</text>
+          <text class="row-note">取货码 {{ order.pickupCode }} · {{ order.pointsCost }} 积分</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
     </view>
 
-    <button v-if="session.token" class="link signout" @tap="signOut">退出登录</button>
+    <view class="list">
+      <view class="row" @tap="open('points')">
+        <view class="row-copy">
+          <text class="row-title">会员积分</text>
+          <text class="row-note">{{ pointsNote }}</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
+      <view class="row" @tap="open('favorites')">
+        <view class="row-copy">
+          <text class="row-title">收藏作品</text>
+          <text class="row-note">{{ favoriteCount == null ? '喜欢的妆造会留在这里' : (favoriteCount ? `${favoriteCount} 份喜欢` : '还没有收藏') }}</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
+      <view class="row" @tap="open('redemptions')">
+        <view class="row-copy">
+          <text class="row-title">我的兑换</text>
+          <text class="row-note">{{ redemptionSide }}</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
+    </view>
+
+    <view v-if="savedWorks.length" class="list">
+      <view class="list-label">最近收藏</view>
+      <view v-for="item in savedWorks" :key="item.collectionId" class="row work-row" @tap="openWork(item.collection.id)">
+        <image
+          v-if="item.collection.coverPreviewUrl || item.collection.coverThumbnailUrl"
+          class="thumb"
+          :src="media(item.collection.coverPreviewUrl || item.collection.coverThumbnailUrl)"
+          mode="aspectFill"
+        />
+        <view v-else class="thumb thumb-empty">糖</view>
+        <view class="row-copy">
+          <text class="row-title">{{ item.collection.title }}</text>
+          <text class="row-note">{{ item.collection.category?.name || item.collection.locationText || '婚礼定制' }}</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
+    </view>
+
+    <view v-if="session.token" class="list quiet">
+      <view class="row" @tap="signOut">
+        <text class="row-title signout">退出登录</text>
+      </view>
+    </view>
   </view>
 </template>
 
 <style scoped>
-.member { margin-top: 28rpx; padding: 36rpx 32rpx 32rpx; border-radius: 28rpx; background: #294e43; color: #f6f3ea; }
-.member-top { display: flex; gap: 24rpx; align-items: center; }
-.avatar { flex-shrink: 0; width: 120rpx; height: 120rpx; border-radius: 50%; overflow: hidden; background: #e7efe6; color: #294e43; display: flex; align-items: center; justify-content: center; font-family: serif; font-size: 22px; }
+.profile { display: flex; align-items: center; gap: 28rpx; }
+.avatar { flex-shrink: 0; width: 128rpx; height: 128rpx; border-radius: 50%; overflow: hidden; background: #294e43; color: #f6f3ea; display: flex; align-items: center; justify-content: center; font-family: serif; font-size: 28px; }
 .avatar image { width: 100%; height: 100%; }
-.member-copy { flex: 1; min-width: 0; }
-.member .eyebrow { color: #d5ddd2; }
-.member-name { display: block; font-family: serif; font-size: 26px; line-height: 1.3; color: #f6f3ea; word-break: break-word; }
-.member .muted { color: #d7e0d4; margin-top: 8rpx; }
-.points-band { display: flex; align-items: flex-end; justify-content: space-between; gap: 20rpx; margin-top: 32rpx; padding-top: 24rpx; border-top: 1px solid rgba(255, 254, 249, .18); }
-.points-number { display: block; margin-top: 6rpx; font-family: serif; font-size: 40px; line-height: 1; color: #f6f3ea; font-variant-numeric: tabular-nums; }
-.points-link { color: #f6f3ea; font-size: 14px; padding-bottom: 6rpx; }
-.points-note { display: block; margin-top: 16rpx; color: #d7e0d4; font-size: 12px; line-height: 1.7; }
-.points-retry { margin-top: 16rpx; background: transparent; color: #f6f3ea; text-align: left; padding: 8rpx 0; font-size: 12px; }
-.login-button { margin-top: 28rpx; background: #f6f3ea; color: #294e43; }
-.menu { margin-top: 28rpx; background: #fffef9; border: 1px solid #e7e2d6; border-radius: 18rpx; overflow: hidden; }
-.menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 20rpx; background: transparent; color: #302f29; border-radius: 0; border-bottom: 1px solid #eee9dd; text-align: left; }
-.menu button:last-child { border-bottom: 0; }
-.menu-label { font-size: 16px; }
-.menu-side { color: #817d70; font-size: 13px; }
-.menu-count { color: #294e43; font-family: serif; font-size: 22px; line-height: 1; }
-.signout { margin: 40rpx auto 0; color: #817d70; }
+.profile-copy { flex: 1; min-width: 0; }
+.name { display: block; font-family: serif; font-size: 26px; line-height: 1.3; color: #294e43; word-break: break-word; }
+.hint { display: block; margin-top: 8rpx; color: #817d70; font-size: 13px; line-height: 1.6; }
+.login-button { margin-top: 32rpx; background: #294e43; color: #f6f3ea; }
+.list { margin-top: 28rpx; background: #fffef9; border-radius: 18rpx; overflow: hidden; }
+.list-label { padding: 22rpx 28rpx 0; color: #857b67; font-size: 12px; letter-spacing: 2rpx; }
+.row { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; border-bottom: 1px solid #eee9dd; }
+.row:last-child { border-bottom: 0; }
+.row-copy { flex: 1; min-width: 0; }
+.row-title { display: block; font-size: 16px; line-height: 1.45; color: #302f29; }
+.row-note { display: block; margin-top: 6rpx; color: #817d70; font-size: 13px; line-height: 1.5; }
+.chevron { flex-shrink: 0; color: #b7b1a4; font-size: 22px; line-height: 1; }
+.thumb { flex-shrink: 0; width: 96rpx; height: 96rpx; border-radius: 12rpx; background: #e7efe6; }
+.thumb-empty { display: flex; align-items: center; justify-content: center; color: #294e43; font-family: serif; }
+.quiet .signout { color: #817d70; }
 </style>

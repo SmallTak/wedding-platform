@@ -81,12 +81,12 @@ async function submit() {
 <template>
   <main class="customer-auth-page">
     <section class="customer-auth-visual" :style="{ backgroundImage: `url(${heroImage})` }">
-      <RouterLink class="customer-auth-brand" to="/" aria-label="知喜鲜花首页">
+      <RouterLink class="customer-auth-brand" to="/" aria-label="糖诗美学首页">
         <BrandLogo light />
       </RouterLink>
       <div class="customer-auth-caption">
-        <span>知喜鲜花 · 客户中心</span>
-        <strong>妥善收好每一次联系，也认真回应婚礼之后的每一份感受。</strong>
+        <span>糖诗美学 · 客户中心</span>
+        <strong>登录后查看账号和评价记录。</strong>
       </div>
     </section>
 

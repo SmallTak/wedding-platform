@@ -61,6 +61,10 @@ class CategoryHierarchyFlowTests {
         jdbc.update("UPDATE work_collection SET review_status='APPROVED',publish_status='PUBLISHED',visibility='PUBLIC' WHERE id IN (?,?)", first, second);
         assertEquals(1, getJson("/api/public/collections?categoryId=" + firstCategory.path("id").asLong()).path("totalElements").asInt());
         assertEquals(1, getJson("/api/public/collections?categoryId=" + secondCategory.path("id").asLong()).path("totalElements").asInt());
+        var byCategoryName = mapper.readTree(mvc.perform(get("/api/public/collections")
+                        .param("keyword", firstCategory.path("name").asText()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(Set.of(first), ids(byCategoryName.path("content")));
         assertEquals(Set.of(second), ids(mapper.readTree(mvc.perform(get("/api/collections?categoryId=" + secondCategory.path("id").asLong())
                 .header("Authorization", creatorToken)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("content")));
     }

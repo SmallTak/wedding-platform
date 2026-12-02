@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
-  <title id="title">知喜鲜花</title>
+  <title id="title">糖诗美学</title>
   <rect width="64" height="64" fill="#f3efe6"/>
   <rect x="8" y="8" width="48" height="48" fill="none" stroke="#8d2e2a" stroke-width="1.8"/>
   <rect x="11" y="11" width="42" height="42" fill="none" stroke="#8d2e2a" stroke-width="0.6"/>
-  <text x="32" y="30" text-anchor="middle" font-family="Songti SC, STSong, SimSun, serif" font-size="15" fill="#8d2e2a">知</text>
-  <text x="32" y="47" text-anchor="middle" font-family="Songti SC, STSong, SimSun, serif" font-size="15" fill="#8d2e2a">喜</text>
+  <text x="32" y="30" text-anchor="middle" font-family="Songti SC, STSong, SimSun, serif" font-size="15" fill="#8d2e2a">糖</text>
+  <text x="32" y="47" text-anchor="middle" font-family="Songti SC, STSong, SimSun, serif" font-size="15" fill="#8d2e2a">诗</text>
 </svg>

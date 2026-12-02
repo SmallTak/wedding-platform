@@ -39,7 +39,7 @@ function changePage(nextPage) {
 <template>
   <div class="site-shell reviews-page" :aria-busy="loading">
     <header class="site-header detail-header">
-      <RouterLink class="brand" to="/" aria-label="知喜鲜花首页">
+      <RouterLink class="brand" to="/" aria-label="糖诗美学首页">
         <BrandLogo />
       </RouterLink>
       <RouterLink class="detail-back-link" to="/">

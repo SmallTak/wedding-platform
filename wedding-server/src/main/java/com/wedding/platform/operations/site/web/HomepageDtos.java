@@ -6,6 +6,7 @@ import com.wedding.platform.operations.site.persistence.entity.HomepageFeatureTa
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -144,7 +145,34 @@ public final class HomepageDtos {
             List<PublicCollectionDtos.CollectionSummary> collections,
             List<PublicFeedbackDtos.Feedback> feedback,
             List<HeroPhoto> heroPhotos,
-            List<ServiceCatalogDtos.Group> serviceGroups
+            List<ServiceCatalogDtos.Group> serviceGroups,
+            About about
+    ) {
+    }
+
+    public record Offering(Long id, String name) {
+    }
+
+    public record About(
+            String summary,
+            List<Offering> offerings
+    ) {
+    }
+
+    public record AboutSettings(
+            String summary,
+            List<Offering> offerings,
+            Long version
+    ) {
+    }
+
+    public record UpdateAboutRequest(
+            @NotNull(message = "Version is required")
+            @PositiveOrZero(message = "Version must not be negative")
+            Long version,
+            @NotBlank(message = "Summary is required")
+            @Size(max = 400, message = "Summary is too long")
+            String summary
     ) {
     }
 

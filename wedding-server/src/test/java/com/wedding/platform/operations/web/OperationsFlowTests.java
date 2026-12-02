@@ -195,6 +195,35 @@ class OperationsFlowTests {
                         .param("version", offlineVersion.toString()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("FEEDBACK_WITHDRAW_LOCKED"));
+
+        String republishedJson = mockMvc.perform(post("/api/admin/feedback/{feedbackId}/republish", feedbackId.longValue())
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":%d}".formatted(offlineVersion.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.publishStatus").value("PUBLISHED"))
+                .andExpect(jsonPath("$.offlineReason").value(org.hamcrest.Matchers.nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(get("/api/public/feedback"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == %d)]".formatted(feedbackId.longValue())).exists());
+
+        Number republishedVersion = JsonPath.read(republishedJson, "$.version");
+        String hiddenAgainJson = mockMvc.perform(post("/api/admin/feedback/{feedbackId}/offline", feedbackId.longValue())
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":%d,"reason":"再次隐藏"}
+                                """.formatted(republishedVersion.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.publishStatus").value("OFFLINE"))
+                .andReturn().getResponse().getContentAsString();
+        Number hiddenAgainVersion = JsonPath.read(hiddenAgainJson, "$.version");
+        mockMvc.perform(delete("/api/feedback/{feedbackId}", feedbackId.longValue())
+                        .header("Authorization", bearer(adminToken))
+                        .param("version", hiddenAgainVersion.toString()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FEEDBACK_WITHDRAW_LOCKED"));
     }
 
     @Test
@@ -698,6 +727,43 @@ class OperationsFlowTests {
         restoredCollection.setCoverPhotoId(fixture.photo().getId());
         collectionRepository.saveAndFlush(restoredCollection);
         org.junit.jupiter.api.Assertions.assertEquals(1, homepageCarouselItemRepository.count());
+    }
+
+    @Test
+    void brandIntroductionUsesPublicCategoriesAndSummaryIsEditable() throws Exception {
+        ContentCategory category = ensureCategory("女子塑性", 60);
+        homepageCache.invalidate();
+
+        mockMvc.perform(get("/api/public/home"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.about.offerings[?(@.id == %d)].name".formatted(category.getId()))
+                        .value(org.hamcrest.Matchers.hasItem("女子塑性")));
+
+        String adminToken = login(ADMIN_MOBILE);
+        String settingsJson = mockMvc.perform(get("/api/admin/site/home/about")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offerings[?(@.name == '女子塑性')].name")
+                        .value(org.hamcrest.Matchers.hasItem("女子塑性")))
+                .andReturn().getResponse().getContentAsString();
+        Number version = JsonPath.read(settingsJson, "$.version");
+
+        mockMvc.perform(put("/api/admin/site/home/about")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":%d,"summary":"一段可以改的介绍"}
+                                """.formatted(version.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary").value("一段可以改的介绍"))
+                .andExpect(jsonPath("$.offerings[?(@.name == '女子塑性')].name")
+                        .value(org.hamcrest.Matchers.hasItem("女子塑性")));
+
+        mockMvc.perform(get("/api/public/home"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.about.summary").value("一段可以改的介绍"))
+                .andExpect(jsonPath("$.about.offerings[?(@.name == '女子塑性')].name")
+                        .value(org.hamcrest.Matchers.hasItem("女子塑性")));
     }
 
     private String feedbackRequest(Long collectionId, Long creatorId, Long version, String content) {

@@ -225,6 +225,7 @@ a {
   gap: 12px;
 }
 
+.console-date,
 .api-state {
   display: inline-flex;
   align-items: center;
@@ -1512,6 +1513,9 @@ textarea {
 
 .table-search {
   width: min(100%, 360px);
+  max-width: 360px;
+  flex: 0 0 auto;
+  justify-self: start;
   height: 40px;
   padding: 0 12px;
   display: flex;
@@ -1893,12 +1897,15 @@ textarea {
 }
 
 .management-toolbar .table-search {
-  width: min(100%, 430px);
+  width: min(100%, 360px);
+  max-width: 360px;
 }
 
 .collection-toolbar {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(140px, 200px) auto;
+  grid-template-columns: 360px minmax(140px, 200px) auto;
+  justify-content: start;
+  align-items: center;
 }
 
 .toolbar-commands {
@@ -2104,6 +2111,26 @@ textarea {
   font-weight: 650;
 }
 
+.creator-fieldset {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.creator-fieldset legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.creator-fieldset .field-help,
+.creator-fieldset .empty-inline {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .assignment-note {
   margin-bottom: 14px;
   display: block;
@@ -2198,6 +2225,14 @@ textarea {
   min-width: 0;
   display: grid;
   gap: 5px;
+}
+
+.collection-cover-thumb {
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--canvas);
 }
 
 .collection-cover-placeholder {
@@ -2891,7 +2926,8 @@ textarea {
 
 @media (max-width: 1100px) {
   .collection-toolbar {
-    grid-template-columns: minmax(200px, 1fr) minmax(160px, 240px);
+    grid-template-columns: 360px minmax(160px, 240px);
+    justify-content: start;
   }
 
   .collection-toolbar .toolbar-commands {
@@ -3117,7 +3153,10 @@ textarea {
 }
 
 .inquiry-toolbar .table-search {
-  grid-column: span 2;
+  grid-column: auto;
+  width: min(100%, 360px);
+  max-width: 360px;
+  justify-self: start;
 }
 
 .inquiry-date-filters {
@@ -3305,6 +3344,69 @@ textarea {
   line-height: 1.6;
 }
 
+.brand-about-summary,
+.brand-about-offerings {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.brand-about-summary textarea,
+.brand-about-offering input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.brand-about-summary textarea {
+  min-height: 96px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+
+.brand-about-offering {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.brand-about-offering input {
+  height: 40px;
+  padding: 0 12px;
+}
+
+.brand-about-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.brand-about-names span {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.brand-about-offering button,
+.brand-about-offerings > button {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+}
+
 .carousel-selection-list {
   border-top: 1px solid var(--line);
 }
@@ -3449,6 +3551,7 @@ textarea {
 
 .carousel-candidate-toolbar .table-search {
   width: min(100%, 360px);
+  max-width: 360px;
 }
 
 .carousel-candidate-grid {
@@ -3768,6 +3871,28 @@ textarea {
   gap: 14px;
 }
 
+.point-ledger-table .management-row {
+  min-width: 860px;
+  display: grid;
+  grid-template-columns: minmax(180px, 1.3fr) 88px 88px minmax(160px, 1.6fr) minmax(140px, 0.9fr);
+  gap: 14px;
+}
+
+.ledger-note {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.point-delta {
+  font-variant-numeric: tabular-nums;
+}
+
+.point-delta.minus {
+  color: var(--red);
+}
+
 .customer-application-table .management-row {
   min-width: 980px;
   display: grid;
@@ -3870,17 +3995,20 @@ textarea {
   }
 
   .customer-account-table,
-  .customer-application-table {
+  .customer-application-table,
+  .point-ledger-table {
     overflow: visible;
   }
 
   .customer-account-table .management-table-head,
-  .customer-application-table .management-table-head {
+  .customer-application-table .management-table-head,
+  .point-ledger-table .management-table-head {
     display: none;
   }
 
   .customer-account-table .management-row,
-  .customer-application-table .management-row {
+  .customer-application-table .management-row,
+  .point-ledger-table .management-row {
     min-width: 0;
     padding: 18px 0;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3889,6 +4017,7 @@ textarea {
 
   .customer-account-table .creator-identity,
   .customer-account-table .row-commands,
+  .point-ledger-table .creator-identity,
   .customer-application-table .primary-cell,
   .customer-application-table .customer-application-note,
   .customer-application-table .row-commands {
@@ -3896,7 +4025,8 @@ textarea {
   }
 
   .customer-account-table [data-label]::before,
-  .customer-application-table [data-label]::before {
+  .customer-application-table [data-label]::before,
+  .point-ledger-table [data-label]::before {
     content: attr(data-label);
     margin-bottom: 5px;
     display: block;
@@ -4142,10 +4272,17 @@ html:root {
 }
 
 .management-toolbar .table-search {
-  width: 100%;
+  width: min(100%, 360px);
+  max-width: 360px;
+  flex: 0 0 auto;
+  justify-self: start;
 }
 
 .table-search {
+  width: min(100%, 360px);
+  max-width: 360px;
+  flex: 0 0 auto;
+  justify-self: start;
   border-radius: 8px;
   background: var(--surface);
 }
@@ -4167,7 +4304,9 @@ button > svg {
 
 .review-toolbar {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(130px, 180px) minmax(130px, 180px) auto;
+  grid-template-columns: 360px minmax(130px, 180px) minmax(130px, 180px) auto;
+  justify-content: start;
+  align-items: center;
 }
 
 .review-center-content {
@@ -4382,11 +4521,22 @@ article.creator-row {
 
 @media (min-width: 761px) and (max-width: 1100px) {
   .review-toolbar {
-    grid-template-columns: minmax(180px, 1fr) repeat(2, minmax(120px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
   }
 
-  .review-toolbar .toolbar-commands {
-    grid-column: 1 / -1;
+  .review-toolbar .table-search {
+    width: 360px;
+    max-width: 360px;
+    flex: 0 0 360px;
+  }
+
+  .review-toolbar .el-select {
+    width: 180px;
+    flex: 0 0 180px;
   }
 }
 

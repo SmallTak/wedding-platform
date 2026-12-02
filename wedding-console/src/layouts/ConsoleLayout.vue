@@ -7,7 +7,6 @@ import {
   CircleUserRound,
   HelpCircle,
   Images,
-  Inbox,
   LayoutDashboard,
   LayoutTemplate,
   LogOut,
@@ -50,7 +49,6 @@ const navItems = [
   { label: '积分商品', to: '/shop', icon: ShoppingBag, permission: '/shop/products', route: 'shop' },
   { label: '作品分类', to: '/content-config', icon: FolderTree, permission: '/config/content', route: 'content-config' },
   { label: '客户评价', to: '/feedback', icon: MessageSquareText, permission: '/operations/feedback', route: 'feedback' },
-  { label: '预约收款', to: '/reservations', icon: Inbox, permission: '/operations/reservations', route: 'reservations' },
   { label: '首页运营', to: '/site-home', icon: LayoutTemplate, permission: '/site/home', route: 'site-home' },
   { label: '数据统计', to: '/analytics', icon: BarChart3, permission: '/analytics', route: 'analytics' },
 ]
@@ -104,7 +102,7 @@ function logout() {
 <template>
   <div class="console-shell" @keydown.esc="closeMobileMenu(true)">
     <aside class="sidebar">
-      <RouterLink class="console-brand" to="/" aria-label="知喜鲜花工作台">
+      <RouterLink class="console-brand" to="/" aria-label="糖诗美学工作台">
         <BrandLogo light />
       </RouterLink>
 

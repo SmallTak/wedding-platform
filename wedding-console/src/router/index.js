@@ -88,12 +88,6 @@ const router = createRouter({
           meta: { title: '积分商品', permission: '/shop/products' },
         },
         {
-          path: 'reservations',
-          name: 'reservations',
-          component: () => import('../views/ReservationsView.vue'),
-          meta: { title: '预约收款', permission: '/operations/reservations' },
-        },
-        {
           path: 'analytics',
           name: 'analytics',
           component: () => import('../views/AnalyticsView.vue'),
@@ -140,7 +134,7 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  document.title = `${to.meta.title || '工作台'} | 知喜鲜花`
+  document.title = `${to.meta.title || '工作台'} | 糖诗美学`
 })
 
 export default router

@@ -3,14 +3,11 @@ import RowActions from '../components/RowActions.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  Check,
-  CircleUserRound,
   Coins,
   KeyRound,
   Power,
   RefreshCw,
   Search,
-  X,
 } from '@lucide/vue'
 import { customerAdminApi, shopApi } from '../api/operations'
 import { apiErrorMessage, formatDateTime } from '../utils/content'
@@ -23,9 +20,9 @@ const pointDialog = ref(false)
 const savingPoints = ref(false)
 const pointForm = reactive({ customerId: null, name: '', delta: 0, reason: '' })
 const query = ref('')
-const page = ref(0)
-const totalPages = ref(0)
-const totalElements = ref(0)
+const ledger = ref([])
+const ledgerQuery = ref('')
+const loadingLedger = ref(false)
 
 const filteredCustomers = computed(() => {
   const keyword = query.value.trim().toLowerCase()
@@ -42,16 +39,23 @@ const activeCount = computed(() =>
 const resetRequiredCount = computed(() =>
   customers.value.filter((customer) => customer.mustChangePassword).length,
 )
-
-const applicationLabels = {
-  PENDING: '待审核',
-  APPROVED: '已通过',
-  REJECTED: '已驳回',
-}
+const filteredLedger = computed(() => {
+  const keyword = ledgerQuery.value.trim().toLowerCase()
+  if (!keyword) return ledger.value
+  return ledger.value.filter((entry) =>
+    [entry.customerName, entry.mobile, entry.reason]
+      .filter(Boolean)
+      .some((value) => value.toLowerCase().includes(keyword)),
+  )
+})
 
 onMounted(async () => {
-  await Promise.all([loadCustomers(), loadBalances()])
+  await refresh()
 })
+
+async function refresh() {
+  await Promise.all([loadCustomers(), loadBalances(), loadLedger()])
+}
 
 async function loadBalances() {
   try {
@@ -59,6 +63,17 @@ async function loadBalances() {
     points.value = Object.fromEntries(data.map((item) => [item.userId, item.balance]))
   } catch (error) {
     if (error.response?.status !== 403) ElMessage.error(apiErrorMessage(error, '积分余额加载失败'))
+  }
+}
+async function loadLedger() {
+  loadingLedger.value = true
+  try {
+    const { data } = await shopApi.ledger()
+    ledger.value = data
+  } catch (error) {
+    if (error.response?.status !== 403) ElMessage.error(apiErrorMessage(error, '积分记录加载失败'))
+  } finally {
+    loadingLedger.value = false
   }
 }
 async function loadCustomers() {
@@ -118,13 +133,17 @@ async function resetPassword(customer) {
 }
 
 
-function changePage(nextPage) {
-  page.value = nextPage
-  loadApplications()
-}
-
 function formatDate(value) {
   return value ? new Intl.DateTimeFormat('zh-CN').format(new Date(value)) : '-'
+}
+function initial(customer) {
+  return (customer.nickname || customer.displayName || customer.mobile || '客').slice(0, 1)
+}
+function ledgerInitial(entry) {
+  return (entry.customerName || entry.mobile || '客').slice(0, 1)
+}
+function formatDelta(delta) {
+  return delta > 0 ? `+${delta}` : String(delta)
 }
 function openPoints(customer) {
   pointForm.customerId = customer.id
@@ -147,6 +166,7 @@ async function savePoints() {
     const { data } = await shopApi.adjust(pointForm.customerId, { delta: pointForm.delta, reason: pointForm.reason.trim() })
     points.value = { ...points.value, [data.userId]: data.balance }
     pointDialog.value = false
+    await loadLedger()
     ElMessage.success('积分已更新')
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '积分调整失败'))
@@ -170,7 +190,7 @@ function customerActions(customer) {
       <div><span>客户账号</span><strong>{{ customers.length }}</strong></div>
       <div><span>正常使用</span><strong>{{ activeCount }}</strong></div>
       <div><span>待强制改密</span><strong>{{ resetRequiredCount }}</strong></div>
-      <div><span>当前申请结果</span><strong>{{ totalElements }}</strong></div>
+      <div><span>积分记录</span><strong>{{ ledger.length }}</strong></div>
     </section>
 
     <section class="dashboard-section management-panel">
@@ -181,7 +201,7 @@ function customerActions(customer) {
               <Search :size="17" />
               <input v-model="query" type="search" placeholder="搜索昵称或手机号" aria-label="搜索客户账号" />
             </div>
-            <button class="icon-command" type="button" aria-label="刷新客户账号" title="刷新" @click="loadCustomers">
+            <button class="icon-command" type="button" aria-label="刷新客户账号" title="刷新" @click="refresh">
               <RefreshCw :size="17" />
             </button>
           </div>
@@ -192,7 +212,8 @@ function customerActions(customer) {
             </div>
             <article v-for="customer in filteredCustomers" :key="customer.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
-                <span>{{ (customer.nickname || customer.mobile).slice(0, 1) }}</span>
+                <img v-if="customer.avatarPath" :src="customer.avatarPath" alt="" />
+                <span v-else>{{ initial(customer) }}</span>
                 <div>
                   <strong>{{ customer.nickname || customer.displayName || '未填写昵称' }}</strong>
                   <small>{{ customer.mobile }} · 积分 {{ points[customer.id] ?? 0 }}</small>
@@ -209,6 +230,38 @@ function customerActions(customer) {
               <RowActions :label="customer.nickname || customer.mobile" :actions="customerActions(customer)" />
             </article>
             <div v-if="!loadingAccounts && filteredCustomers.length === 0" class="empty-table">暂无匹配的客户账号</div>
+          </div>
+        </el-tab-pane>
+        <el-tab-pane label="积分记录" name="ledger">
+          <p class="ledger-note">后台调整、兑换扣减和取消退回都记在这里，最新的在前。</p>
+          <div class="management-toolbar">
+            <div class="table-search">
+              <Search :size="17" />
+              <input v-model="ledgerQuery" type="search" placeholder="搜索客户、手机号或原因" aria-label="搜索积分记录" />
+            </div>
+            <button class="icon-command" type="button" aria-label="刷新积分记录" title="刷新" @click="loadLedger">
+              <RefreshCw :size="17" />
+            </button>
+          </div>
+          <div v-loading="loadingLedger" class="management-table point-ledger-table" role="table" aria-label="积分记录">
+            <div class="management-row management-table-head" role="row">
+              <span>客户</span><span>变动</span><span>变动后</span><span>原因</span><span>时间</span>
+            </div>
+            <article v-for="entry in filteredLedger" :key="entry.id" class="management-row" role="row">
+              <div class="creator-identity" data-label="客户">
+                <img v-if="entry.avatarPath" :src="entry.avatarPath" alt="" />
+                <span v-else>{{ ledgerInitial(entry) }}</span>
+                <div>
+                  <strong>{{ entry.customerName || '未填写昵称' }}</strong>
+                  <small>{{ entry.mobile }}</small>
+                </div>
+              </div>
+              <span data-label="变动" :class="['point-delta', { minus: entry.delta < 0 }]">{{ formatDelta(entry.delta) }}</span>
+              <span data-label="变动后">{{ entry.balanceAfter }}</span>
+              <span data-label="原因">{{ entry.reason }}</span>
+              <time data-label="时间">{{ formatDateTime(entry.createdAt) }}</time>
+            </article>
+            <div v-if="!loadingLedger && filteredLedger.length === 0" class="empty-table">还没有积分记录</div>
           </div>
         </el-tab-pane>
       </el-tabs>

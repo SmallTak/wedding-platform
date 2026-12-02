@@ -28,7 +28,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class ShopService {
@@ -130,6 +132,22 @@ public class ShopService {
     @Transactional(readOnly = true)
     public ShopDtos.BalanceResponse balance(long userId) {
         return new ShopDtos.BalanceResponse(userId, accounts.findById(userId).map(PointAccount::getBalance).orElse(0));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShopDtos.LedgerEntry> ledger(long userId) {
+        return ledger.findAllByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
+                .map(entry -> new ShopDtos.LedgerEntry(
+                        entry.getId(), entry.getDelta(), entry.getBalanceAfter(), entry.getReason(), entry.getCreatedAt()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShopDtos.AdminLedgerEntry> adminLedger() {
+        List<PointLedger> entries = ledger.findAllByOrderByCreatedAtDescIdDesc();
+        Map<Long, SystemUser> people = users.findAllById(entries.stream().map(PointLedger::getUserId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(SystemUser::getId, Function.identity()));
+        return entries.stream().map(entry -> toAdminLedger(entry, people.get(entry.getUserId()))).toList();
     }
 
     @Transactional
@@ -357,6 +375,15 @@ public class ShopService {
                 paths.isEmpty() ? null : paths.get(0), paths,
                 product.getPointsPrice(), product.getStock(), product.getStatus(), product.getSortOrder(),
                 product.getVersion() == null ? 0L : product.getVersion());
+    }
+
+    private ShopDtos.AdminLedgerEntry toAdminLedger(PointLedger entry, SystemUser user) {
+        String name = user == null || !StringUtils.hasText(user.getDisplayName()) ? "" : user.getDisplayName().trim();
+        String mobile = user == null || user.getMobile() == null ? "" : user.getMobile();
+        String avatar = user == null || !StringUtils.hasText(user.getAvatarPath()) ? null : user.getAvatarPath();
+        return new ShopDtos.AdminLedgerEntry(
+                entry.getId(), entry.getUserId(), name, mobile, avatar,
+                entry.getDelta(), entry.getBalanceAfter(), entry.getReason(), entry.getCreatedAt());
     }
 
     private ShopDtos.RedemptionResponse redemption(ShopRedemption redemption) {

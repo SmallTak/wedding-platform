@@ -1,5 +1,6 @@
 package com.wedding.platform.operations.site.web;
 
+import com.wedding.platform.operations.site.application.BrandProfileService;
 import com.wedding.platform.operations.site.application.HomepageService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -18,9 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class HomepageAdminController {
 
     private final HomepageService homepageService;
+    private final BrandProfileService brandProfileService;
 
-    public HomepageAdminController(HomepageService homepageService) {
+    public HomepageAdminController(HomepageService homepageService, BrandProfileService brandProfileService) {
         this.homepageService = homepageService;
+        this.brandProfileService = brandProfileService;
     }
 
     @GetMapping
@@ -49,6 +52,20 @@ public class HomepageAdminController {
             HttpServletRequest servletRequest
     ) {
         return homepageService.replaceCarousel(userId(jwt), request, clientIp(servletRequest));
+    }
+
+    @GetMapping("/about")
+    public HomepageDtos.AboutSettings about(@AuthenticationPrincipal Jwt jwt) {
+        return brandProfileService.settings(userId(jwt));
+    }
+
+    @PutMapping("/about")
+    public HomepageDtos.AboutSettings replaceAbout(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody HomepageDtos.UpdateAboutRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return brandProfileService.update(userId(jwt), request, clientIp(servletRequest));
     }
 
     private Long userId(Jwt jwt) {

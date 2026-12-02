@@ -101,6 +101,7 @@ public final class CollectionDtos {
             CategorySummary category,
             List<TagSummary> tags,
             Long coverPhotoId,
+            String coverThumbnailUrl,
             ContentVisibility visibility,
             ReviewStatus reviewStatus,
             PublishStatus publishStatus,

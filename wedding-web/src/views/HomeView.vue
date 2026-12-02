@@ -26,7 +26,7 @@ const searchOpen = ref(false)
 const searchTrigger = ref(null)
 const menuTrigger = ref(null)
 const searchInput = ref(null)
-const serviceOnline = ref(false)
+const serviceOnline = ref(null)
 const loading = ref(true)
 const loadError = ref('')
 const categories = ref([])
@@ -34,6 +34,7 @@ const categoriesError = ref(false)
 const collections = ref([])
 const feedback = ref([])
 const carousel = ref([])
+const about = ref({ summary: '', offerings: [] })
 const currentWorkIndex = ref(0)
 const keyword = ref('')
 const appliedKeyword = ref('')
@@ -126,6 +127,10 @@ async function loadHomepage() {
     collections.value = data.collections || []
     feedback.value = data.feedback || []
     carousel.value = data.carousel || []
+    about.value = {
+      summary: data.about?.summary || '',
+      offerings: Array.isArray(data.about?.offerings) ? data.about.offerings : [],
+    }
     startWorkRotation()
   } catch {
     collections.value = []
@@ -222,6 +227,12 @@ async function searchCollections() {
   document.querySelector('#works')?.scrollIntoView({ behavior: 'smooth' })
 }
 
+async function openOffering(categoryId) {
+  await selectCategory(categoryId)
+  await nextTick()
+  document.querySelector('#works')?.scrollIntoView({ behavior: 'smooth' })
+}
+
 async function selectCategory(categoryId) {
   if (loading.value) return
   keyword.value = ''
@@ -252,7 +263,7 @@ function formatDate(value) {
 <template>
   <div class="site-shell home-page" :aria-busy="loading">
     <header class="site-header">
-      <RouterLink class="brand" to="/" aria-label="知喜鲜花首页">
+      <RouterLink class="brand" to="/" aria-label="糖诗美学首页">
         <BrandLogo />
       </RouterLink>
 
@@ -296,7 +307,7 @@ function formatDate(value) {
     <form v-if="searchOpen" id="site-search-panel" class="search-bar" role="search" @submit.prevent="searchCollections">
       <label for="site-search">在作品中寻找</label>
       <div class="search-input-row">
-        <input id="site-search" ref="searchInput" v-model="keyword" type="search" placeholder="活动、地点或风格" />
+        <input id="site-search" ref="searchInput" v-model="keyword" type="search" placeholder="活动、地点、分类或风格" />
         <button type="submit" aria-label="提交搜索" title="搜索" :disabled="loading"><Search :size="18" /></button>
       </div>
     </form>
@@ -332,9 +343,9 @@ function formatDate(value) {
         <div class="hero-overlay"></div>
 
         <div class="hero-content">
-          <p class="eyebrow">ZHIXI FLOWERS · HANGZHOU</p>
-          <h1>每次相聚，<br />皆有心意。</h1>
-          <p class="hero-copy">从婚礼庆典到品牌活动，从一束花到一方舞台。以东方美学，回应每一个值得认真相待的时刻。</p>
+          <p class="eyebrow">糖诗美学</p>
+          <h1>重要场合，<br />找糖诗。</h1>
+          <p class="hero-copy">婚礼、仪式，以及值得认真相待的聚会。把心意做成可以记住的现场。</p>
           <div class="hero-actions">
             <a class="hero-primary-link" href="#works">浏览作品案例 <ArrowDown :size="17" /></a>
           </div>
@@ -384,7 +395,7 @@ function formatDate(value) {
           <p v-else>从现场的细节，读懂每一份心意。<br />这里收录已发布的作品与案例。</p>
         </div>
 
-        <div id="categories" class="work-filters" role="group" aria-label="作品分类">
+        <div v-if="categories.length > 1" id="categories" class="work-filters" role="group" aria-label="作品分类">
           <button type="button" :aria-pressed="!isFilteringWorks" :disabled="loading" @click="clearFilters">
             精选作品
           </button>
@@ -429,36 +440,22 @@ function formatDate(value) {
         </div>
         <div v-else class="public-empty" role="status">
           <h3>{{ isFilteringWorks ? '暂未找到相关案例' : '暂无已发布作品' }}</h3>
-          <p>可以浏览其他分类。</p>
+          <p>作品还在整理。</p>
         </div>
       </section>
 
-      <section id="story" class="brand-story-section" aria-labelledby="story-heading">
-        <div class="brand-story-heading">
-          <div class="brand-story-label">
-            <img class="brand-story-mark" :src="brandMark" alt="" />
-            <p class="section-kicker">关于我们 · About us</p>
-          </div>
-          <h2 id="story-heading">不追逐喧哗，<br />只让真情自然发生。</h2>
-        </div>
-        <div class="brand-story-copy">
-          <p>我们相信，值得记住的现场，始于对人和心意的理解。</p>
-          <p>从日常的一束鲜花，到婚礼与重要仪式的现场，知喜鲜花用自然的花材、舒展的枝叶与细致的布置，回应每一份心意。</p>
-        </div>
-      </section>
-
-      <section v-if="feedback.length" class="homepage-feedback-section">
+      <section v-if="feedback.length || (!loading && !loadError)" id="voices" class="homepage-feedback-section" aria-labelledby="voices-heading">
         <div class="section-heading">
           <div>
-            <p class="section-kicker">Client voices</p>
-            <h2>相聚之后，<br />听听他们的心声。</h2>
+            <p class="section-kicker">客户评价</p>
+            <h2 id="voices-heading">相聚之后，<br />听听他们的心声。</h2>
           </div>
-          <RouterLink class="text-link" :to="{ name: 'reviews' }">
+          <RouterLink v-if="feedback.length" class="text-link" :to="{ name: 'reviews' }">
             读更多来信
             <ArrowUpRight :size="17" />
           </RouterLink>
         </div>
-        <div :class="['public-feedback-list', { 'is-single': feedback.length === 1, 'is-pair': feedback.length === 2 }]">
+        <div v-if="feedback.length" :class="['public-feedback-list', { 'is-single': feedback.length === 1, 'is-pair': feedback.length === 2 }]">
           <blockquote v-for="(item, index) in feedback" :key="item.id" class="public-feedback-item">
             <span class="feedback-index">{{ String(index + 1).padStart(2, '0') }}</span>
             <div class="public-feedback-rating" :aria-label="`${item.rating} 星`">
@@ -475,18 +472,40 @@ function formatDate(value) {
             </div>
           </blockquote>
         </div>
+        <div v-else class="public-empty" role="status">
+          <h3>评价还在整理</h3>
+          <p>婚礼与仪式之后的感受，会放在这里。</p>
+        </div>
+      </section>
+
+      <section id="story" class="brand-story-section" aria-labelledby="story-heading">
+        <div class="brand-story-heading">
+          <div class="brand-story-label">
+            <img class="brand-story-mark" :src="brandMark" alt="" />
+            <p class="section-kicker">关于我们</p>
+          </div>
+          <h2 id="story-heading">不追逐喧哗，<br />只让真情自然发生。</h2>
+        </div>
+        <div class="brand-story-copy">
+          <p v-if="about.summary">{{ about.summary }}</p>
+        </div>
+        <ul v-if="about.offerings.length" class="brand-offerings">
+          <li v-for="item in about.offerings" :key="item.id">
+            <button type="button" @click="openOffering(item.id)">{{ item.name }}</button>
+          </li>
+        </ul>
       </section>
 
     </main>
 
     <footer class="site-footer">
       <BrandLogo />
-      <p>活动策划 · 仪式美学 · 影像记录</p>
-      <span>© 2026 知喜鲜花</span>
+      <p>重要场合 找糖诗</p>
+      <span>© 2026 糖诗美学</span>
       <a class="site-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026046322号</a>
       <span class="service-status">
-        <i :class="{ online: serviceOnline }"></i>
-        {{ serviceOnline ? '服务在线' : '服务维护中' }}
+        <i :class="{ online: serviceOnline === true, pending: serviceOnline === null }"></i>
+        {{ serviceOnline === null ? '正在确认' : (serviceOnline ? '服务在线' : '服务维护中') }}
       </span>
     </footer>
   </div>

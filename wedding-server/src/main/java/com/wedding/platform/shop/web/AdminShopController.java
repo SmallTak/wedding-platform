@@ -120,6 +120,11 @@ public class AdminShopController {
         return shop.balances();
     }
 
+    @GetMapping("/api/admin/shop/ledger")
+    public List<ShopDtos.AdminLedgerEntry> ledger() {
+        return shop.adminLedger();
+    }
+
     @GetMapping("/api/admin/customers/{id}/points")
     public ShopDtos.BalanceResponse points(@PathVariable long id) {
         return shop.balance(id);

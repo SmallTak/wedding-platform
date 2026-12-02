@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { inquiryApi } from '../api/operations'
 import { inquiryBusinessApi } from '../api/inquiryBusiness'
-import { useAuthStore } from '../stores/auth'
 import { apiErrorMessage } from '../utils/content'
 import { formatMoney } from '../utils/inquiryBusiness'
 import { getInquiryWorkflow } from '../utils/inquiryWorkflow'
@@ -13,11 +12,10 @@ import InquiryQuotePanel from '../components/InquiryQuotePanel.vue'
 import InquiryExecutionPanel from '../components/InquiryExecutionPanel.vue'
 import InquiryRequestsPanel from '../components/InquiryRequestsPanel.vue'
 
-const route = useRoute(), auth = useAuthStore()
+const route = useRoute()
 const lead = ref(null), lifecycle = ref(null), loading = ref(false), error = ref(''), saving = ref(false)
 let sequence = 0, mutationSequence = 0, active = true
 const id = computed(() => String(route.params.leadId || ''))
-const canFinance = computed(() => auth.user?.accountType === 'ADMIN' && auth.hasPermission('/operations/reservations'))
 const statusLabels = { CONSULTING: '需求沟通', OPEN: '需求沟通', QUOTED: '等待确认方案', AWAITING_SCHEDULE: '待人工核实档期', AWAITING_BOOKING: '待预约款', READY: '待执行', IN_PROGRESS: '执行中', COMPLETED: '服务已完成', CANCELLED: '已取消' }
 const paymentLabels = { PENDING_PAYMENT: '待付款', PAID: '已付款', CLOSED: '已关闭', REFUND_REQUESTED: '退款待审核', REFUNDING: '退款中', REFUNDED: '已退款', REFUND_EXCEPTION: '退款异常' }
 const workflow = computed(() => getInquiryWorkflow(lifecycle.value || {}, lead.value || {}))
@@ -94,19 +92,19 @@ async function mutate(method, body, requestId) {
             <div class="stage-payment"><div><span>{{ selectedStep === 'booking' ? '本阶段预约款' : '本方案尾款' }}</span><strong>{{ formatMoney(stageAmount) }}</strong></div><span class="business-status">{{ stageAmount === 0 ? '无需支付' : stagePaid ? '已结清' : workflow.terminal ? '服务已结束' : '待核对收款' }}</span></div>
             <p v-if="stageAmount === 0" class="business-hint">本方案无需{{ selectedStep === 'booking' ? '预约款，核实档期后即可安排执行' : '尾款' }}。</p>
             <p v-else-if="!stagePayments.length" class="business-hint">{{ workflow.terminal ? '本阶段没有付款订单。' : '尚未生成付款订单，请客户打开小程序中的「方案与服务安排」完成支付。' }}</p>
-            <article v-for="payment in stagePayments" :key="payment.orderNo || payment.id" class="payment-card"><strong>{{ paymentLabels[payment.status] || payment.status }} · {{ formatMoney(payment.amountFen) }}</strong><p>{{ payment.orderNo }}</p><p v-if="payment.blockedReason" class="business-hint">{{ payment.blockedReason }}</p><RouterLink v-if="canFinance" :to="{ name: 'reservations', query: { orderNo: payment.orderNo } }">查看订单与核对款项 →</RouterLink><p v-else class="business-hint">请有预约收款权限的人员核对订单。</p></article>
+            <article v-for="payment in stagePayments" :key="payment.orderNo || payment.id" class="payment-card"><strong>{{ paymentLabels[payment.status] || payment.status }} · {{ formatMoney(payment.amountFen) }}</strong><p>{{ payment.orderNo }}</p><p v-if="payment.blockedReason" class="business-hint">{{ payment.blockedReason }}</p></article>
             <div class="form-actions"><el-button v-if="!workflow.terminal && selectedStep === 'booking' && workflow.bookingPaid" type="primary" @click="selectedStep = 'execution'">查看执行安排</el-button><el-button :loading="loading" :disabled="saving" @click="load()">刷新付款状态</el-button></div>
           </InquiryBusinessSection>
           <InquiryExecutionPanel v-show="['schedule', 'execution'].includes(selectedStep) && (available || selectedStep === pendingActions.execution)" :key="`execution-${id}`" :lifecycle="lifecycle" :active-stage="selectedStep === 'schedule' ? 'schedule' : 'execution'" :disabled="saving || loading" :can-schedule="workflow.canSchedule" :can-execute="workflow.canExecute" :schedule-blocked-reason="workflow.scheduleBlockedReason" :execution-blocked-reason="workflow.executionBlockedReason" :save-schedule="body => mutate('schedule', body)" :save-execution="body => mutate('execution', body)" @pending-change="pendingActions.execution = $event" />
           <InquiryBusinessSection v-if="selectedStep === 'completed' && workflow.terminal" :title="lifecycle.status === 'CANCELLED' ? '服务已取消' : '服务已完成'">
-            <p class="business-hint">{{ lifecycle.status === 'CANCELLED' ? '此需求已停止后续服务与收款。取消不会自动退款，已收款项请到预约收款核对处理。' : '服务执行已完成，可回看方案、执行和收款记录，继续处理客户售后申请。' }}</p>
+            <p class="business-hint">{{ lifecycle.status === 'CANCELLED' ? '此需求已停止后续服务与收款。取消不会自动退款。' : '服务执行已完成，可回看方案、执行和收款记录，继续处理客户售后申请。' }}</p>
             <div v-if="lifecycle.execution?.arrangements" class="business-summary"><strong>{{ lifecycle.status === 'CANCELLED' ? '取消前的执行记录' : '服务结果' }}</strong><p class="business-preserve">{{ lifecycle.execution.arrangements }}</p></div>
             <div class="form-actions"><el-button @click="selectedStep = 'payments'">查看全部款项</el-button><el-button @click="selectedStep = 'requests'">查看客户申请</el-button></div>
           </InquiryBusinessSection>
           <InquiryBusinessSection v-show="selectedStep === 'payments'" title="全部关联款项" description="包含各版本的预约款与尾款。退款独立审核，客户申请处理结果不会自动发起退款。">
             <div v-if="lifecycle.financial" class="financial-summary"><span>已收 {{ formatMoney(lifecycle.financial.paidFen) }}</span><span>已退 {{ formatMoney(lifecycle.financial.refundedFen) }}</span><span>合计待收 {{ formatMoney(lifecycle.financial.outstandingFen) }}</span></div>
             <p v-if="!lifecycle.payments?.length" class="business-hint">尚无关联付款记录。</p>
-            <article v-for="payment in lifecycle.payments" :key="payment.orderNo || payment.id" class="payment-card"><strong>{{ payment.stage === 'BALANCE' ? '尾款' : '预约款' }} · {{ formatMoney(payment.amountFen) }}</strong><p>{{ paymentLabels[payment.status] || payment.status }} · {{ payment.orderNo }}<span v-if="payment.quoteId"> · 方案 #{{ payment.quoteId }}</span></p><RouterLink v-if="canFinance" :to="{ name: 'reservations', query: { orderNo: payment.orderNo } }">查看订单、同步状态或处理退款 →</RouterLink><p v-else class="business-hint">订单核对与退款由具有预约收款权限的人员处理。</p><p v-if="payment.status === 'REFUND_EXCEPTION'" class="business-error">退款异常，需财务核查商户平台并同步结果。</p></article>
+            <article v-for="payment in lifecycle.payments" :key="payment.orderNo || payment.id" class="payment-card"><strong>{{ payment.stage === 'BALANCE' ? '尾款' : '预约款' }} · {{ formatMoney(payment.amountFen) }}</strong><p>{{ paymentLabels[payment.status] || payment.status }} · {{ payment.orderNo }}<span v-if="payment.quoteId"> · 方案 #{{ payment.quoteId }}</span></p><p v-if="payment.status === 'REFUND_EXCEPTION'" class="business-error">退款异常，需财务核查商户平台并同步结果。</p></article>
           </InquiryBusinessSection>
           <InquiryRequestsPanel v-show="selectedStep === 'requests'" :key="`requests-${id}`" :lifecycle="lifecycle" :disabled="saving || loading" :resolve="(requestId,body) => mutate('resolve',body,requestId)" @pending-change="pendingActions.requests = $event" />
           <InquiryBusinessSection v-show="selectedStep === 'timeline'" title="客户可见进度记录"><p v-if="!lifecycle.timeline?.length" class="business-hint">尚无业务进度记录。</p><article v-for="entry in lifecycle.timeline" :key="entry.id" class="business-summary"><time>{{ followUpLabel(entry.createdAt) }}（北京时间）</time><p class="business-preserve">{{ entry.message }}</p></article></InquiryBusinessSection>

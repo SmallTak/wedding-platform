@@ -1,0 +1,19 @@
+{
+  "tool": "built-in image_gen",
+  "selectedConcept": "C / 枝间",
+  "primaryReference": "approved-concept-c.png",
+  "prompts": [
+    "Use case: background-extraction / logo-brand production export. Edit the attached approved C brand concept. Extract ONLY the LARGE central handwritten Chinese wordmark with the flowering twig on its right and the small English line beneath it. Exact text 知喜鲜花 and ZHIXI FLOWERS. Preserve the exact approved handwriting, glyph shapes, proportions, spacing, curved terminal of 花 and twig silhouette. Do not redesign or substitute a font. Remove the upper left \"C · 枝间\" label and both miniature application examples. Output ONE clean horizontal finished logo, on a genuinely transparent alpha background. Tight horizontal composition, approximately 3:1 landscape canvas 1536x512 with only 4% safety padding. Flat solid deep olive green #485844 for the lettering and stem, terracotta #B56B59 for the flower petals; fully opaque ink, no texture, no gradient, no shadow, no outlines, no matte rectangle. Large central logo must occupy nearly all available width and height. This is a reusable website logo, not a presentation board.",
+    "Use case: background-extraction / logo-brand production export. Edit the attached approved C brand concept. Extract ONLY the LARGE central handwritten Chinese wordmark with the flowering twig on its right and the small English line beneath it. Exact text 知喜鲜花 and ZHIXI FLOWERS. Preserve the exact approved handwriting, glyph shapes, proportions, spacing, curved terminal of 花 and twig silhouette. Do not redesign or substitute a font. Remove the upper left \"C · 枝间\" label and both miniature application examples. Change all visible ink including flower, English and Chinese to solid pure white #FFFFFF. Output ONE clean horizontal logo on a genuinely transparent alpha background, suitable as a white photograph watermark. Tight horizontal composition, approximately 3:1 landscape canvas 1536x512 with only 4% safety padding. No background, no color plate, no texture, no gradient, no shadow, no outline, no other content. The actual logo occupies nearly all available width and height."
+  ],
+  "acceptedOutput": {
+    "promptIndex": 0,
+    "file": "lockup-dark.png",
+    "dimensions": "2172x724",
+    "alpha": true
+  },
+  "lightVariant": {
+    "generatedOutputs": "discarded due to visible alpha speckles",
+    "implementation": "Reuse the accepted dark master alpha with CSS/SVG white rendering; built-in backend watermark uses AlphaComposite.SrcIn white."
+  }
+}

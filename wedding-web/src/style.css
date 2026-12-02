@@ -525,6 +525,39 @@ textarea:focus-visible {
   line-height: 2.1;
 }
 
+.brand-offerings {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brand-offerings li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.brand-offerings button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.brand-offerings button:hover {
+  border-color: var(--pine, #294e43);
+  color: var(--pine, #294e43);
+}
+
 .content-section,
 .homepage-feedback-section,
 .reviews-content {
@@ -1342,6 +1375,10 @@ textarea:focus-visible {
 
 .service-status i.online {
   background: #4d795b;
+}
+
+.service-status i.pending {
+  background: #b7b3a8;
 }
 
 .site-icp {

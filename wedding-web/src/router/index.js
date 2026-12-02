@@ -36,7 +36,7 @@ const router = createRouter({
       name: 'home',
       component: HomeView,
       meta: {
-        title: '活动策划与仪式美学',
+        title: '重要场合 找糖诗',
       },
     },
     {
@@ -147,7 +147,7 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  document.title = `${to.meta.title || '活动策划与仪式美学'} | 知喜鲜花`
+  document.title = `${to.meta.title || '重要场合 找糖诗'} | 糖诗美学`
   if (trackedPublicRoutes.has(to.name)) {
     publicApi.trackVisit('SITE').catch(() => {})
   }

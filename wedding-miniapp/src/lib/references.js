@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-export const selections = reactive({ items: uni.getStorageSync('wedding_references') || [], filter: null, browseVersion: 0 })
+export const selections = reactive({ items: uni.getStorageSync('wedding_references') || [], filter: null, browseVersion: 0, pendingCategoryId: null })
 export function toggleReference(work) {
   const i = selections.items.findIndex(item => item.id === work.id)
   if (i >= 0) selections.items.splice(i, 1)
@@ -8,6 +8,10 @@ export function toggleReference(work) {
     selections.items.push({ id: work.id, title: work.title, coverPreviewUrl: work.coverPreviewUrl, category: work.category })
   }
   uni.setStorageSync('wedding_references', [...selections.items])
+}
+export function openCategory(categoryId) {
+  selections.pendingCategoryId = categoryId || null
+  uni.switchTab({ url: '/pages/works/index' })
 }
 export function browse(group, item = null) {
   selections.filter = group ? {

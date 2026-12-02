@@ -47,10 +47,10 @@ onLoad(load)
   <form v-else-if="ready" @submit="save">
     <view class="avatar-field">
       <!-- #ifdef MP-WEIXIN -->
-      <button class="avatar-button" open-type="chooseAvatar" :disabled="uploading || saving" @chooseavatar="chooseAvatar"><image v-if="form.avatarPath" :src="media(form.avatarPath)" mode="aspectFill"/><text v-else>唐诗</text></button>
+      <button class="avatar-button" open-type="chooseAvatar" :disabled="uploading || saving" @chooseavatar="chooseAvatar"><image v-if="form.avatarPath" :src="media(form.avatarPath)" mode="aspectFill"/><text v-else>糖诗</text></button>
       <!-- #endif -->
       <!-- #ifdef H5 -->
-      <button class="avatar-button" :disabled="uploading || saving" @tap="chooseLocalAvatar"><image v-if="form.avatarPath" :src="media(form.avatarPath)" mode="aspectFill"/><text v-else>唐诗</text></button>
+      <button class="avatar-button" :disabled="uploading || saving" @tap="chooseLocalAvatar"><image v-if="form.avatarPath" :src="media(form.avatarPath)" mode="aspectFill"/><text v-else>糖诗</text></button>
       <!-- #endif -->
       <text class="muted">{{ uploading ? '头像上传中…' : '点击更换头像' }}</text>
     </view>

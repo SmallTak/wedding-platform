@@ -64,6 +64,7 @@ const form = reactive({
   description: '',
   categoryId: null,
   tagIds: [],
+  creatorUserIds: [],
 })
 
 const isAdmin = computed(() => auth.user?.accountType === 'ADMIN')
@@ -80,6 +81,8 @@ const formCategoryOptions = computed(() => {
 })
 const filterCategoryTree = computed(() => categoryTree(categoryOptions.value))
 const formCategoryTree = computed(() => categoryTree(formCategoryOptions.value, false))
+const singleCategory = computed(() => (categoryOptions.value.length === 1 ? categoryOptions.value[0] : null))
+const activeCreators = computed(() => allCreators.value.filter((creator) => creator.accountStatus === 'ACTIVE'))
 onMounted(async () => {
   await Promise.all([loadSupportData(), loadCollections()])
 })
@@ -137,10 +140,11 @@ function resetForm() {
     description: '',
     categoryId: null,
     tagIds: [],
+    creatorUserIds: [],
   })
 }
 
-function openCreateDialog() {
+async function openCreateDialog() {
   if (!categoryOptions.value.length) {
     ElMessage.warning('请先由管理员创建并启用至少一个作品分类')
     return
@@ -148,10 +152,16 @@ function openCreateDialog() {
   editingId.value = null
   editingCollection.value = null
   resetForm()
+  if (singleCategory.value) form.categoryId = singleCategory.value.id
+  if (isAdmin.value) {
+    try { await loadCreators() } catch (error) {
+      ElMessage.error(apiErrorMessage(error, '共同创作者选项加载失败'))
+    }
+  }
   formDialogVisible.value = true
 }
 
-function openEditDialog(collection) {
+async function openEditDialog(collection) {
   editingId.value = collection.id
   editingCollection.value = collection
   Object.assign(form, {
@@ -161,7 +171,13 @@ function openEditDialog(collection) {
     categoryId: collection.category.id,
     // Preserve legacy associations when editing other fields; tags no longer have a UI.
     tagIds: (collection.tags || []).map((tag) => tag.id),
+    creatorUserIds: (collection.creators || []).map((creator) => creator.userId),
   })
+  if (isAdmin.value) {
+    try { await loadCreators() } catch (error) {
+      ElMessage.error(apiErrorMessage(error, '共同创作者选项加载失败'))
+    }
+  }
   formDialogVisible.value = true
 }
 
@@ -183,13 +199,17 @@ async function saveCollection() {
     tagIds: form.tagIds,
   }
   try {
-    if (editingId.value) {
-      await collectionApi.update(editingId.value, { version: form.version, ...payload })
-      ElMessage.success('作品集资料已更新')
-    } else {
-      await collectionApi.create(payload)
-      ElMessage.success('作品集已创建')
+    const { data } = editingId.value
+      ? await collectionApi.update(editingId.value, { version: form.version, ...payload })
+      : await collectionApi.create(payload)
+    if (isAdmin.value) {
+      const allowed = new Set(activeCreators.value.map((creator) => creator.id))
+      await collectionApi.assignCreators(data.id, {
+        version: data.version,
+        creatorUserIds: form.creatorUserIds.filter((id) => allowed.has(id)),
+      })
     }
+    ElMessage.success(editingId.value ? '作品集资料已更新' : '作品集已创建')
     formDialogVisible.value = false
     await loadCollections()
   } catch (error) {
@@ -204,7 +224,6 @@ async function saveCollection() {
 }
 
 async function loadCreators() {
-  if (allCreators.value.length) return
   const { data } = await http.get('/admin/creators')
   allCreators.value = data
 }
@@ -252,7 +271,11 @@ async function assignCreators() {
 function creatorNames(collection) {
   if (!collection.creators.length) return '暂无共同创作者'
   return collection.creators
-    .map((creator) => creator.displayName || `用户 ${creator.userId}`)
+    .map((creator) => {
+      const name = creator.displayName || `用户 ${creator.userId}`
+      const roles = (creator.professionalRoles || []).join('、')
+      return roles ? `${name}（${roles}）` : name
+    })
     .join('、')
 }
 
@@ -376,9 +399,9 @@ function collectionActions(collection) {
       <form class="management-toolbar collection-toolbar" role="search" @submit.prevent="runSearch">
         <div class="table-search">
           <Search :size="17" />
-          <input v-model="filters.keyword" type="search" placeholder="搜索作品集标题或介绍" aria-label="搜索作品集" />
+          <input v-model="filters.keyword" type="search" placeholder="搜索标题、介绍、地点或分类" aria-label="搜索作品集" />
         </div>
-        <el-tree-select v-model="filters.categoryId" :data="filterCategoryTree" check-strictly clearable filterable placeholder="全部分类" aria-label="作品分类" @change="runSearch" />
+        <el-tree-select v-if="categoryOptions.length > 1" v-model="filters.categoryId" :data="filterCategoryTree" check-strictly clearable filterable placeholder="全部分类" aria-label="作品分类" @change="runSearch" />
         <div class="toolbar-commands">
           <button class="secondary-command" type="submit"><Search :size="16" />查询</button>
           <button class="icon-command" type="button" aria-label="重置筛选" title="重置筛选" @click="resetFilters">
@@ -396,10 +419,11 @@ function collectionActions(collection) {
         </div>
         <article v-for="collection in collections" :key="collection.id" class="management-row" role="row">
           <div class="primary-cell collection-title-cell" data-label="作品集">
-            <span class="collection-cover-placeholder"><Images :size="19" /></span>
+            <img v-if="collection.coverThumbnailUrl" class="collection-cover-thumb" :src="collection.coverThumbnailUrl" alt="" />
+            <span v-else class="collection-cover-placeholder"><Images :size="19" /></span>
             <div>
               <strong>{{ collection.title }}</strong>
-              <small>{{ collection.coverPhotoId ? `封面图片 #${collection.coverPhotoId}` : '尚未设置封面' }}</small>
+              <small>{{ collection.coverPhotoId ? '已设置封面' : '尚未设置封面' }}</small>
             </div>
           </div>
           <div class="taxonomy-cell" data-label="作品分类" :title="categoryPath(collection.category, categoryOptions)">
@@ -451,6 +475,17 @@ function collectionActions(collection) {
           <el-tree-select v-model="form.categoryId" :data="formCategoryTree" filterable default-expand-all placeholder="选择作品分类" />
           <small>{{ categoryPath(formCategoryOptions.find(item => item.id === form.categoryId), categoryOptions) }}</small>
         </label>
+        <fieldset v-if="isAdmin" class="wide-field creator-fieldset">
+          <legend>共同创作者</legend>
+          <p class="field-help">括号里是职业角色。角色在「创作者账号」里调整。</p>
+          <el-checkbox-group v-model="form.creatorUserIds" class="creator-option-list">
+            <el-checkbox v-for="creator in activeCreators" :key="creator.id" :value="creator.id">
+              <span>{{ creator.displayName || creator.mobile }}</span>
+              <small>{{ creator.professionalRoles.map((role) => role.name).join('、') || '未设置职业角色' }}</small>
+            </el-checkbox>
+          </el-checkbox-group>
+          <p v-if="!activeCreators.length" class="empty-inline">还没有可分配的创作者。先到创作者账号开通，并勾选职业角色。</p>
+        </fieldset>
         <label class="wide-field">作品集介绍<el-input v-model="form.description" type="textarea" :rows="5" maxlength="5000" show-word-limit /></label>
       </form>
       <template #footer>

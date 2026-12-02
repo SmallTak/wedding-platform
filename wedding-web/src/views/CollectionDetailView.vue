@@ -177,7 +177,7 @@ function photoFailed() {
 <template>
   <div class="site-shell collection-detail-page" :aria-busy="loading">
     <header class="site-header detail-header">
-      <RouterLink class="brand" to="/" aria-label="知喜鲜花首页">
+      <RouterLink class="brand" to="/" aria-label="糖诗美学首页">
         <BrandLogo />
       </RouterLink>
       <RouterLink class="detail-back-link" to="/">
@@ -209,7 +209,7 @@ function photoFailed() {
       >
         <div class="hero-overlay"></div>
         <div class="collection-hero-content">
-          <p>{{ collection.category?.name || 'Wedding collection' }} · 知喜鲜花档案</p>
+          <p>{{ collection.category?.name || '婚礼定制' }} · 糖诗美学</p>
           <h1>{{ collection.title }}</h1>
           <span v-if="detailMeta">{{ detailMeta }}</span>
         </div>
@@ -220,7 +220,7 @@ function photoFailed() {
         <div class="collection-description">
           <p class="section-kicker">About this story</p>
           <h2>关于这一卷</h2>
-          <p>{{ collection.description || '一组关于仪式、相聚与真实情绪的婚礼影像。' }}</p>
+          <p v-if="collection.description">{{ collection.description }}</p>
         </div>
         <dl>
           <div v-if="collection.eventDate || collection.locationText">

@@ -134,8 +134,11 @@ function destinationFor(item) {
   if (item.relatedType === 'FEEDBACK' || item.relatedType === 'FEEDBACK_REPLY') {
     return { name: 'feedback' }
   }
-  if (item.relatedType === 'INQUIRY') return { name: 'inquiries' }
   return null
+}
+
+function isRetiredInquiry(item) {
+  return item.relatedType === 'INQUIRY' || item.type === 'CONSULTATION_NEW'
 }
 
 function iconFor(item) {
@@ -207,6 +210,7 @@ function notificationActions(item) {
             </div>
             <h3>{{ item.title }}</h3>
             <p>{{ item.content }}</p>
+            <p v-if="isRetiredInquiry(item)">咨询入口已关闭，这条消息只留作记录。</p>
           </button>
           <RowActions class="notification-row-actions" :label="item.title" :actions="notificationActions(item)" :busy="saving" />
         </article>

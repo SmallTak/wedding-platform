@@ -48,11 +48,11 @@ function logout() {
 <template>
   <div class="customer-shell">
     <header class="customer-header">
-      <RouterLink class="brand" to="/" aria-label="知喜鲜花首页">
+      <RouterLink class="brand" to="/" aria-label="糖诗美学首页">
         <BrandLogo />
       </RouterLink>
       <div class="customer-header-title">
-        <span>ZHIXI CLIENT</span>
+        <span>客户中心</span>
         <strong>{{ pageTitle }}</strong>
       </div>
       <div class="customer-header-actions">

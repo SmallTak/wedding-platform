@@ -288,6 +288,35 @@ public class AccountService {
     }
 
     @Transactional
+    public AccountDtos.AccountResponse updateCreatorRoles(
+            Long operatorId,
+            Long creatorId,
+            AccountDtos.UpdateCreatorRolesRequest request,
+            String ipAddress
+    ) {
+        SystemUser user = getCreator(creatorId);
+        if (request.version() == null || !user.getVersion().equals(request.version())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CREATOR_VERSION_CONFLICT",
+                    "创作者资料已被其他人修改，请重新加载后再保存");
+        }
+        List<Long> roleIds = request.professionalRoleIds().stream().distinct().toList();
+        List<ProfessionalRole> professionalRoles = professionalRoleRepository.findAllById(roleIds).stream()
+                .filter(role -> !Boolean.TRUE.equals(role.getDeleted()) && "ACTIVE".equals(role.getStatus()))
+                .toList();
+        if (professionalRoles.size() != roleIds.size()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "PROFESSIONAL_ROLE_INVALID",
+                    "有职业角色不存在或已停用");
+        }
+        user.getProfessionalRoles().clear();
+        user.getProfessionalRoles().addAll(professionalRoles);
+        userRepository.saveAndFlush(user);
+        auditLogService.record(operatorId, "ADMIN", "ACCOUNT", "UPDATE_CREATOR_ROLES",
+                "SYS_USER", creatorId, "Updated professional roles", ipAddress);
+        homepageCache.invalidateAfterCommit();
+        return toResponse(user, permissions(creatorId));
+    }
+
+    @Transactional
     public AccountDtos.AccountResponse resetCreatorPassword(Long operatorId, Long creatorId, String password, String ipAddress) {
         SystemUser user = getCreator(creatorId);
         user.setPasswordHash(passwordEncoder.encode(password));

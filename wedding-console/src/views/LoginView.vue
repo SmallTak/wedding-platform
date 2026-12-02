@@ -58,14 +58,14 @@ async function submit() {
     <section
       class="login-visual"
       :style="{ backgroundImage: `url(${loginImage})` }"
-      aria-label="知喜鲜花婚礼花艺"
+      aria-label="糖诗美学"
     >
       <div class="login-visual-brand">
         <BrandLogo light />
       </div>
       <div class="login-visual-caption">
-        <span>鲜花与活动运营工作台</span>
-        <strong>让每一次交付，都保持作品应有的秩序与质感。</strong>
+        <span>运营工作台</span>
+        <strong>作品、评价和积分商品，都在这里打理。</strong>
       </div>
     </section>
     <section class="login-panel" aria-labelledby="login-title">

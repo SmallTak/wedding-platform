@@ -32,6 +32,12 @@ public interface WorkCollectionRepository extends JpaRepository<WorkCollection, 
                 OR LOWER(work.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(work.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(work.locationText) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR EXISTS (
+                    SELECT matchedCategory.id FROM ContentCategory matchedCategory
+                    WHERE matchedCategory.id = work.categoryId
+                      AND matchedCategory.deleted = false
+                      AND LOWER(matchedCategory.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                )
               )
             ORDER BY work.createdAt DESC
             """)
@@ -63,6 +69,12 @@ public interface WorkCollectionRepository extends JpaRepository<WorkCollection, 
                 OR LOWER(work.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(work.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(work.locationText) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR EXISTS (
+                    SELECT matchedCategory.id FROM ContentCategory matchedCategory
+                    WHERE matchedCategory.id = work.categoryId
+                      AND matchedCategory.deleted = false
+                      AND LOWER(matchedCategory.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                )
               )
             ORDER BY work.createdAt DESC
             """)
@@ -84,6 +96,12 @@ public interface WorkCollectionRepository extends JpaRepository<WorkCollection, 
                 OR LOWER(work.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(work.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(work.locationText) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR EXISTS (
+                    SELECT matchedCategory.id FROM ContentCategory matchedCategory
+                    WHERE matchedCategory.id = work.categoryId
+                      AND matchedCategory.deleted = false
+                      AND LOWER(matchedCategory.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                )
               )
             ORDER BY
               CASE WHEN work.reviewStatus = :pendingStatus THEN 0
@@ -118,6 +136,12 @@ public interface WorkCollectionRepository extends JpaRepository<WorkCollection, 
                 OR LOWER(work.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(work.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(work.locationText) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR EXISTS (
+                    SELECT matchedCategory.id FROM ContentCategory matchedCategory
+                    WHERE matchedCategory.id = work.categoryId
+                      AND matchedCategory.deleted = false
+                      AND LOWER(matchedCategory.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                )
               )
             ORDER BY work.pinned DESC, work.sortOrder ASC, work.publishedAt DESC, work.id DESC
             """)

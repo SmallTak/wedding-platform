@@ -52,9 +52,9 @@ function open(slide) {
       <swiper-item v-for="(slide, index) in slides" :key="slide.photoId" @tap="open(slide)">
         <view class="hero-photo" :style="photoStyle(slide)" />
         <view class="hero-copy">
-          <text class="eyebrow">为每一份独特的心意</text>
-          <text class="title">让重要的日子，<br/>成为心里的风景。</text>
-          <text>从一份喜欢开始，定制属于你的仪式。</text>
+          <text class="eyebrow">糖诗美学</text>
+          <text class="title">重要场合，<br/>找糖诗。</text>
+          <text>婚礼与仪式，按你的心意来。</text>
           <view class="hero-footer">
             <button class="hero-link" :aria-label="`查看${slide.collectionTitle || '精选作品'}案例`" @tap.stop="open(slide)">{{ slide.collectionTitle || '查看作品' }} →</button>
             <text v-if="slides.length > 1" class="hero-count">{{ index + 1 }} / {{ slides.length }}</text>
@@ -63,10 +63,10 @@ function open(slide) {
       </swiper-item>
     </swiper>
     <view v-else class="hero-copy">
-      <text class="eyebrow">为每一份独特的心意</text>
-      <text class="title">让重要的日子，<br/>成为心里的风景。</text>
-      <text>从一份喜欢开始，定制属于你的仪式。</text>
-      <button class="hero-link hero-fallback" @tap="browse()">浏览糖诗妆造 →</button>
+      <text class="eyebrow">糖诗美学</text>
+      <text class="title">重要场合，<br/>找糖诗。</text>
+      <text>婚礼与仪式，按你的心意来。</text>
+      <button class="hero-link hero-fallback" @tap="browse()">浏览妆造 →</button>
     </view>
   </view>
 </template>

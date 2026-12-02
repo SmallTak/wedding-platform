@@ -1,14 +1,12 @@
 <script setup>
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { session, request, media } from '../../lib/api'
-const products = ref([]), points = ref(null), loading = ref(false), error = ref('')
+import { request, media } from '../../lib/api'
+const products = ref([]), loading = ref(false), error = ref('')
 async function load() {
   loading.value = true; error.value = ''
-  try {
-    products.value = await request('/public/shop/products')
-    points.value = session.token ? (await request('/customer/points', 'GET', null, true)).balance : null
-  } catch (e) { error.value = e.message }
+  try { products.value = await request('/public/shop/products') }
+  catch (e) { error.value = e.message }
   finally { loading.value = false }
 }
 function openProduct(product) { uni.navigateTo({ url: `/pages/product/index?id=${product.id}` }) }
@@ -18,7 +16,7 @@ onShow(load)
   <view class="page">
     <text class="eyebrow">TANGSHI SELECT</text>
     <text class="title">糖诗甄选</text>
-    <text class="muted">{{ session.token ? `彩妆产品。会员积分 ${points ?? '—'}，到店自取。` : '彩妆产品。登录后可用会员积分兑换，到店自取。' }}</text>
+    <text class="muted">彩妆产品，到店自取。</text>
     <view v-if="error" class="notice">{{ error }}<button class="link" @tap="load">重试</button></view>
     <view v-else-if="loading" class="empty">正在读取糖诗甄选…</view>
     <view v-else-if="!products.length" class="empty">暂时没有上架的彩妆</view>

@@ -14,7 +14,9 @@ import com.wedding.platform.content.collection.persistence.repository.ContentTag
 import com.wedding.platform.content.collection.persistence.repository.WorkCollectionRepository;
 import com.wedding.platform.content.collection.web.CollectionDtos;
 import com.wedding.platform.content.media.persistence.entity.CollectionPhoto;
+import com.wedding.platform.content.media.persistence.entity.MediaAsset;
 import com.wedding.platform.content.media.persistence.repository.CollectionPhotoRepository;
+import com.wedding.platform.content.media.persistence.repository.MediaAssetRepository;
 import com.wedding.platform.content.review.application.ReviewRevisionService;
 import com.wedding.platform.content.review.persistence.entity.ReviewTargetType;
 import com.wedding.platform.content.shared.ContentVisibility;
@@ -58,6 +60,7 @@ public class CollectionService {
     private final ContentCategoryRepository categoryRepository;
     private final ContentTagRepository tagRepository;
     private final CollectionPhotoRepository photoRepository;
+    private final MediaAssetRepository assetRepository;
     private final SystemUserRepository userRepository;
     private final AuditLogService auditLogService;
     private final ReviewRevisionService reviewRevisionService;
@@ -70,6 +73,7 @@ public class CollectionService {
             ContentCategoryRepository categoryRepository,
             ContentTagRepository tagRepository,
             CollectionPhotoRepository photoRepository,
+            MediaAssetRepository assetRepository,
             SystemUserRepository userRepository,
             AuditLogService auditLogService,
             ReviewRevisionService reviewRevisionService,
@@ -81,6 +85,7 @@ public class CollectionService {
         this.categoryRepository = categoryRepository;
         this.tagRepository = tagRepository;
         this.photoRepository = photoRepository;
+        this.assetRepository = assetRepository;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
         this.reviewRevisionService = reviewRevisionService;
@@ -489,6 +494,7 @@ public class CollectionService {
                 categorySummary,
                 tags,
                 collection.getCoverPhotoId(),
+                coverThumbnailUrl(collection),
                 collection.getVisibility(),
                 collection.getReviewStatus(),
                 collection.getPublishStatus(),
@@ -509,6 +515,21 @@ public class CollectionService {
                 collection.getVersion(),
                 creators
         );
+    }
+
+    private String coverThumbnailUrl(WorkCollection collection) {
+        if (collection.getCoverPhotoId() == null) {
+            return null;
+        }
+        return photoRepository.findById(collection.getCoverPhotoId())
+                .filter(photo -> !Boolean.TRUE.equals(photo.getDeleted()))
+                .map(CollectionPhoto::getAssetId)
+                .flatMap(assetRepository::findById)
+                .filter(asset -> !Boolean.TRUE.equals(asset.getDeleted()))
+                .map(MediaAsset::getThumbnailPath)
+                .filter(StringUtils::hasText)
+                .map(path -> "/media/" + path.replace('\\', '/'))
+                .orElse(null);
     }
 
     private CollectionDtos.CreatorResponse toCreatorResponse(CollectionCreator relation, SystemUser user) {

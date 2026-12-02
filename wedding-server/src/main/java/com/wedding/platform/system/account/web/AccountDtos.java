@@ -2,6 +2,7 @@ package com.wedding.platform.system.account.web;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -86,6 +87,12 @@ public final class AccountDtos {
     public record UpdateAccountStatusRequest(
             @NotBlank(message = "Status is required")
             @Pattern(regexp = "ACTIVE|DISABLED", message = "Status must be ACTIVE or DISABLED") String status
+    ) {
+    }
+
+    public record UpdateCreatorRolesRequest(
+            @NotNull(message = "Version is required") Long version,
+            @NotEmpty(message = "At least one professional role is required") List<Long> professionalRoleIds
     ) {
     }
 

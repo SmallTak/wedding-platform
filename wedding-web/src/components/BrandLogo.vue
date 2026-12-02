@@ -16,7 +16,7 @@ defineProps({
 </script>
 
 <template>
-  <span :class="['brand-lockup', { 'is-compact': compact, 'is-light': light }]" role="img" aria-label="唐诗美学">
+  <span :class="['brand-lockup', { 'is-compact': compact, 'is-light': light }]" role="img" aria-label="糖诗美学">
     <img class="tangshi-logo-img" :src="light ? lockupDarkBg : lockupLightBg" alt="" />
     <img class="tangshi-logo-seal" :src="sealMark" alt="" />
   </span>

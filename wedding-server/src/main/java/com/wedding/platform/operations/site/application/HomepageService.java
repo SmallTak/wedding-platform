@@ -56,6 +56,7 @@ public class HomepageService {
     private final AuditLogService auditLogService;
     private final HomepageCache homepageCache;
     private final ServiceCatalogService serviceCatalogService;
+    private final BrandProfileService brandProfileService;
 
     public HomepageService(
             HomepageFeatureRepository featureRepository,
@@ -68,7 +69,8 @@ public class HomepageService {
             SystemUserRepository userRepository,
             AuditLogService auditLogService,
             HomepageCache homepageCache,
-            ServiceCatalogService serviceCatalogService
+            ServiceCatalogService serviceCatalogService,
+            BrandProfileService brandProfileService
     ) {
         this.featureRepository = featureRepository;
         this.carouselRepository = carouselRepository;
@@ -81,6 +83,7 @@ public class HomepageService {
         this.auditLogService = auditLogService;
         this.homepageCache = homepageCache;
         this.serviceCatalogService = serviceCatalogService;
+        this.brandProfileService = brandProfileService;
     }
 
     @Transactional(readOnly = true)
@@ -99,7 +102,14 @@ public class HomepageService {
         if (feedback.isEmpty()) {
             feedback = feedbackService.latest(3);
         }
-        return new HomepageDtos.PublicHomepage(carouselSlides(), collections, feedback, heroPhotos(), serviceCatalogService.publicGroups());
+        return new HomepageDtos.PublicHomepage(
+                carouselSlides(),
+                collections,
+                feedback,
+                heroPhotos(),
+                serviceCatalogService.publicGroups(),
+                brandProfileService.publicAbout()
+        );
     }
 
     @Transactional(readOnly = true)

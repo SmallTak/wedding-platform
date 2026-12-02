@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
-import { session, request, ensureLogin, notify, media } from '../../lib/api'
+import { request, ensureLogin, notify, media } from '../../lib/api'
 
 const product = ref(null)
 const loading = ref(false)
@@ -36,7 +36,7 @@ function redeem() {
   if (!item || busy.value || item.stock < 1) return
   uni.showModal({
     title: '确认兑换',
-    content: `使用 ${item.pointsPrice} 会员积分兑换「${item.name}」。糖诗甄选每件限兑 1 份，到店自取。`,
+    content: `使用 ${item.pointsPrice} 积分兑换「${item.name}」。每件限兑 1 份，到店自取。`,
     success: async (result) => {
       if (!result.confirm) return
       busy.value = true
@@ -83,8 +83,7 @@ onShareAppMessage(() => ({
         <text class="price-unit">积分</text>
         <text class="muted stock">库存 {{ product.stock }}</text>
       </view>
-      <text v-if="session.token" class="muted">当前会员积分可在「我的」查看。每件限兑 1 份，到店自取。</text>
-      <text v-else class="muted">登录后可用会员积分兑换。每件限兑 1 份，到店自取。</text>
+      <text class="muted">每件限兑 1 份，到店自取。</text>
 
       <view v-if="product.specification" class="detail-line"><text>规格</text><text>{{ product.specification }}</text></view>
       <view v-if="product.summary" class="block">

@@ -43,6 +43,13 @@ public final class ShopDtos {
 
     public record BalanceResponse(Long userId, int balance) {}
 
+    public record LedgerEntry(Long id, int delta, int balanceAfter, String reason, Instant createdAt) {}
+
+    public record AdminLedgerEntry(
+            Long id, Long userId, String customerName, String mobile, String avatarPath,
+            int delta, int balanceAfter, String reason, Instant createdAt
+    ) {}
+
     public record RedeemRequest(@NotNull @Positive Long productId) {}
 
     public record RedemptionResponse(

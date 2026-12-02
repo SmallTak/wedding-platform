@@ -6,7 +6,7 @@ import BrandLogo from '../components/BrandLogo.vue'
 <template>
   <div class="site-shell">
     <header class="site-header detail-header">
-      <RouterLink class="brand" to="/" aria-label="知喜鲜花首页"><BrandLogo /></RouterLink>
+      <RouterLink class="brand" to="/" aria-label="糖诗美学首页"><BrandLogo /></RouterLink>
       <RouterLink class="detail-back-link" to="/"><ArrowLeft :size="17" />返回首页</RouterLink>
     </header>
     <main class="detail-state not-found-state">

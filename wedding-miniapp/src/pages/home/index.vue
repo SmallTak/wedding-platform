@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload, onPageScroll, onShareAppMessage } from '@dcloudio/uni-app'
 import { request } from '../../lib/api'
+import { openCategory } from '../../lib/references'
 import { refreshFavorites } from '../../lib/favorites'
 import WorkCard from '../../components/WorkCard.vue'
 import HomeCarousel from '../../components/HomeCarousel.vue'
@@ -15,6 +16,7 @@ const lead = computed(() => works.value[0] || null)
 const pair = computed(() => works.value.length >= 3 ? works.value.slice(1, 3) : [])
 const rest = computed(() => works.value.slice(works.value.length >= 3 ? 3 : 1))
 const quote = computed(() => (home.value?.feedback || []).find(item => item?.content) || null)
+const about = computed(() => home.value?.about || { summary: '', offerings: [] })
 
 function paintBar() {
   uni.setNavigationBarColor({
@@ -24,6 +26,7 @@ function paintBar() {
   })
 }
 function openWorks() { uni.switchTab({ url: '/pages/works/index' }) }
+function openOffering(item) { if (item?.id) openCategory(item.id) }
 function openQuote() {
   if (quote.value?.collectionId) uni.navigateTo({ url: `/pages/detail/index?id=${quote.value.collectionId}` })
 }
@@ -44,7 +47,7 @@ onPageScroll((event) => {
   immersed.value = next
   paintBar()
 })
-onShareAppMessage(() => ({ title: '唐诗美学｜让重要的日子，成为心里的风景', path: '/pages/home/index' }))
+onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path: '/pages/home/index' }))
 </script>
 
 <template>
@@ -57,7 +60,7 @@ onShareAppMessage(() => ({ title: '唐诗美学｜让重要的日子，成为心
         <view class="folio">
           <text class="eyebrow">Selected stories</text>
           <view class="folio-row">
-            <text class="folio-title">糖诗妆造</text>
+            <text class="folio-title">妆造</text>
             <button class="link" @tap="openWorks">全部作品</button>
           </view>
           <text class="muted">从现场的细节，读懂每一份心意。</text>
@@ -73,6 +76,14 @@ onShareAppMessage(() => ({ title: '唐诗美学｜让重要的日子，成为心
         </view>
         <WorkCard v-for="work in rest" :key="work.id" :work="work" />
         <view v-if="!works.length" class="empty">新的妆造正在整理中</view>
+        <view v-if="about.summary || about.offerings?.length" class="about">
+          <text class="eyebrow">About</text>
+          <text class="about-title">关于糖诗</text>
+          <text v-if="about.summary" class="about-copy">{{ about.summary }}</text>
+          <view v-if="about.offerings?.length" class="offerings">
+            <text v-for="item in about.offerings" :key="item.id" class="offering" @tap="openOffering(item)">{{ item.name }}</text>
+          </view>
+        </view>
       </view>
     </template>
   </view>
@@ -99,4 +110,9 @@ onShareAppMessage(() => ({ title: '唐诗美学｜让重要的日子，成为心
 .voice-mark{display:block;font-family:serif;font-size:42px;line-height:.8;color:#857b67}
 .voice-text{display:block;margin-top:8rpx;font-family:serif;font-size:17px;line-height:1.75;color:#302f29}
 .voice-name{display:block;margin-top:16rpx;color:#817d70;font-size:13px;line-height:1.6}
+.about{margin-top:48rpx;padding-top:36rpx;border-top:1px solid #e4e1d6}
+.about-title{display:block;margin:8rpx 0 16rpx;font-family:serif;font-size:28px;line-height:1.25;color:#294e43}
+.about-copy{display:block;color:#5d5a52;font-size:15px;line-height:1.8}
+.offerings{display:flex;flex-wrap:wrap;gap:16rpx;margin-top:28rpx}
+.offering{padding:12rpx 22rpx;border:1px solid #dcded2;border-radius:999px;background:#fffef9;color:#294e43;font-size:13px;line-height:1.4}
 </style>

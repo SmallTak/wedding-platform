@@ -32,6 +32,11 @@ public class CustomerShopController {
         return shop.balance(userId(jwt));
     }
 
+    @GetMapping("/points/ledger")
+    public List<ShopDtos.LedgerEntry> ledger(@AuthenticationPrincipal Jwt jwt) {
+        return shop.ledger(userId(jwt));
+    }
+
     @PostMapping("/shop/redemptions")
     @ResponseStatus(HttpStatus.CREATED)
     public ShopDtos.RedemptionResponse redeem(

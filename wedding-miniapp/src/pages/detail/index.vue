@@ -16,7 +16,7 @@ async function preview(index) {
 }
 onLoad(options => { id = options.id; load() })
 onShow(() => refreshFavorites().catch(() => {}))
-onShareAppMessage(() => ({ title: detail.value?.collection.title || '唐诗美学作品集', path: `/pages/detail/index?id=${id}`, imageUrl: media(detail.value?.collection.coverPreviewUrl) }))
+onShareAppMessage(() => ({ title: detail.value?.collection.title || '糖诗美学作品集', path: `/pages/detail/index?id=${id}`, imageUrl: media(detail.value?.collection.coverPreviewUrl) }))
 </script>
 <template><view class="page"><view v-if="error" class="empty">{{ error }}<button class="secondary" @tap="load">重新加载</button></view><view v-else-if="loading" class="empty">正在展开这份故事…</view>
   <template v-if="detail"><text class="eyebrow">{{ detail.collection.category?.name || 'SELECTED STORY' }}</text><text class="title">{{ detail.collection.title }}</text><text class="muted">{{ detail.collection.locationText }} {{ detail.collection.eventDate }}</text><text class="terms section">{{ detail.collection.description }}</text>
