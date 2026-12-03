@@ -194,6 +194,9 @@ a {
 }
 
 .console-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   min-height: 88px;
   padding: 18px clamp(20px, 3vw, 40px);
   display: flex;
@@ -992,6 +995,10 @@ a {
     min-height: 76px;
   }
 
+  .management-toolbar {
+    top: 76px;
+  }
+
   .api-state {
     display: none;
   }
@@ -1191,6 +1198,10 @@ textarea {
 .login-visual .brand-wordmark { width: 210px; }
 
 .login-panel-brand .brand-wordmark { width: 184px; }
+
+.login-visual-brand .tangshi-logo-img { height: 54px; }
+
+.login-panel-brand .tangshi-logo-img { height: 48px; }
 
 .login-visual-caption {
   max-width: 540px;
@@ -1889,11 +1900,16 @@ textarea {
 }
 
 .management-toolbar {
+  position: sticky;
+  top: 88px;
+  z-index: 25;
   margin-bottom: 20px;
+  padding: 12px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+  background: var(--surface);
 }
 
 .management-toolbar .table-search {
@@ -4590,6 +4606,11 @@ article.creator-row {
   .console-header {
     gap: 12px;
     padding: 16px;
+    top: 58px;
+  }
+
+  .management-toolbar {
+    top: 134px;
   }
 
   .console-header h1 {

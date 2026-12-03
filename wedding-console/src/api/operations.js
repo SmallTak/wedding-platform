@@ -16,6 +16,9 @@ export const feedbackApi = {
   withdraw(feedbackId, version) {
     return http.delete(`/feedback/${feedbackId}`, { params: { version } })
   },
+  remove(feedbackId, version) {
+    return http.delete(`/admin/feedback/${feedbackId}`, { params: { version } })
+  },
   reply(feedbackId, payload) {
     return http.put(`/feedback/${feedbackId}/reply`, payload)
   },

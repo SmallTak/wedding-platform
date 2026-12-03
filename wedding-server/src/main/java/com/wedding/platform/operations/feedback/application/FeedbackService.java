@@ -266,6 +266,42 @@ public class FeedbackService {
     }
 
     @Transactional
+    public void deleteByAdmin(
+            Long userId,
+            Long feedbackId,
+            Long version,
+            String ipAddress
+    ) {
+        SystemUser admin = requireAdmin(userId);
+        CustomerFeedback feedback = getFeedback(feedbackId);
+        requireVersion(feedback.getVersion(), version, "FEEDBACK_VERSION_CONFLICT");
+
+        Instant now = Instant.now();
+        feedback.setDeleted(true);
+        feedback.setDeletedAt(now);
+        feedback.setUpdatedBy(userId);
+        feedbackRepository.save(feedback);
+
+        replyRepository.findByFeedbackIdAndDeletedFalse(feedbackId).ifPresent(reply -> {
+            reply.setDeleted(true);
+            reply.setDeletedAt(now);
+            reply.setUpdatedBy(userId);
+            replyRepository.save(reply);
+        });
+
+        auditLogService.record(
+                userId,
+                admin.getAccountType(),
+                "FEEDBACK",
+                "DELETE_FEEDBACK",
+                "CUSTOMER_FEEDBACK",
+                feedbackId,
+                "Customer feedback deleted by administrator",
+                ipAddress
+        );
+    }
+
+    @Transactional
     public FeedbackDtos.FeedbackResponse approve(
             Long adminId,
             Long feedbackId,

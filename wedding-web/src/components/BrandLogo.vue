@@ -1,6 +1,6 @@
 <script setup>
 import lockupLightBg from '../assets/brand/tangshi-lockup-light-transparent.png'
-import lockupDarkBg from '../assets/brand/tangshi-lockup-dark-transparent.png'
+import lockupDarkBg from '../assets/brand/tangshi-lockup-dark-horizontal.png'
 import sealMark from '../assets/brand/tangshi-seal-transparent.png'
 
 defineProps({
@@ -24,8 +24,9 @@ defineProps({
 
 <style scoped>
 .tangshi-logo-img {
-  width: 150px;
-  height: auto;
+  height: 40px;
+  width: auto;
+  max-width: 100%;
   display: block;
 }
 .tangshi-logo-seal {

@@ -287,6 +287,26 @@ async function withdraw(item) {
   }
 }
 
+async function deleteFeedback(item) {
+  try {
+    await ElMessageBox.confirm(
+      `删除后「${item.customerDisplayName}」的这条评价将从列表移除，官网也不会再显示。此操作不可恢复，确认删除吗？`,
+      '删除客户评价',
+      {
+        confirmButtonText: '确认删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+      },
+    )
+    await feedbackApi.remove(item.id, item.version)
+    ElMessage.success('评价已删除')
+    await loadFeedback()
+  } catch (error) {
+    if (error === 'cancel' || error === 'close') return
+    ElMessage.error(apiErrorMessage(error, '评价删除失败'))
+  }
+}
+
 function openReplyDialog(item) {
   replyingFeedback.value = item
   Object.assign(replyForm, {
@@ -378,6 +398,7 @@ function feedbackActions(item) {
     { key: 'reject', label: '驳回评价', icon: X, danger: true, visible: isAdmin.value && item.reviewStatus === 'PENDING', onClick: () => reject(item) },
     { key: 'reject-reply', label: '驳回回复', icon: X, danger: true, visible: isAdmin.value && item.reply?.reviewStatus === 'PENDING', onClick: () => rejectReply(item) },
     { key: 'withdraw', label: '撤回评价', icon: Trash2, danger: true, visible: canEdit(item), onClick: () => withdraw(item) },
+    { key: 'delete', label: '删除评价', icon: Trash2, danger: true, visible: isAdmin.value, onClick: () => deleteFeedback(item) },
   ]
 }
 
@@ -482,7 +503,6 @@ function feedbackActions(item) {
           <RowActions
             :label="`${item.customerDisplayName}的评价`"
             :actions="feedbackActions(item)"
-            :note="item.publishStatus === 'OFFLINE' ? '已下架的评价保留备查，不能删除' : ''"
           />
         </article>
         <div v-if="!loading && feedback.length === 0" class="empty-table">暂无符合条件的客户评价</div>
