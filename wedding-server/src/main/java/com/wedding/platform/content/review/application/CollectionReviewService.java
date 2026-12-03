@@ -648,8 +648,9 @@ public class CollectionReviewService {
         boolean coverAvailable = collection.getCoverPhotoId() != null
                 && photos.stream().anyMatch(photo -> photo.getId().equals(collection.getCoverPhotoId()));
         if (!coverAvailable) {
-            throw new ApiException(HttpStatus.CONFLICT, "COLLECTION_COVER_REQUIRED",
-                    "Set an active cover photo before submitting the collection");
+            // Auto-fallback: default to the first photo (sort order) as cover so
+            // creators are not blocked by a missing manual cover selection.
+            collection.setCoverPhotoId(photos.get(0).getId());
         }
     }
 

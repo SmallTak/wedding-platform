@@ -11,7 +11,6 @@ import {
   History,
   ImagePlus,
   Images,
-  Plus,
   RefreshCw,
   Save,
   Send,
@@ -47,15 +46,8 @@ const collectionVersion = ref(null)
 const coverPhotoId = ref(null)
 const orderDirty = ref(false)
 const fileInput = ref(null)
-const compareBeforeInput = ref(null)
-const compareAfterInput = ref(null)
-const compareBeforeFile = ref(null)
-const compareAfterFile = ref(null)
-const compareGroups = ref([])
+const compareMarks = ref({})
 const savingCompare = ref(false)
-const uploadingCompare = ref(false)
-const newGroupBeforeId = ref(null)
-const newGroupAfterId = ref(null)
 const reviewDialogVisible = ref(false)
 const reviewDetail = ref(null)
 const { uploads, uploading, transferring, syncError, uploadLabel, addFiles, refreshUploads, retry, dismiss } =
@@ -69,9 +61,17 @@ const canSubmit = computed(() =>
   && !uploading.value
   && !orderDirty.value
   && photos.value.length > 0
-  && Boolean(coverPhotoId.value)
   && !['PENDING', 'APPROVED'].includes(collection.value?.reviewStatus),
 )
+const submitBlockedReason = computed(() => {
+  if (publishedLocked.value) return '已发布作品集不能提交审核'
+  if (uploading.value) return '图片还在上传/处理中'
+  if (orderDirty.value) return '请先保存或放弃当前图片排序'
+  if (!photos.value.length) return '还没有图片，先上传图片'
+  if (collection.value?.reviewStatus === 'PENDING') return '已提交审核，等待审核结果'
+  if (collection.value?.reviewStatus === 'APPROVED') return '已审核通过，无需重复提交'
+  return ''
+})
 const currentFieldItems = computed(() =>
   reviewDetail.value?.reviewHistory.currentItems.filter((item) => item.itemType === 'FIELD') || [],
 )
@@ -117,17 +117,34 @@ function applyBatch(batch) {
 }
 
 function syncCompareGroups() {
-  const groups = new Map()
+  const marks = {}
   for (const photo of photos.value) {
-    if (photo.compareGroup == null || !photo.compareRole) continue
-    if (!groups.has(photo.compareGroup)) groups.set(photo.compareGroup, {})
-    groups.get(photo.compareGroup)[photo.compareRole] = photo.id
+    if (photo.compareGroup != null && photo.compareRole) {
+      marks[photo.id] = { group: photo.compareGroup, role: photo.compareRole }
+    }
   }
-  compareGroups.value = [...groups.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([, pair]) => ({ beforePhotoId: pair.BEFORE || null, afterPhotoId: pair.AFTER || null }))
-    .filter((group) => group.beforePhotoId && group.afterPhotoId)
+  compareMarks.value = marks
 }
+
+const compareGroupNumbers = computed(() => {
+  const numbers = new Set(Object.values(compareMarks.value).map((mark) => mark.group))
+  return [...numbers].sort((a, b) => a - b)
+})
+
+const compareGroups = computed(() => {
+  const groups = new Map()
+  for (const [photoId, mark] of Object.entries(compareMarks.value)) {
+    if (!groups.has(mark.group)) groups.set(mark.group, {})
+    groups.get(mark.group)[mark.role] = Number(photoId)
+  }
+  return [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([group, pair]) => ({ group, beforePhotoId: pair.BEFORE || null, afterPhotoId: pair.AFTER || null }))
+})
+
+const incompleteCompareGroups = computed(() =>
+  compareGroups.value.filter((group) => !group.beforePhotoId || !group.afterPhotoId),
+)
 
 const compareDirty = computed(() => {
   const server = new Map()
@@ -140,44 +157,61 @@ const compareDirty = computed(() => {
     .filter((pair) => pair.BEFORE && pair.AFTER)
     .map((pair) => `${pair.BEFORE}:${pair.AFTER}`)
     .sort()
-  const localPairs = compareGroups.value.map((group) => `${group.beforePhotoId}:${group.afterPhotoId}`).sort()
+  const localPairs = compareGroups.value
+    .filter((group) => group.beforePhotoId && group.afterPhotoId)
+    .map((group) => `${group.beforePhotoId}:${group.afterPhotoId}`)
+    .sort()
   return JSON.stringify(serverPairs) !== JSON.stringify(localPairs)
 })
 
-function photoLabel(photo) {
-  const index = photos.value.findIndex((item) => item.id === photo.id)
-  return `第 ${index + 1} 张 · ${photo.originalName}`
+function compareMarkOf(photo) {
+  return compareMarks.value[photo.id] || null
+}
+
+function setCompareGroup(photo, value) {
+  const marks = { ...compareMarks.value }
+  if (value == null || value === '') {
+    delete marks[photo.id]
+    compareMarks.value = marks
+    return
+  }
+  const group = value === 'new'
+    ? (compareGroupNumbers.value.length ? Math.max(...compareGroupNumbers.value) + 1 : 1)
+    : Number(value)
+  const current = marks[photo.id]
+  let role = current?.role || 'BEFORE'
+  const clash = Object.entries(marks).some(([id, mark]) =>
+    Number(id) !== photo.id && mark.group === group && mark.role === role)
+  if (clash) {
+    role = role === 'BEFORE' ? 'AFTER' : 'BEFORE'
+  }
+  marks[photo.id] = { group, role }
+  compareMarks.value = marks
+}
+
+function setCompareRole(photo, role) {
+  const current = compareMarks.value[photo.id]
+  if (!current || current.role === role) return
+  const clash = Object.entries(compareMarks.value).some(([id, mark]) =>
+    Number(id) !== photo.id && mark.group === current.group && mark.role === role)
+  if (clash) {
+    ElMessage.warning(`第 ${current.group} 组已有${role === 'BEFORE' ? '妆前' : '妆后'}图，请先取消那张图的标记`)
+    return
+  }
+  compareMarks.value = { ...compareMarks.value, [photo.id]: { ...current, role } }
 }
 
 function photoById(id) {
   return photos.value.find((photo) => photo.id === id) || null
 }
 
-function addCompareGroup() {
-  if (!newGroupBeforeId.value || !newGroupAfterId.value) {
-    ElMessage.warning('请选择妆前和妆后图片')
-    return
-  }
-  if (newGroupBeforeId.value === newGroupAfterId.value) {
-    ElMessage.warning('妆前和妆后不能是同一张图片')
-    return
-  }
-  const used = new Set(compareGroups.value.flatMap((group) => [group.beforePhotoId, group.afterPhotoId]))
-  if (used.has(newGroupBeforeId.value) || used.has(newGroupAfterId.value)) {
-    ElMessage.warning('所选图片已在其他对比组中')
-    return
-  }
-  compareGroups.value.push({ beforePhotoId: newGroupBeforeId.value, afterPhotoId: newGroupAfterId.value })
-  newGroupBeforeId.value = null
-  newGroupAfterId.value = null
-}
-
-function removeCompareGroup(index) {
-  compareGroups.value.splice(index, 1)
-}
-
 async function saveCompareGroups() {
   if (publishedLocked.value || savingCompare.value) return
+  if (incompleteCompareGroups.value.length) {
+    const groups = incompleteCompareGroups.value.map((group) => `第 ${group.group} 组`).join('、')
+    ElMessage.warning(`${groups}还缺一张图，请补齐或取消标记后再保存`)
+    return
+  }
   savingCompare.value = true
   try {
     const { data } = await photoApi.setCompare(collectionId, {
@@ -194,45 +228,6 @@ async function saveCompareGroups() {
     if (isVersionConflict(error)) await loadData()
   } finally {
     savingCompare.value = false
-  }
-}
-
-function pickCompareFile(role, event) {
-  const file = event.target.files?.[0] || null
-  event.target.value = ''
-  if (!file) return
-  if (file.size > 50 * 1024 * 1024 || !/\.(jpe?g|png)$/i.test(file.name)) {
-    ElMessage.warning('请选择 50 MB 以内的 JPEG 或 PNG 图片')
-    return
-  }
-  if (role === 'before') compareBeforeFile.value = file
-  else compareAfterFile.value = file
-}
-
-async function uploadComparePair() {
-  if (publishedLocked.value || uploadingCompare.value) return
-  if (!compareBeforeFile.value || !compareAfterFile.value) {
-    ElMessage.warning('请先选择妆前和妆后两张图片')
-    return
-  }
-  uploadingCompare.value = true
-  try {
-    const beforeIds = new Set(photos.value.map((photo) => photo.id))
-    const { data } = await photoApi.upload(collectionId, [compareBeforeFile.value, compareAfterFile.value])
-    applyBatch(data)
-    const added = data.photos.filter((photo) => !beforeIds.has(photo.id))
-    if (added.length !== 2) {
-      ElMessage.warning('图片已上传，请在下方手动配对')
-      return
-    }
-    compareGroups.value.push({ beforePhotoId: added[0].id, afterPhotoId: added[1].id })
-    compareBeforeFile.value = null
-    compareAfterFile.value = null
-    await saveCompareGroups()
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '对比图上传失败'))
-  } finally {
-    uploadingCompare.value = false
   }
 }
 
@@ -440,6 +435,7 @@ function photoActions(photo, index) {
           class="secondary-command"
           type="button"
           :disabled="!canSubmit || submitting"
+          :title="canSubmit ? '' : submitBlockedReason"
           @click="submitForReview"
         >
           <Send :size="16" />{{ submitting ? '正在提交' : '提交审核' }}
@@ -511,6 +507,10 @@ function photoActions(photo, index) {
       当前作品集已发布，图片上传、排序、封面和删除操作已锁定。
     </div>
 
+    <div v-if="photos.length && !coverPhotoId" class="cover-hint">
+      尚未手动设置封面：提交审核时将自动使用第一张图作为封面，也可以点图片上的「设为封面」手动指定。
+    </div>
+
     <section v-if="photos.length" class="photo-grid" aria-label="作品集图片">
       <article
         v-for="(photo, index) in photos"
@@ -530,8 +530,8 @@ function photoActions(photo, index) {
             <template #error><Images :size="28" /></template>
           </el-image>
           <span v-if="photo.id === coverPhotoId" class="cover-label"><Star :size="12" fill="currentColor" />封面</span>
-          <span v-if="photo.compareGroup" class="compare-label">
-            对比组 {{ photo.compareGroup }} · {{ photo.compareRole === 'BEFORE' ? '妆前' : '妆后' }}
+          <span v-if="compareMarkOf(photo)" class="compare-label">
+            对比组 {{ compareMarkOf(photo).group }} · {{ compareMarkOf(photo).role === 'BEFORE' ? '妆前' : '妆后' }}
           </span>
           <span class="photo-index">{{ index + 1 }}</span>
           <span :class="['photo-review-label', statusTone(photo.reviewStatus)]">
@@ -544,6 +544,34 @@ function photoActions(photo, index) {
           <small>{{ formatDateTime(photo.createdAt) }}</small>
           <small v-if="photo.rejectionReason" class="photo-rejection">{{ photo.rejectionReason }}</small>
         </div>
+        <div v-if="!publishedLocked" class="compare-mark-row">
+          <span class="compare-mark-title">对比图</span>
+          <el-select
+            :model-value="compareMarkOf(photo)?.group ?? ''"
+            placeholder="未标记"
+            size="small"
+            style="width: 112px"
+            @update:model-value="(value) => setCompareGroup(photo, value)"
+          >
+            <el-option label="未标记" value="" />
+            <el-option v-for="n in compareGroupNumbers" :key="n" :label="`第 ${n} 组`" :value="n" />
+            <el-option label="新建组" value="new" />
+          </el-select>
+          <button
+            type="button"
+            class="compare-role-btn"
+            :class="{ active: compareMarkOf(photo)?.role === 'BEFORE' }"
+            :disabled="!compareMarkOf(photo)"
+            @click="setCompareRole(photo, 'BEFORE')"
+          >妆前</button>
+          <button
+            type="button"
+            class="compare-role-btn"
+            :class="{ active: compareMarkOf(photo)?.role === 'AFTER' }"
+            :disabled="!compareMarkOf(photo)"
+            @click="setCompareRole(photo, 'AFTER')"
+          >妆后</button>
+        </div>
         <RowActions class="photo-commands" :label="photo.originalName" :actions="photoActions(photo, index)" :note="publishedLocked ? '已发布 · 下架后可修改' : ''" />
       </article>
     </section>
@@ -552,7 +580,7 @@ function photoActions(photo, index) {
       <div class="compare-heading">
         <div>
           <h3><Columns2 :size="17" />妆前妆后对比图</h3>
-          <p>成对上传或从已有图片中配对，官网和小程序详情页会显示拖动对比滑杆。已发布时需下架后修改。</p>
+          <p>在上方图片列表中为每张图选择组号并标记妆前/妆后，点「保存对比图」生效；官网和小程序详情页会显示拖动对比滑杆。已发布时需下架后修改。</p>
         </div>
         <button
           class="primary-command compact-command"
@@ -565,69 +593,22 @@ function photoActions(photo, index) {
       </div>
 
       <div v-if="compareGroups.length" class="compare-group-list">
-        <article v-for="(group, index) in compareGroups" :key="index" class="compare-group">
+        <article v-for="group in compareGroups" :key="group.group" class="compare-group">
           <figure>
-            <img :src="photoById(group.beforePhotoId)?.thumbnailUrl || photoById(group.beforePhotoId)?.previewUrl" alt="妆前" />
-            <figcaption>妆前 · {{ photoById(group.beforePhotoId)?.originalName }}</figcaption>
+            <img v-if="group.beforePhotoId" :src="photoById(group.beforePhotoId)?.thumbnailUrl || photoById(group.beforePhotoId)?.previewUrl" alt="妆前" />
+            <span v-else class="compare-missing">缺妆前图</span>
+            <figcaption>第 {{ group.group }} 组 · 妆前{{ group.beforePhotoId ? ` · ${photoById(group.beforePhotoId)?.originalName}` : '' }}</figcaption>
           </figure>
           <span class="compare-group-arrow">→</span>
           <figure>
-            <img :src="photoById(group.afterPhotoId)?.thumbnailUrl || photoById(group.afterPhotoId)?.previewUrl" alt="妆后" />
-            <figcaption>妆后 · {{ photoById(group.afterPhotoId)?.originalName }}</figcaption>
+            <img v-if="group.afterPhotoId" :src="photoById(group.afterPhotoId)?.thumbnailUrl || photoById(group.afterPhotoId)?.previewUrl" alt="妆后" />
+            <span v-else class="compare-missing">缺妆后图</span>
+            <figcaption>第 {{ group.group }} 组 · 妆后{{ group.afterPhotoId ? ` · ${photoById(group.afterPhotoId)?.originalName}` : '' }}</figcaption>
           </figure>
-          <button
-            class="icon-command"
-            type="button"
-            aria-label="删除对比组"
-            title="删除对比组"
-            :disabled="publishedLocked"
-            @click="removeCompareGroup(index)"
-          >
-            <Trash2 :size="16" />
-          </button>
         </article>
       </div>
-      <p v-else class="compare-empty">尚未设置对比组。上传一对妆前/妆后，或从下方选择已有图片配对。</p>
-
-      <div class="compare-controls">
-        <div class="compare-control-block">
-          <h4>成对上传</h4>
-          <div class="compare-upload-row">
-            <button class="secondary-command" type="button" :disabled="publishedLocked || uploadingCompare" @click="compareBeforeInput?.click()">
-              <Upload :size="15" />妆前图{{ compareBeforeFile ? `：${compareBeforeFile.name}` : '' }}
-            </button>
-            <button class="secondary-command" type="button" :disabled="publishedLocked || uploadingCompare" @click="compareAfterInput?.click()">
-              <Upload :size="15" />妆后图{{ compareAfterFile ? `：${compareAfterFile.name}` : '' }}
-            </button>
-            <button
-              class="primary-command compact-command"
-              type="button"
-              :disabled="publishedLocked || uploadingCompare || !compareBeforeFile || !compareAfterFile"
-              @click="uploadComparePair"
-            >
-              {{ uploadingCompare ? '上传中…' : '上传并配对' }}
-            </button>
-          </div>
-          <input ref="compareBeforeInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden @change="pickCompareFile('before', $event)" />
-          <input ref="compareAfterInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden @change="pickCompareFile('after', $event)" />
-        </div>
-
-        <div class="compare-control-block">
-          <h4>从已有图片配对</h4>
-          <div class="compare-upload-row">
-            <el-select v-model="newGroupBeforeId" placeholder="选择妆前图" :disabled="publishedLocked" style="width: 240px">
-              <el-option v-for="photo in photos" :key="photo.id" :label="photoLabel(photo)" :value="photo.id" />
-            </el-select>
-            <el-select v-model="newGroupAfterId" placeholder="选择妆后图" :disabled="publishedLocked" style="width: 240px">
-              <el-option v-for="photo in photos" :key="photo.id" :label="photoLabel(photo)" :value="photo.id" />
-            </el-select>
-            <button class="secondary-command" type="button" :disabled="publishedLocked" @click="addCompareGroup">
-              <Plus :size="15" />添加对比组
-            </button>
-          </div>
-          <p class="compare-hint">添加后点右上角「保存对比图」生效；删除对比组同样需要保存。</p>
-        </div>
-      </div>
+      <p v-else class="compare-empty">尚未标记对比组。在上方图片列表中为图片选择组号并标记妆前/妆后即可配对。</p>
+      <p v-if="incompleteCompareGroups.length" class="compare-hint">有 {{ incompleteCompareGroups.length }} 组还缺一张图，补齐或取消标记后才能保存。</p>
     </section>
 
     <section v-else-if="!loading" class="photo-empty">
@@ -716,6 +697,13 @@ function photoActions(photo, index) {
 .upload-queue-info :deep(.el-progress) { max-width: 480px; }
 .upload-queue-error { color: #aa4337; font-size: 13px; overflow-wrap: anywhere; }
 .upload-queue-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cover-hint { margin: 12px 0; padding: 10px 14px; border: 1px dashed var(--line, #dcded8); border-radius: 10px; color: var(--muted, #747972); font-size: 13px; background: #f7faf8; }
+.compare-mark-row { display: flex; align-items: center; gap: 8px; padding: 8px 0 2px; flex-wrap: wrap; }
+.compare-mark-title { font-size: 12px; color: var(--muted, #747972); }
+.compare-role-btn { padding: 4px 12px; border: 1px solid var(--line, #dcded8); border-radius: 999px; background: #fff; color: var(--ink, #282b28); font-size: 12px; cursor: pointer; }
+.compare-role-btn.active { background: var(--green, #315f4b); border-color: var(--green, #315f4b); color: #fff; }
+.compare-role-btn:disabled { opacity: .45; cursor: not-allowed; }
+.compare-missing { display: inline-flex; align-items: center; justify-content: center; min-height: 72px; padding: 8px; border: 1px dashed #d8b4ac; border-radius: 8px; color: var(--red, #9b3b45); font-size: 13px; }
 @media (max-width: 600px) {
   .upload-queue { padding: 14px; }
   .upload-queue-item { align-items: stretch; flex-direction: column; gap: 8px; }

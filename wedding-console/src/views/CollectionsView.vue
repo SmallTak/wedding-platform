@@ -192,8 +192,12 @@ async function openEditDialog(collection) {
 }
 
 function validateForm() {
-  if (!form.title.trim() || !form.categoryId) {
-    ElMessage.warning('请填写作品集标题并选择主分类')
+  if (!form.title.trim()) {
+    ElMessage.warning('请填写作品集标题（必填）')
+    return false
+  }
+  if (!form.categoryId) {
+    ElMessage.warning('请选择作品分类（必填）')
     return false
   }
   return true
@@ -492,9 +496,9 @@ function collectionActions(collection) {
       class="management-dialog"
     >
       <form id="collection-form" class="dialog-form management-form" @submit.prevent="saveCollection">
-        <label class="wide-field">作品集标题<el-input v-model="form.title" maxlength="200" show-word-limit /></label>
+        <label class="wide-field">作品集标题<i class="required-mark" aria-hidden="true"> *</i><el-input v-model="form.title" maxlength="200" show-word-limit /></label>
         <label class="wide-field">
-          作品分类
+          作品分类<i class="required-mark" aria-hidden="true"> *</i>
           <el-tree-select v-model="form.categoryId" :data="formCategoryTree" filterable default-expand-all placeholder="选择作品分类" />
           <small>{{ categoryPath(formCategoryOptions.find(item => item.id === form.categoryId), categoryOptions) }}</small>
         </label>

@@ -1077,7 +1077,7 @@ a {
   }
 
   .management-table-head {
-    top: 140px;
+    top: 0;
   }
 
   .api-state {
@@ -2032,7 +2032,8 @@ textarea {
 }
 
 .management-table {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: calc(100vh - 300px);
 }
 
 .management-row {
@@ -2045,7 +2046,7 @@ textarea {
 
 .management-table-head {
   position: sticky;
-  top: 152px;
+  top: 0;
   z-index: 20;
   min-height: 40px;
   border-top: 0;
@@ -3111,6 +3112,7 @@ textarea {
   .project-management-table,
   .collection-management-table {
     overflow: visible;
+    max-height: none;
   }
 
   .project-management-table .management-table-head,
@@ -5369,3 +5371,5 @@ article.creator-row {
   color: var(--muted);
   font-size: 12px;
 }
+
+.required-mark { color: var(--red, #9b3b45); font-style: normal; font-weight: 600; }
