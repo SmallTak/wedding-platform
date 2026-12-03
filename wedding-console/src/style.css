@@ -5548,3 +5548,7 @@ article.creator-row {
 }
 
 .required-mark { color: var(--red, #9b3b45); font-style: normal; font-weight: 600; }
+
+.draft-alert { margin-bottom: 14px; }
+.draft-alert .el-alert__content { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.draft-saved-tip { margin: 0 0 10px; color: var(--muted); font-size: 12px; }

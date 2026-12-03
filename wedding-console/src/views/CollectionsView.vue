@@ -2,7 +2,7 @@
 import RowActions from '../components/RowActions.vue'
 import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -22,6 +22,7 @@ import { collectionApi, reviewApi } from '../api/content'
 import PublicationDialog from '../components/PublicationDialog.vue'
 import http from '../api/http'
 import { categoryTree, categoryPath } from '../utils/categories'
+import { clearFormDraft, formDraftKey, loadFormDraft, saveFormDraft } from '../composables/useFormDraft'
 import { useAuthStore } from '../stores/auth'
 import {
   apiErrorMessage,
@@ -70,6 +71,97 @@ const form = reactive({
   tagIds: [],
   creatorUserIds: [],
 })
+
+// 草稿自动保存：输入防抖写入 localStorage，关弹窗/刷新后重开恢复，保存成功清除
+const draftRestored = ref(false)
+const draftSavedAt = ref(null)
+let draftTimer = null
+
+function currentDraftKey() {
+  return formDraftKey('collection', editingId.value)
+}
+
+function snapshotForm() {
+  return {
+    version: form.version,
+    title: form.title,
+    description: form.description,
+    categoryId: form.categoryId,
+    tagIds: [...form.tagIds],
+    creatorUserIds: [...form.creatorUserIds],
+  }
+}
+
+function isCreateFormBlank() {
+  return !form.title.trim()
+    && !form.description.trim()
+    && !form.creatorUserIds.length
+    && (!form.categoryId || form.categoryId === singleCategory.value?.id)
+}
+
+function scheduleDraftSave() {
+  if (!formDialogVisible.value) return
+  clearTimeout(draftTimer)
+  draftTimer = setTimeout(() => {
+    if (!editingId.value && isCreateFormBlank()) {
+      clearFormDraft(currentDraftKey())
+      draftSavedAt.value = null
+      return
+    }
+    if (saveFormDraft(currentDraftKey(), snapshotForm())) {
+      draftSavedAt.value = Date.now()
+    }
+  }, 600)
+}
+
+watch(form, scheduleDraftSave, { deep: true })
+
+function restoreDraft() {
+  const draft = loadFormDraft(currentDraftKey())
+  if (!draft) return false
+  Object.assign(form, {
+    ...draft.data,
+    // 版本号始终用服务端最新值，避免草稿里的旧 version 触发假冲突
+    version: editingId.value ? editingCollection.value?.version ?? draft.data.version : null,
+    tagIds: [...(draft.data.tagIds || [])],
+    creatorUserIds: [...(draft.data.creatorUserIds || [])],
+  })
+  draftRestored.value = true
+  draftSavedAt.value = draft.savedAt || null
+  return true
+}
+
+function clearDraftAndReset() {
+  clearTimeout(draftTimer)
+  clearFormDraft(currentDraftKey())
+  draftRestored.value = false
+  draftSavedAt.value = null
+  if (editingId.value && editingCollection.value) {
+    const collection = editingCollection.value
+    Object.assign(form, {
+      version: collection.version,
+      title: collection.title,
+      description: collection.description || '',
+      categoryId: collection.category.id,
+      tagIds: (collection.tags || []).map((tag) => tag.id),
+      creatorUserIds: (collection.creators || []).map((creator) => creator.userId),
+    })
+  } else {
+    resetForm()
+    if (singleCategory.value) form.categoryId = singleCategory.value.id
+  }
+}
+
+function discardDraft() {
+  clearTimeout(draftTimer)
+  clearFormDraft(currentDraftKey())
+  draftRestored.value = false
+  draftSavedAt.value = null
+}
+
+const draftSavedTime = computed(() => (draftSavedAt.value
+  ? new Date(draftSavedAt.value).toLocaleTimeString('zh-CN', { hour12: false })
+  : ''))
 
 const isAdmin = computed(() => auth.user?.accountType === 'ADMIN')
 const currentPagePublished = computed(
@@ -169,6 +261,9 @@ async function openCreateDialog() {
       ElMessage.error(apiErrorMessage(error, '共同创作者选项加载失败'))
     }
   }
+  draftRestored.value = false
+  draftSavedAt.value = null
+  restoreDraft()
   formDialogVisible.value = true
 }
 
@@ -189,6 +284,9 @@ async function openEditDialog(collection) {
       ElMessage.error(apiErrorMessage(error, '共同创作者选项加载失败'))
     }
   }
+  draftRestored.value = false
+  draftSavedAt.value = null
+  restoreDraft()
   formDialogVisible.value = true
 }
 
@@ -225,6 +323,7 @@ async function saveCollection() {
       })
     }
     ElMessage.success(editingId.value ? '作品集资料已更新' : '作品集已创建')
+    discardDraft()
     formDialogVisible.value = false
     await loadCollections()
   } catch (error) {
@@ -494,6 +593,11 @@ function collectionActions(collection) {
       class="management-dialog"
     >
       <form id="collection-form" class="dialog-form management-form" @submit.prevent="saveCollection">
+        <el-alert v-if="draftRestored" class="draft-alert" type="info" :closable="false" show-icon>
+          <template #title>已恢复上次未保存的草稿</template>
+          <el-button text type="primary" @click="clearDraftAndReset">清空草稿</el-button>
+        </el-alert>
+        <p v-else-if="draftSavedAt" class="draft-saved-tip">草稿已自动保存于 {{ draftSavedTime }}</p>
         <label class="wide-field">作品集标题<i class="required-mark" aria-hidden="true"> *</i><el-input v-model="form.title" maxlength="200" show-word-limit /></label>
         <label class="wide-field">
           作品分类<i class="required-mark" aria-hidden="true"> *</i>
