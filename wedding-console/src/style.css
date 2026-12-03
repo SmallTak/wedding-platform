@@ -1788,6 +1788,7 @@ textarea {
   grid-template-columns: minmax(160px, 1.5fr) minmax(110px, 1.1fr) 84px 70px 92px 168px;
   align-items: center;
   gap: 18px;
+  padding-inline: 12px;
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
@@ -2164,6 +2165,7 @@ textarea {
   min-height: 76px;
   align-items: center;
   gap: 18px;
+  padding-inline: 12px;
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
