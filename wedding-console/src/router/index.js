@@ -88,6 +88,12 @@ const router = createRouter({
           meta: { title: '积分商品', permission: '/shop/products' },
         },
         {
+          path: 'shop-inquiries',
+          name: 'shop-inquiries',
+          component: () => import('../views/ShopInquiriesView.vue'),
+          meta: { title: '购物车咨询', permission: '/shop/products' },
+        },
+        {
           path: 'analytics',
           name: 'analytics',
           component: () => import('../views/AnalyticsView.vue'),

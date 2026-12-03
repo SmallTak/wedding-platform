@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   FolderTree,
   ShoppingBag,
+  MessageSquareHeart,
   UsersRound,
   X,
 } from '@lucide/vue'
@@ -47,6 +48,7 @@ const navItems = [
   { label: '创作者', to: '/creators', icon: UsersRound, permission: '/accounts/creators', route: 'creators' },
   { label: '客户账号', to: '/customers', icon: CircleUserRound, permission: '/accounts/customers', route: 'customers' },
   { label: '积分商品', to: '/shop', icon: ShoppingBag, permission: '/shop/products', route: 'shop' },
+  { label: '购物车咨询', to: '/shop-inquiries', icon: MessageSquareHeart, permission: '/shop/products', route: 'shop-inquiries' },
   { label: '作品分类', to: '/content-config', icon: FolderTree, permission: '/config/content', route: 'content-config' },
   { label: '客户评价', to: '/feedback', icon: MessageSquareText, permission: '/operations/feedback', route: 'feedback' },
   { label: '首页运营', to: '/site-home', icon: LayoutTemplate, permission: '/site/home', route: 'site-home' },

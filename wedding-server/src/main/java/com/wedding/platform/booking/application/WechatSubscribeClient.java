@@ -1,0 +1,125 @@
+package com.wedding.platform.booking.application;
+
+import com.wedding.platform.booking.payment.WechatProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * 微信订阅消息发送客户端：access_token 内存缓存（提前 5 分钟刷新），
+ * 发送失败只返回 false 并记日志，由调用方决定是否阻塞业务（咨询单提交不阻塞）。
+ */
+@Component
+public class WechatSubscribeClient {
+    private static final Logger log = LoggerFactory.getLogger(WechatSubscribeClient.class);
+
+    private final WechatProperties properties;
+    private final ObjectMapper mapper;
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+
+    private volatile String cachedToken;
+    private volatile Instant tokenExpiresAt = Instant.EPOCH;
+
+    public WechatSubscribeClient(WechatProperties properties, ObjectMapper mapper) {
+        this.properties = properties;
+        this.mapper = mapper;
+    }
+
+    public boolean configured() {
+        return !properties.getAppId().isBlank() && !properties.getAppSecret().isBlank();
+    }
+
+    /**
+     * 发送一条订阅消息。data 为模板字段名 -> 值（值会被截断到 20 字符以内由调用方处理）。
+     * 返回 true 表示微信返回 errcode=0。
+     */
+    public boolean send(String openId, String templateId, String page, Map<String, String> data) {
+        if (!configured() || openId == null || openId.isBlank() || templateId == null || templateId.isBlank()) {
+            return false;
+        }
+        try {
+            String token = accessToken();
+            if (token == null) return false;
+            Map<String, Object> fields = new LinkedHashMap<>();
+            data.forEach((key, value) -> fields.put(key, Map.of("value", value == null ? "" : value)));
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("touser", openId);
+            body.put("template_id", templateId);
+            if (page != null && !page.isBlank()) body.put("page", page);
+            body.put("data", fields);
+            String json = mapper.writeValueAsString(body);
+            var response = client.send(
+                    HttpRequest.newBuilder(URI.create("https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token=" + enc(token)))
+                            .timeout(Duration.ofSeconds(10))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                log.warn("subscribe send http status {}", response.statusCode());
+                return false;
+            }
+            var node = mapper.readTree(response.body());
+            int errcode = node.path("errcode").asInt(-1);
+            if (errcode != 0) {
+                log.warn("subscribe send failed errcode={} errmsg={}", errcode, node.path("errmsg").asText(""));
+                if (errcode == 40001 || errcode == 42001) {
+                    cachedToken = null;
+                    tokenExpiresAt = Instant.EPOCH;
+                }
+                return false;
+            }
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            log.warn("subscribe send error", e);
+            return false;
+        }
+    }
+
+    private synchronized String accessToken() {
+        if (cachedToken != null && Instant.now().isBefore(tokenExpiresAt)) return cachedToken;
+        try {
+            String url = "https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid="
+                    + enc(properties.getAppId()) + "&secret=" + enc(properties.getAppSecret());
+            var response = client.send(
+                    HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) return null;
+            var node = mapper.readTree(response.body());
+            String token = node.path("access_token").asText("");
+            if (token.isBlank()) {
+                log.warn("access_token fetch failed errcode={} errmsg={}", node.path("errcode").asInt(-1), node.path("errmsg").asText(""));
+                return null;
+            }
+            long expiresIn = node.path("expires_in").asLong(7200);
+            cachedToken = token;
+            tokenExpiresAt = Instant.now().plusSeconds(Math.max(60, expiresIn - 300));
+            return token;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            log.warn("access_token fetch error", e);
+            return null;
+        }
+    }
+
+    private String enc(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+}

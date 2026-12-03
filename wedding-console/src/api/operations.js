@@ -132,6 +132,24 @@ export const shopApi = {
   adjust(userId, body) {
     return http.post(`/admin/customers/${userId}/points`, body)
   },
+  inquiries() {
+    return http.get('/admin/shop/inquiries')
+  },
+  updateInquiryStatus(id, status) {
+    return http.put(`/admin/shop/inquiries/${id}/status`, { status })
+  },
+  notifyConfig() {
+    return http.get('/admin/shop/notify-config')
+  },
+  updateNotifyConfig(body) {
+    return http.put('/admin/shop/notify-config', body)
+  },
+  notifyReceivers() {
+    return http.get('/admin/shop/notify-receivers')
+  },
+  removeNotifyReceiver(id) {
+    return http.delete(`/admin/shop/notify-receivers/${id}`)
+  },
 }
 
 export const customerAdminApi = {

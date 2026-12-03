@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { session, login, logout, notify, ensureLogin, refreshProfile, media, request } from '../../lib/api'
 import { favorites, refreshFavorites } from '../../lib/favorites'
+import { cartCount } from '../../lib/cart'
 
 const busy = ref(false), error = ref('')
 const points = ref(null), pointsError = ref('')
@@ -180,6 +181,20 @@ onShow(refresh)
         </view>
         <text class="chevron">›</text>
       </view>
+      <view class="row" @tap="open('cart')">
+        <view class="row-copy">
+          <text class="row-title">购物车</text>
+          <text class="row-note">{{ cartCount() ? `${cartCount()} 件待提交` : '把喜欢的彩妆先放进来' }}</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
+      <view class="row" @tap="open('cart-inquiries')">
+        <view class="row-copy">
+          <text class="row-title">我的咨询</text>
+          <text class="row-note">顾问会主动联系你</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
       <view class="row" @tap="open('redemptions')">
         <view class="row-copy">
           <text class="row-title">我的兑换</text>
@@ -202,6 +217,15 @@ onShow(refresh)
         <view class="row-copy">
           <text class="row-title">{{ item.collection.title }}</text>
           <text class="row-note">{{ item.collection.category?.name || item.collection.locationText || '婚礼定制' }}</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
+    </view>
+
+    <view class="list quiet">
+      <view class="row" @tap="open('admin-notify')">
+        <view class="row-copy">
+          <text class="row-title signout">咨询通知（管理员）</text>
         </view>
         <text class="chevron">›</text>
       </view>

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { request, ensureLogin, notify, media } from '../../lib/api'
+import { addToCart } from '../../lib/cart'
 
 const product = ref(null)
 const loading = ref(false)
@@ -105,7 +106,10 @@ onShareAppMessage(() => ({
         <text class="buy-points">{{ product.pointsPrice }} 积分</text>
         <text class="muted small">到店自取</text>
       </view>
-      <button class="primary buy" :disabled="busy || product.stock < 1" @tap="redeem">{{ product.stock < 1 ? '暂无库存' : '兑换 1 件' }}</button>
+      <view class="buy-actions">
+        <button class="secondary add-cart" @tap="addToCart(product)">加购物车</button>
+        <button class="primary buy" :disabled="busy || product.stock < 1" @tap="redeem">{{ product.stock < 1 ? '暂无库存' : '兑换 1 件' }}</button>
+      </view>
     </view>
   </view>
 </template>
@@ -127,5 +131,7 @@ onShareAppMessage(() => ({
   background: #fffef9; border-top: 1px solid #e7e2d6;
 }
 .buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: #294e43; }
-.buy { flex: 0 0 auto; min-width: 240rpx; }
+.buy { flex: 0 0 auto; min-width: 200rpx; }
+.buy-actions { display: flex; gap: 16rpx; flex-shrink: 0; }
+.add-cart { min-width: 170rpx; }
 </style>

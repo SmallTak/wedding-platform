@@ -1,0 +1,80 @@
+import { reactive, watch } from 'vue'
+import { session, notify } from './api'
+
+// 购物车只存本地，按客户隔离：key 带用户 id，未登录用 guest。
+export const cart = reactive({ items: [] })
+
+function storageKey() {
+  return `wedding_cart_${session.user?.id || 'guest'}`
+}
+
+function loadCart() {
+  try {
+    const saved = uni.getStorageSync(storageKey())
+    cart.items = Array.isArray(saved) ? saved.filter(item => item && item.productId) : []
+  } catch {
+    cart.items = []
+  }
+}
+
+function persist() {
+  try { uni.setStorageSync(storageKey(), cart.items) } catch {}
+}
+
+watch(() => session.generation, loadCart, { flush: 'sync' })
+loadCart()
+
+export function cartCount() {
+  return cart.items.reduce((sum, item) => sum + item.quantity, 0)
+}
+
+export function cartTotalPoints() {
+  return cart.items.reduce((sum, item) => sum + item.pointsPrice * item.quantity, 0)
+}
+
+export function addToCart(product, quantity = 1) {
+  if (!product?.id) return false
+  const existing = cart.items.find(item => item.productId === product.id)
+  if (existing) {
+    existing.quantity = Math.min(99, existing.quantity + quantity)
+    existing.pointsPrice = product.pointsPrice
+    existing.name = product.name
+    existing.imagePath = product.imagePath || existing.imagePath
+  } else {
+    cart.items.push({
+      productId: product.id,
+      name: product.name,
+      imagePath: product.imagePath || (product.imagePaths?.[0] || ''),
+      pointsPrice: product.pointsPrice,
+      quantity: Math.min(99, Math.max(1, quantity)),
+    })
+  }
+  persist()
+  notify('已加入购物车')
+  return true
+}
+
+export function setCartQuantity(productId, quantity) {
+  const item = cart.items.find(entry => entry.productId === productId)
+  if (!item) return
+  if (quantity < 1) {
+    cart.items = cart.items.filter(entry => entry.productId !== productId)
+  } else {
+    item.quantity = Math.min(99, quantity)
+  }
+  persist()
+}
+
+export function removeFromCart(productId) {
+  cart.items = cart.items.filter(entry => entry.productId !== productId)
+  persist()
+}
+
+export function clearCart() {
+  cart.items = []
+  persist()
+}
+
+export function openCart() {
+  uni.navigateTo({ url: '/pages/cart/index' })
+}
