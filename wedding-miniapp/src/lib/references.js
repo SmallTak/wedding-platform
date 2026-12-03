@@ -11,7 +11,7 @@ export function toggleReference(work) {
 }
 export function openCategory(categoryId) {
   selections.pendingCategoryId = categoryId || null
-  uni.switchTab({ url: '/pages/works/index' })
+  uni.navigateTo({ url: '/pages/works/index' })
 }
 export function browse(group, item = null) {
   selections.filter = group ? {
@@ -22,7 +22,7 @@ export function browse(group, item = null) {
     services: group.options.map(option => ({ id: option.id, categoryId: option.categoryId })),
   } : null
   selections.browseVersion++
-  uni.switchTab({ url: '/pages/works/index' })
+  uni.navigateTo({ url: '/pages/works/index' })
 }
 export function book(serviceId = '', work = null) {
   if (work && !selections.items.some(item => item.id === work.id) && selections.items.length < 12) toggleReference(work)

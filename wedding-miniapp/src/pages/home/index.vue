@@ -1,31 +1,40 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { onLoad, onShow, onHide, onUnload, onPageScroll, onShareAppMessage } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { request } from '../../lib/api'
-import { openCategory } from '../../lib/references'
+import { openCategory, selections } from '../../lib/references'
 import { refreshFavorites } from '../../lib/favorites'
-import WorkCard from '../../components/WorkCard.vue'
-import HomeCarousel from '../../components/HomeCarousel.vue'
 
 const home = ref(null), loading = ref(false), error = ref('')
-const homeVisible = ref(false)
-const carousel = ref(null)
-const immersed = ref(true)
-const works = computed(() => home.value?.collections || [])
-const lead = computed(() => works.value[0] || null)
-const pair = computed(() => works.value.length >= 3 ? works.value.slice(1, 3) : [])
-const rest = computed(() => works.value.slice(works.value.length >= 3 ? 3 : 1))
-const about = computed(() => home.value?.about || { summary: '', offerings: [] })
+const offerings = computed(() => home.value?.about?.offerings || [])
+
+// 项目一句话说明（按分类名匹配，匹配不到就不显示）
+const DESCRIPTIONS = {
+  '主题妆造': '为重要场合定制妆容',
+  '美妆私教': '一对一妆容教学',
+  '色彩分析': '找到适合你的颜色',
+  '风格诊断': '读懂你的风格气质',
+  '服装搭配': '日常与场合穿搭',
+  '女子塑形': '体态与线条管理',
+  '摄影摄像': '记录重要时刻',
+  '空间收纳': '让生活井井有条',
+  '美甲美睫': '指尖与眼眸细节',
+  '女性成长主题沙龙': '沙龙活动与成长分享',
+  '婚礼定制': '婚礼全案定制',
+}
+function describe(item) { return DESCRIPTIONS[item?.name] || '' }
+function pad(n) { return String(n).padStart(2, '0') }
 
 function paintBar() {
-  uni.setNavigationBarColor({
-    frontColor: immersed.value ? '#ffffff' : '#000000',
-    backgroundColor: immersed.value ? '#294e43' : '#f7f5ee',
-    fail() {},
-  })
+  uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f7f5ee', fail() {} })
 }
-function openWorks() { uni.switchTab({ url: '/pages/works/index' }) }
 function openOffering(item) { if (item?.id) openCategory(item.id) }
+function openAll() {
+  selections.filter = null
+  selections.pendingCategoryId = null
+  selections.browseVersion++
+  uni.navigateTo({ url: '/pages/works/index' })
+}
 async function load() {
   loading.value = true
   error.value = ''
@@ -34,72 +43,80 @@ async function load() {
   finally { loading.value = false }
 }
 onLoad(load)
-onShow(() => { homeVisible.value = true; carousel.value?.play(); refreshFavorites().catch(() => {}); paintBar() })
-onHide(() => { homeVisible.value = false; carousel.value?.pause() })
-onUnload(() => { homeVisible.value = false; carousel.value?.pause() })
-onPageScroll((event) => {
-  const next = event.scrollTop < 460
-  if (next === immersed.value) return
-  immersed.value = next
-  paintBar()
-})
+onShow(() => { refreshFavorites().catch(() => {}); paintBar() })
 onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path: '/pages/home/index' }))
 </script>
 
 <template>
-  <view class="home-page">
-    <view v-if="loading && !home" class="home-state">正在准备美好…</view>
-    <view v-else-if="error && !home" class="home-state">{{ error }}<button class="secondary" @tap="load">重新加载</button></view>
-    <template v-if="home">
-      <HomeCarousel ref="carousel" :slides="home.carousel || []" :active="homeVisible" />
-      <view class="page home-sheet">
-        <view class="folio">
-          <text class="eyebrow">Selected stories</text>
-          <view class="folio-row">
-            <text class="folio-title">妆造</text>
-            <button class="link" @tap="openWorks">全部作品</button>
-          </view>
-          <text class="muted">从现场的细节，读懂每一份心意。</text>
+  <view class="cover-page">
+    <!-- 封面区：品牌居中 -->
+    <view class="cover-hero">
+      <image class="cover-seal" src="/static/brand/tangshi-seal-transparent.png" mode="aspectFit" aria-hidden="true" />
+      <image class="cover-lockup" src="/static/brand/tangshi-lockup-light-transparent.png" mode="aspectFit" aria-label="糖诗·美学" />
+      <text class="cover-name">糖诗·美学</text>
+      <text class="cover-en">TANG POETRY AESTHETICS</text>
+      <view class="cover-rule"><view class="rule-line"></view><view class="rule-dot"></view><view class="rule-line"></view></view>
+      <text class="cover-slogan">重要场合，找糖诗</text>
+      <text class="cover-sub">以东方美学为底，定制独一无二的美</text>
+    </view>
+
+    <!-- 项目区：居中大字入口 -->
+    <view class="cover-projects">
+      <text class="projects-eyebrow">OUR SERVICES</text>
+      <text class="projects-title">我们的项目</text>
+
+      <view v-if="loading && !home" class="projects-state">正在准备美好…</view>
+      <view v-else-if="error && !home" class="projects-state">{{ error }}<button class="secondary" @tap="load">重新加载</button></view>
+      <template v-else>
+        <view
+          v-for="(item, i) in offerings"
+          :key="item.id"
+          class="project-row"
+          hover-class="project-row-hover"
+          :hover-stay-time="120"
+          @tap="openOffering(item)"
+        >
+          <text class="project-index">{{ pad(i + 1) }}</text>
+          <text class="project-name">{{ item.name }}</text>
+          <text v-if="describe(item)" class="project-desc">{{ describe(item) }}</text>
         </view>
-        <view v-if="lead" class="lead"><WorkCard :work="lead" /></view>
-        <view v-if="pair.length" class="pair">
-          <WorkCard v-for="work in pair" :key="work.id" :work="work" compact :show-favorite="false" />
-        </view>
-        <WorkCard v-for="work in rest" :key="work.id" :work="work" />
-        <view v-if="!works.length" class="empty">新的妆造正在整理中</view>
-        <view v-if="about.summary || about.offerings?.length" class="about">
-          <text class="eyebrow">About</text>
-          <text class="about-title">关于糖诗</text>
-          <text v-if="about.summary" class="about-copy">{{ about.summary }}</text>
-          <view v-if="about.offerings?.length" class="offerings">
-            <text v-for="item in about.offerings" :key="item.id" class="offering" @tap="openOffering(item)">{{ item.name }}</text>
-          </view>
-        </view>
-      </view>
-    </template>
+        <view v-if="!offerings.length" class="projects-state">项目正在整理中</view>
+        <button v-else class="all-link" @tap="openAll">查看全部作品</button>
+      </template>
+    </view>
+
+    <!-- 页脚 -->
+    <view class="cover-footer">
+      <text class="footer-brand">糖诗·美学</text>
+      <text class="footer-line">重要场合，找糖诗</text>
+    </view>
   </view>
 </template>
 
 <style scoped>
-.home-page{background:#f7f5ee;min-height:100vh}
-.home-page :deep(.hero){margin:0;width:100%;height:1040rpx}
-.home-state{padding:calc(160rpx + env(safe-area-inset-top)) 36rpx 80rpx;text-align:center;color:#817d70}
-.home-state .secondary{margin-top:24rpx}
-.home-sheet{margin-top:-40rpx;border-radius:32rpx 32rpx 0 0;background:#f7f5ee;position:relative}
-.folio{margin-bottom:12rpx}
-.folio-row{display:flex;align-items:flex-end;justify-content:space-between;gap:24rpx}
-.folio-title{font-family:serif;font-size:30px;line-height:1.2;color:#294e43}
-.folio .muted{margin-top:8rpx}
-.folio .link{flex-shrink:0;padding:8rpx 0 10rpx;font-size:14px}
-.lead :deep(.work-image){height:640rpx}
-.lead :deep(.work-card){margin-bottom:20rpx}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:16rpx;margin-bottom:8rpx}
-.pair :deep(.work-card){margin-bottom:0}
-.pair :deep(.work-image){height:300rpx}
-.pair :deep(.work-title){font-size:15px;margin-bottom:0}
-.about{margin-top:48rpx;padding-top:36rpx;border-top:1px solid #e4e1d6}
-.about-title{display:block;margin:8rpx 0 16rpx;font-family:serif;font-size:28px;line-height:1.25;color:#294e43}
-.about-copy{display:block;color:#5d5a52;font-size:15px;line-height:1.8}
-.offerings{display:flex;flex-wrap:wrap;gap:16rpx;margin-top:28rpx}
-.offering{padding:12rpx 22rpx;border:1px solid #dcded2;border-radius:999px;background:#fffef9;color:#294e43;font-size:13px;line-height:1.4}
+.cover-page{background:#f7f5ee;min-height:100vh}
+.cover-hero{position:relative;overflow:hidden;text-align:center;padding:calc(110rpx + env(safe-area-inset-top)) 48rpx 84rpx}
+.cover-seal{position:absolute;left:50%;top:30rpx;width:560rpx;height:560rpx;transform:translateX(-50%);opacity:.07}
+.cover-lockup{position:relative;display:block;width:460rpx;height:154rpx;margin:0 auto}
+.cover-name{position:relative;display:block;margin-top:44rpx;font-family:serif;font-size:34px;line-height:1.3;letter-spacing:12rpx;color:#294e43}
+.cover-en{position:relative;display:block;margin-top:18rpx;font-size:11px;letter-spacing:8rpx;color:#a89e83}
+.cover-rule{position:relative;display:flex;align-items:center;width:240rpx;margin:46rpx auto 0}
+.rule-line{flex:1;height:1rpx;background:#d8d2bd}
+.rule-dot{width:9rpx;height:9rpx;border-radius:50%;background:#cf9a90;margin:0 16rpx}
+.cover-slogan{position:relative;display:block;margin-top:42rpx;font-family:serif;font-size:19px;letter-spacing:8rpx;color:#294e43}
+.cover-sub{position:relative;display:block;margin-top:20rpx;font-size:12px;letter-spacing:4rpx;color:#9a9584}
+.cover-projects{padding:16rpx 56rpx 8rpx}
+.projects-eyebrow{display:block;text-align:center;font-size:11px;letter-spacing:8rpx;color:#a89e83}
+.projects-title{display:block;text-align:center;margin:16rpx 0 40rpx;font-family:serif;font-size:24px;letter-spacing:10rpx;color:#294e43}
+.projects-state{padding:56rpx 24rpx;text-align:center;color:#817d70;font-size:14px}
+.projects-state .secondary{margin-top:24rpx}
+.project-row{padding:36rpx 0 32rpx;border-top:1rpx solid #e7e2d4;text-align:center}
+.project-row-hover{background:#f1eee2}
+.project-index{display:block;margin-bottom:12rpx;font-size:11px;letter-spacing:6rpx;color:#bdb294}
+.project-name{display:block;font-family:serif;font-size:21px;line-height:1.4;letter-spacing:8rpx;color:#294e43}
+.project-desc{display:block;margin-top:12rpx;font-size:12px;letter-spacing:3rpx;color:#9a9584}
+.all-link{display:block;margin:36rpx auto 0;background:transparent;color:#294e43;font-size:14px;letter-spacing:4rpx;padding:16rpx 24rpx;min-height:44px}
+.cover-footer{padding:76rpx 48rpx calc(60rpx + env(safe-area-inset-bottom));text-align:center}
+.footer-brand{display:block;font-family:serif;font-size:15px;letter-spacing:8rpx;color:#294e43}
+.footer-line{display:block;margin-top:14rpx;font-size:11px;letter-spacing:6rpx;color:#a89e83}
 </style>
