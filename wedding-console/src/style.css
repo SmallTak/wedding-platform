@@ -4226,9 +4226,9 @@ textarea {
 }
 
 .customer-account-table .management-row {
-  min-width: 900px;
+  min-width: 1010px;
   display: grid;
-  grid-template-columns: minmax(190px, 1.2fr) 80px 84px minmax(145px, 0.9fr) 100px 180px;
+  grid-template-columns: minmax(190px, 1.2fr) 80px 84px 110px minmax(145px, 0.9fr) 100px 180px;
   gap: 14px;
 }
 

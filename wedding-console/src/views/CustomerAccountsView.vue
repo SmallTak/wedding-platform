@@ -242,7 +242,7 @@ function customerActions(customer) {
 
           <div v-loading="loadingAccounts" class="management-table customer-account-table" role="table" aria-label="客户账号">
             <div class="management-row management-table-head" role="row">
-              <span>客户</span><span>账号状态</span><span>密码状态</span><span>最近登录</span><span>注册时间</span><span>操作</span>
+              <span>客户</span><span>账号状态</span><span>密码状态</span><span>出生日期</span><span>最近登录</span><span>注册时间</span><span>操作</span>
             </div>
             <article v-for="customer in pagedCustomers" :key="customer.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
@@ -259,6 +259,7 @@ function customerActions(customer) {
               <span data-label="密码状态" :class="['setup-state', { complete: !customer.mustChangePassword }]">
                 {{ customer.mustChangePassword ? '待修改' : '正常' }}
               </span>
+              <time data-label="出生日期">{{ customer.birthDate || '-' }}</time>
               <time data-label="最近登录">{{ customer.lastLoginAt ? formatDateTime(customer.lastLoginAt) : '从未登录' }}</time>
               <time data-label="注册时间">{{ formatDate(customer.createdAt) }}</time>
               <RowActions :label="customer.nickname || customer.mobile" :actions="customerActions(customer)" />

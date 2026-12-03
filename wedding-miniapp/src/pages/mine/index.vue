@@ -142,6 +142,7 @@ onShow(refresh)
         <text class="name">{{ displayName }}</text>
         <text class="hint">{{ session.token ? '轻点头像，修改资料' : '登录后，收藏和兑换会留在这里' }}</text>
         <text v-if="session.token && session.user?.city" class="hint">{{ session.user.city }}</text>
+        <text v-if="session.token && session.user?.birthDate" class="hint">生日 {{ session.user.birthDate }}</text>
       </view>
     </view>
 

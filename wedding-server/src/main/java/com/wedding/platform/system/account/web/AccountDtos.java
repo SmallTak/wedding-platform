@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 public final class AccountDtos {
@@ -68,6 +69,7 @@ public final class AccountDtos {
             @Size(max = 500) String avatarPath,
             @Pattern(regexp = "^$|^1\\d{10}$", message = "请输入有效的联系手机号") String contactPhone,
             @Size(max = 100) String city,
+            @Pattern(regexp = "^$|^\\d{4}-\\d{2}-\\d{2}$", message = "出生日期格式不正确") String birthDate,
             @jakarta.validation.constraints.PositiveOrZero Long version
     ) {
     }
@@ -114,6 +116,7 @@ public final class AccountDtos {
             String avatarPath,
             String contactPhone,
             String city,
+            LocalDate birthDate,
             String accountType,
             String accountStatus,
             boolean mustChangePassword,

@@ -2,7 +2,8 @@
 import { reactive, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { session, ensureLogin, refreshProfile, updateSessionUser, request, uploadAvatar, media, notify } from '../../lib/api'
-const defaults = { nickname: '', avatarPath: '', contactPhone: '', city: '', version: null }
+import { dateToday } from '../../lib/domain'
+const defaults = { nickname: '', avatarPath: '', contactPhone: '', city: '', birthDate: '', version: null }
 const form = reactive({ ...defaults })
 const loading = ref(false), saving = ref(false), uploading = ref(false), error = ref(''), ready = ref(false)
 let owner = ''
@@ -13,7 +14,7 @@ async function load() {
   try {
     const user = await refreshProfile()
     if (!user || ownerGeneration !== session.generation) return
-    Object.assign(form, { nickname: user.nickname || user.displayName || '', avatarPath: user.avatarPath || '', contactPhone: user.contactPhone || '', city: user.city || '', version: user.version })
+    Object.assign(form, { nickname: user.nickname || user.displayName || '', avatarPath: user.avatarPath || '', contactPhone: user.contactPhone || '', city: user.city || '', birthDate: user.birthDate || '', version: user.version })
     owner = ownerGeneration; ready.value = true
   } catch (e) { error.value = e.message } finally { loading.value = false }
 }
@@ -32,6 +33,7 @@ async function save(event) {
   const nickname = (event.detail.value.nickname ?? form.nickname).trim()
   if (!nickname) return notify('请填写昵称')
   if (form.contactPhone.trim() && !/^1\d{10}$/.test(form.contactPhone.trim())) return notify('请填写正确的联系手机号')
+  if (form.birthDate && form.birthDate > dateToday()) return notify('出生日期不能是未来日期')
   saving.value = true; const ownerGeneration = session.generation
   try {
     const user = await request('/account/customer-profile', 'PUT', { ...form, nickname, contactPhone: form.contactPhone.trim(), city: form.city.trim() }, true)
@@ -57,9 +59,11 @@ onLoad(load)
     <view class="field"><text class="label">昵称</text><input v-model="form.nickname" name="nickname" type="nickname" maxlength="100" placeholder="你希望我们怎么称呼你" :disabled="saving"/></view>
     <view class="field"><text class="label">联系手机 · 选填</text><input v-model="form.contactPhone" name="contactPhone" type="number" maxlength="11" placeholder="方便联系" :disabled="saving"/><text class="muted small field-note">仅作为联系信息，保存不会更改登录方式。</text></view>
     <view class="field"><text class="label">所在城市 · 选填</text><input v-model="form.city" name="city" maxlength="100" placeholder="例如：西藏拉萨" :disabled="saving"/></view>
+    <view class="field"><view class="field-heading"><text class="label">出生日期 · 选填</text><button v-if="form.birthDate" :disabled="saving" class="link field-action" @tap="form.birthDate = ''">清除</button></view><picker mode="date" :end="dateToday()" :value="form.birthDate" :disabled="saving" @change="form.birthDate = $event.detail.value"><view class="select">{{ form.birthDate || '请选择出生日期' }} ▾</view></picker></view>
     <button class="primary section" form-type="submit" :loading="saving" :disabled="saving || uploading">保存基本信息</button>
   </form>
 </view></template>
 <style scoped>
 .avatar-field{display:flex;flex-direction:column;align-items:center;gap:18rpx;margin:38rpx 0}.avatar-button{padding:0;width:132rpx;height:132rpx;border-radius:50%;background:#e8e9dc;color:#294e43;display:flex;align-items:center;justify-content:center;font-family:serif;font-size:18px}.avatar-button image{width:100%;height:100%}.field-note{margin-top:12rpx}
+.field-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:8px}.field-heading .label{margin-bottom:0}.field-action{flex-shrink:0;padding:8px 0 8px 8px;font-size:13px}
 </style>

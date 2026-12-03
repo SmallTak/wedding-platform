@@ -23,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -215,6 +217,7 @@ public class AccountService {
         profile.setNickname(nickname);
         if (request.contactPhone() != null) profile.setContactPhone(trimToNull(request.contactPhone()));
         if (request.city() != null) profile.setCity(trimToNull(request.city()));
+        if (request.birthDate() != null) profile.setBirthDate(parseBirthDate(request.birthDate()));
         customerProfileRepository.save(profile);
 
         auditLogService.record(
@@ -435,6 +438,7 @@ public class AccountService {
                 user.getAvatarPath(),
                 customerProfile == null ? null : customerProfile.getContactPhone(),
                 customerProfile == null ? null : customerProfile.getCity(),
+                customerProfile == null ? null : customerProfile.getBirthDate(),
                 user.getAccountType(),
                 user.getAccountStatus(),
                 Boolean.TRUE.equals(user.getMustChangePassword()),
@@ -450,6 +454,23 @@ public class AccountService {
                 user.getLastLoginAt(),
                 user.getCreatedAt()
         );
+    }
+
+    private LocalDate parseBirthDate(String value) {
+        String trimmed = value == null ? "" : value.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        LocalDate parsed;
+        try {
+            parsed = LocalDate.parse(trimmed);
+        } catch (DateTimeParseException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BIRTH_DATE_INVALID", "出生日期格式不正确");
+        }
+        if (parsed.isAfter(LocalDate.now())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BIRTH_DATE_INVALID", "出生日期不能是未来日期");
+        }
+        return parsed;
     }
 
     private String trimToNull(String value) {
