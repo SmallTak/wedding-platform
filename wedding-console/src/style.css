@@ -3781,7 +3781,7 @@ textarea {
   min-height: 82px;
   padding: 12px 0;
   display: grid;
-  grid-template-columns: 28px 58px minmax(220px, 1fr) 132px 78px;
+  grid-template-columns: 28px 58px minmax(220px, 1fr) 150px 86px;
   align-items: center;
   gap: 14px;
   border-bottom: 1px solid var(--line);
@@ -3833,6 +3833,48 @@ textarea {
   gap: 5px;
   color: var(--muted);
   font-size: 12px;
+  min-width: 0;
+}
+
+.homepage-order .el-input-number {
+  width: 100%;
+}
+
+.homepage-invalid-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.homepage-invalid-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px dashed #d8b4ac;
+  border-radius: 10px;
+  background: #fdf6f4;
+  font-size: 13px;
+}
+
+.homepage-invalid-item strong {
+  color: var(--ink);
+}
+
+.homepage-invalid-item span {
+  color: var(--red, #9b3b45);
+  flex: 1;
+}
+
+.homepage-invalid-item button {
+  padding: 5px 12px;
+  border: 1px solid #d8b4ac;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--red, #9b3b45);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .homepage-pin {

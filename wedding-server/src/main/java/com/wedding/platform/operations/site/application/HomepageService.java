@@ -120,7 +120,6 @@ public class HomepageService {
                 featureRepository.findAllByDeletedFalseOrderByTargetTypeAscPinnedDescSortOrderAscIdAsc()
                         .stream()
                         .filter(feature -> ACTIVE.equals(feature.getStatus()))
-                        .filter(this::isPublicFeature)
                         .map(this::toItem)
                         .toList()
         );
@@ -524,13 +523,20 @@ public class HomepageService {
     }
 
     private HomepageDtos.FeatureItem toItem(HomepageFeature feature) {
+        boolean valid = isPublicFeature(feature);
+        String title = feature.getTargetType() == HomepageFeatureTargetType.FEEDBACK
+                ? feedbackService.adminTitle(feature.getTargetId())
+                : null;
         return new HomepageDtos.FeatureItem(
                 feature.getId(),
                 feature.getTargetType(),
                 feature.getTargetId(),
                 feature.getSortOrder(),
                 feature.getPinned(),
-                feature.getVersion()
+                feature.getVersion(),
+                valid,
+                valid ? null : "评价已取消公开或所属作品集未公开，首页不会展示",
+                title
         );
     }
 

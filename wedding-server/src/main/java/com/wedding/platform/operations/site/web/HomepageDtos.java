@@ -46,7 +46,10 @@ public final class HomepageDtos {
             Long targetId,
             Integer sortOrder,
             Boolean pinned,
-            Long version
+            Long version,
+            boolean valid,
+            String invalidReason,
+            String title
     ) {
     }
 

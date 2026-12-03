@@ -61,10 +61,13 @@ const candidates = computed(() => {
   return feedback.value
 })
 const selectedCount = computed(() =>
-  configured.value.filter((item) => item.targetType === activeTab.value).length,
+  configured.value.filter((item) => item.targetType === activeTab.value && item.valid !== false).length,
+)
+const invalidFeatures = computed(() =>
+  configured.value.filter((item) => item.targetType === 'FEEDBACK' && item.valid === false),
 )
 const autoDisplayedFeedback = computed(() =>
-  configured.value.some((item) => item.targetType === 'FEEDBACK') ? [] : candidates.value.slice(0, 3),
+  configured.value.some((item) => item.targetType === 'FEEDBACK' && item.valid !== false) ? [] : candidates.value.slice(0, 3),
 )
 const activeLimit = computed(() => limits[activeTab.value])
 
@@ -279,10 +282,16 @@ async function saveCarousel() {
   }
 }
 
+function removeInvalidFeature(item) {
+  configured.value = configured.value.filter((candidate) => candidate !== item)
+}
+
 async function saveFeatures() {
   saving.value = true
   try {
-    const items = configured.value.map(({ targetType, targetId, sortOrder, pinned }) => ({
+    const items = configured.value
+      .filter((item) => item.valid !== false)
+      .map(({ targetType, targetId, sortOrder, pinned }) => ({
       targetType,
       targetId,
       sortOrder,
@@ -340,7 +349,7 @@ function carouselActions(item) {
     </nav>
     <section class="management-summary operations-summary homepage-summary" aria-label="首页推荐概览">
       <div><span>轮播作品</span><strong>{{ loaded ? carouselItems.length : '—' }}</strong></div>
-      <div><span>已选评价</span><strong>{{ loaded ? configured.filter((item) => item.targetType === 'FEEDBACK').length : '—' }}</strong></div>
+      <div><span>已选评价</span><strong>{{ loaded ? configured.filter((item) => item.targetType === 'FEEDBACK' && item.valid !== false).length : '—' }}</strong></div>
       <div><span>介绍项目</span><strong>{{ loaded ? aboutOfferings.length : '—' }}</strong></div>
     </section>
 
@@ -516,6 +525,14 @@ function carouselActions(item) {
           {{ index + 1 }}. {{ candidateTitle(candidate) }}{{ index < autoDisplayedFeedback.length - 1 ? '；' : '' }}
         </span>
       </p>
+
+      <div v-if="invalidFeatures.length" class="homepage-invalid-list">
+        <article v-for="item in invalidFeatures" :key="`invalid-${item.targetId}`" class="homepage-invalid-item">
+          <strong>{{ item.title || `评价 #${item.targetId}` }}</strong>
+          <span>{{ item.invalidReason || '该评价已取消公开，首页不会展示' }}，发布配置时将自动移除</span>
+          <button type="button" @click="removeInvalidFeature(item)">移除</button>
+        </article>
+      </div>
 
       <div class="homepage-candidate-list">
         <article v-for="candidate in candidates" :key="candidate.id" class="homepage-candidate">

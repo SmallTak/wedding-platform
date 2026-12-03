@@ -106,6 +106,19 @@ public class PublicFeedbackService {
         return ordered.stream().map(item -> toPublic(item, replies.get(item.getId()))).toList();
     }
 
+    /** 后台首页运营配置里展示评价标题用（含未公开评价，管理员可见完整称呼）。 */
+    @Transactional(readOnly = true)
+    public String adminTitle(Long feedbackId) {
+        return feedbackRepository.findByIdAndDeletedFalse(feedbackId)
+                .map(feedback -> {
+                    String creatorName = userRepository.findById(feedback.getCreatorUserId())
+                            .map(SystemUser::getDisplayName)
+                            .orElse("创作者");
+                    return feedback.getCustomerDisplayName() + " · " + creatorName;
+                })
+                .orElse("评价 #" + feedbackId);
+    }
+
     @Transactional(readOnly = true)
     public boolean isPublicFeedback(Long feedbackId) {
         return feedbackRepository.findByIdAndDeletedFalse(feedbackId).filter(this::isPublic).isPresent();
