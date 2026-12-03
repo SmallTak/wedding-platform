@@ -64,6 +64,11 @@ onLoad(load)
   </form>
 </view></template>
 <style scoped>
-.avatar-field{display:flex;flex-direction:column;align-items:center;gap:18rpx;margin:38rpx 0}.avatar-button{padding:0;width:132rpx;height:132rpx;border-radius:50%;background:#e8e9dc;color:#294e43;display:flex;align-items:center;justify-content:center;font-family:serif;font-size:18px}.avatar-button image{width:100%;height:100%}.field-note{margin-top:12rpx}
+.title{font-family:"Songti SC","STSong","SimSun",serif;font-weight:400;letter-spacing:4rpx;color:#294e43}
+.field{margin:40rpx 0}
+.label{font-size:12px;letter-spacing:3rpx;color:#857b67;margin-bottom:6rpx}
+input{background:transparent;border:0;border-bottom:1px solid #e5e1d5;border-radius:0;padding:18rpx 2rpx;height:88rpx;font-size:16px}
+.select{background:transparent;border:0;border-bottom:1px solid #e5e1d5;border-radius:0;padding:18rpx 2rpx;min-height:88rpx;display:flex;align-items:center;font-size:16px}
+.avatar-field{display:flex;flex-direction:column;align-items:center;gap:16rpx;margin:44rpx 0 8rpx}.avatar-button{padding:0;width:132rpx;height:132rpx;border-radius:50%;background:#e8e9dc;color:#294e43;display:flex;align-items:center;justify-content:center;font-family:"Songti SC","STSong","SimSun",serif;font-size:18px;box-shadow:0 0 0 1px #e5e1d5}.avatar-button image{width:100%;height:100%}.avatar-field .muted{font-size:12px;letter-spacing:2rpx;color:#97917f}.field-note{margin-top:12rpx}
 .field-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:8px}.field-heading .label{margin-bottom:0}.field-action{flex-shrink:0;padding:8px 0 8px 8px;font-size:13px}
 </style>

@@ -26,6 +26,10 @@ watch(() => session.generation, () => {
 }, { flush: 'sync' })
 
 const displayName = computed(() => session.user?.nickname || session.user?.displayName || '欢迎来到糖诗美学')
+const metaLine = computed(() => {
+  if (!session.token) return ''
+  return [session.user?.city, session.user?.birthDate].filter(Boolean).join(' · ')
+})
 const favoriteCount = computed(() => {
   if (favoriteTotal.value != null) return favoriteTotal.value
   return favorites.loaded ? favorites.ids.length : null
@@ -134,15 +138,17 @@ onShow(refresh)
     <view v-if="error" class="notice" @tap="refresh">资料暂未刷新，点击重试</view>
 
     <view class="profile">
-      <view class="avatar" @tap="editProfile">
-        <image v-if="session.user?.avatarPath" :src="media(session.user.avatarPath)" mode="aspectFill" />
-        <text v-else>糖</text>
+      <view class="avatar-wrap" @tap="editProfile">
+        <view class="avatar">
+          <image v-if="session.user?.avatarPath" :src="media(session.user.avatarPath)" mode="aspectFill" />
+          <text v-else>糖</text>
+        </view>
+        <view v-if="session.token" class="avatar-edit">✎</view>
       </view>
-      <view class="profile-copy">
+      <view class="profile-copy" @tap="editProfile">
         <text class="name">{{ displayName }}</text>
-        <text class="hint">{{ session.token ? '轻点头像，修改资料' : '登录后，收藏和兑换会留在这里' }}</text>
-        <text v-if="session.token && session.user?.city" class="hint">{{ session.user.city }}</text>
-        <text v-if="session.token && session.user?.birthDate" class="hint">生日 {{ session.user.birthDate }}</text>
+        <text v-if="metaLine" class="meta">{{ metaLine }}</text>
+        <text v-else-if="!session.token" class="meta">登录后，收藏和兑换会留在这里</text>
       </view>
     </view>
 
@@ -210,12 +216,14 @@ onShow(refresh)
 </template>
 
 <style scoped>
-.profile { display: flex; align-items: center; gap: 28rpx; }
-.avatar { flex-shrink: 0; width: 128rpx; height: 128rpx; border-radius: 50%; overflow: hidden; background: #294e43; color: #f6f3ea; display: flex; align-items: center; justify-content: center; font-family: serif; font-size: 28px; }
+.profile { display: flex; align-items: center; gap: 32rpx; padding: 20rpx 4rpx 12rpx; }
+.avatar-wrap { position: relative; flex-shrink: 0; }
+.avatar { width: 124rpx; height: 124rpx; border-radius: 50%; overflow: hidden; background: #294e43; color: #f6f3ea; display: flex; align-items: center; justify-content: center; font-family: "Songti SC", "STSong", "SimSun", serif; font-size: 26px; box-shadow: 0 0 0 1px #e5e1d5; }
 .avatar image { width: 100%; height: 100%; }
+.avatar-edit { position: absolute; right: -2rpx; bottom: -2rpx; width: 40rpx; height: 40rpx; border-radius: 50%; background: #294e43; color: #f6f3ea; border: 3rpx solid #f7f5ee; display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; }
 .profile-copy { flex: 1; min-width: 0; }
-.name { display: block; font-family: serif; font-size: 26px; line-height: 1.3; color: #294e43; word-break: break-word; }
-.hint { display: block; margin-top: 8rpx; color: #817d70; font-size: 13px; line-height: 1.6; }
+.name { display: block; font-family: "Songti SC", "STSong", "SimSun", serif; font-weight: 400; font-size: 24px; line-height: 1.35; letter-spacing: 3rpx; color: #294e43; word-break: break-word; }
+.meta { display: block; margin-top: 10rpx; color: #97917f; font-size: 13px; line-height: 1.5; letter-spacing: 1rpx; }
 .login-button { margin-top: 32rpx; background: #294e43; color: #f6f3ea; }
 .list { margin-top: 28rpx; background: #fffef9; border-radius: 18rpx; overflow: hidden; }
 .list-label { padding: 22rpx 28rpx 0; color: #857b67; font-size: 12px; letter-spacing: 2rpx; }
