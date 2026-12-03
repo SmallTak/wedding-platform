@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -233,10 +234,7 @@ function customerActions(customer) {
       <el-tabs v-model="activeTab" class="customer-admin-tabs">
         <el-tab-pane label="客户账号" name="accounts">
           <div class="management-toolbar">
-            <div class="table-search">
-              <Search :size="17" />
-              <input v-model="query" type="search" placeholder="搜索昵称或手机号" aria-label="搜索客户账号" />
-            </div>
+            <TableSearch v-model="query" placeholder="搜索昵称或手机号" aria-label="搜索客户账号" />
             <button class="icon-command" type="button" aria-label="刷新客户账号" title="刷新" @click="refresh">
               <RefreshCw :size="17" />
             </button>
@@ -251,7 +249,7 @@ function customerActions(customer) {
                 <img v-if="customer.avatarPath" :src="customer.avatarPath" alt="" />
                 <span v-else>{{ initial(customer) }}</span>
                 <div>
-                  <strong>{{ customer.nickname || customer.displayName || '未填写昵称' }}</strong>
+                  <strong :title="customer.nickname || customer.displayName || ''">{{ customer.nickname || customer.displayName || '未填写昵称' }}</strong>
                   <small>{{ customer.mobile }} · 积分 {{ points[customer.id] ?? 0 }}</small>
                 </div>
               </div>
@@ -282,10 +280,7 @@ function customerActions(customer) {
         <el-tab-pane label="积分记录" name="ledger">
           <p class="ledger-note">后台调整、兑换扣减和取消退回都记在这里，最新的在前。</p>
           <div class="management-toolbar">
-            <div class="table-search">
-              <Search :size="17" />
-              <input v-model="ledgerQuery" type="search" placeholder="搜索客户、手机号或原因" aria-label="搜索积分记录" />
-            </div>
+            <TableSearch v-model="ledgerQuery" placeholder="搜索客户、手机号或原因" aria-label="搜索积分记录" />
             <button class="icon-command" type="button" aria-label="刷新积分记录" title="刷新" @click="loadLedger">
               <RefreshCw :size="17" />
             </button>
@@ -299,7 +294,7 @@ function customerActions(customer) {
                 <img v-if="entry.avatarPath" :src="entry.avatarPath" alt="" />
                 <span v-else>{{ ledgerInitial(entry) }}</span>
                 <div>
-                  <strong>{{ entry.customerName || '未填写昵称' }}</strong>
+                  <strong :title="entry.customerName || ''">{{ entry.customerName || '未填写昵称' }}</strong>
                   <small>{{ entry.mobile }}</small>
                 </div>
               </div>

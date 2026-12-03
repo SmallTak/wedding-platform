@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import TableSearch from '../components/TableSearch.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -337,10 +338,7 @@ function canPublish(item) {
 
     <section class="dashboard-section management-panel">
       <form class="management-toolbar review-toolbar" role="search" @submit.prevent="runSearch">
-        <div class="table-search">
-          <Search :size="17" />
-          <input v-model="filters.keyword" type="search" placeholder="搜索作品集" aria-label="搜索审核作品集" />
-        </div>
+        <TableSearch v-model="filters.keyword" placeholder="搜索作品集" aria-label="搜索审核作品集" @clear="runSearch" />
         <el-select v-model="filters.reviewStatus" clearable placeholder="全部审核状态" aria-label="审核状态" @change="runSearch">
           <el-option label="待审核" value="PENDING" />
           <el-option label="部分驳回" value="PARTIALLY_REJECTED" />

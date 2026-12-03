@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -228,14 +229,8 @@ function redemptionActions(order) {
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
         <h2 class="category-heading">积分商品</h2>
-        <div v-if="tab === 'products'" class="table-search">
-          <Search :size="17" />
-          <input v-model="query" type="search" placeholder="搜索商品名称或简介" aria-label="搜索积分商品" @input="productPage = 1" />
-        </div>
-        <div v-else class="table-search">
-          <Search :size="17" />
-          <input v-model="redemptionQuery" type="search" placeholder="搜索商品、客户或取货码" aria-label="搜索兑换单" @input="redemptionPage = 1" />
-        </div>
+        <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索积分商品" @input="productPage = 1" @clear="productPage = 1" />
+        <TableSearch v-else v-model="redemptionQuery" placeholder="搜索商品、客户或取货码" aria-label="搜索兑换单" @input="redemptionPage = 1" @clear="redemptionPage = 1" />
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" @click="load"><RefreshCw :size="17" /></button>
           <button v-if="tab === 'products'" class="primary-command compact-command" type="button" @click="openCreate"><Plus :size="17" />新建商品</button>

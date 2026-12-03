@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -420,12 +421,11 @@ function feedbackActions(item) {
 
     <section class="dashboard-section management-panel">
       <div class="management-toolbar operations-toolbar">
-        <el-input
+        <TableSearch
           v-model="filters.keyword"
-          clearable
           placeholder="搜索客户称呼或评价内容"
-          style="width: 220px"
-          @keyup.enter="runFilter"
+          aria-label="搜索客户评价"
+          @enter="runFilter"
           @clear="runFilter"
         />
         <el-date-picker

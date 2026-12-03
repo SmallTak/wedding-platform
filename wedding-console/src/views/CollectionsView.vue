@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -411,10 +412,7 @@ function collectionActions(collection) {
 
     <section class="dashboard-section management-panel">
       <form class="management-toolbar collection-toolbar" role="search" @submit.prevent="runSearch">
-        <div class="table-search">
-          <Search :size="17" />
-          <input v-model="filters.keyword" type="search" placeholder="搜索标题、介绍、地点或分类" aria-label="搜索作品集" />
-        </div>
+        <TableSearch v-model="filters.keyword" placeholder="搜索标题、介绍、地点或分类" aria-label="搜索作品集" @clear="runSearch" />
         <el-tree-select v-if="categoryOptions.length > 1" v-model="filters.categoryId" :data="filterCategoryTree" check-strictly clearable filterable placeholder="全部分类" aria-label="作品分类" @change="runSearch" />
         <div class="toolbar-commands">
           <button

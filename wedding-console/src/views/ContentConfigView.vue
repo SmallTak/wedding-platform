@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -158,10 +159,7 @@ function categoryActions(item) {
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
         <h2 class="category-heading"><Folder :size="18" />作品分类</h2>
-        <div class="table-search">
-          <Search :size="17" />
-          <input v-model="query" type="search" placeholder="搜索分类名称或说明" aria-label="搜索作品分类" @input="page = 1" />
-        </div>
+        <TableSearch v-model="query" placeholder="搜索分类名称或说明" aria-label="搜索作品分类" @input="page = 1" @clear="page = 1" />
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" title="刷新" @click="loadData">
             <RefreshCw :size="17" />

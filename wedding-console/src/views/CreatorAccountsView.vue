@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -194,11 +195,8 @@ function creatorActions(creator) {
     </section>
 
     <section class="dashboard-section account-section">
-      <div class="account-toolbar">
-        <div class="table-search">
-          <Search :size="17" />
-          <input v-model="query" type="search" placeholder="搜索姓名、手机号或职业" aria-label="搜索创作者" />
-        </div>
+      <div class="management-toolbar">
+        <TableSearch v-model="query" placeholder="搜索姓名、手机号或职业" aria-label="搜索创作者" />
         <button class="primary-command compact-command" type="button" @click="openCreateDialog">
           <UserPlus :size="17" />开通账号
         </button>
@@ -212,7 +210,7 @@ function creatorActions(creator) {
           <div class="creator-identity" data-label="创作者">
             <img v-if="creator.avatarPath" :src="creator.avatarPath" alt="" />
             <span v-else>{{ (creator.displayName || creator.mobile).slice(0, 1) }}</span>
-            <div><strong>{{ creator.displayName || '未填写姓名' }}</strong><small>{{ creator.mobile }}</small></div>
+            <div><strong :title="creator.displayName || ''">{{ creator.displayName || '未填写姓名' }}</strong><small>{{ creator.mobile }}</small></div>
           </div>
           <div class="role-list" data-label="职业角色">
             <span v-for="role in creator.professionalRoles" :key="role.id">{{ role.name }}</span>

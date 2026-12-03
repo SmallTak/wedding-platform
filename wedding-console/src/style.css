@@ -1753,6 +1753,25 @@ textarea {
   color: var(--ink);
 }
 
+.table-search-clear {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.table-search-clear:hover {
+  background: #eef0e8;
+  color: var(--ink);
+}
+
 .compact-command {
   min-height: 40px;
   white-space: nowrap;
@@ -2110,7 +2129,7 @@ textarea {
   padding: 12px 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 14px;
   background: var(--surface);
 }
@@ -2128,6 +2147,7 @@ textarea {
 }
 
 .toolbar-commands {
+  margin-left: auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -2137,6 +2157,7 @@ textarea {
 .management-table {
   overflow: auto;
   max-height: calc(100vh - 300px);
+  scroll-margin-top: 150px;
 }
 
 .management-row {
@@ -4151,7 +4172,11 @@ textarea {
 }
 
 .customer-admin-tabs > .el-tabs__header {
-  margin-bottom: 24px;
+  margin-bottom: 12px;
+}
+
+.customer-admin-tabs .management-toolbar {
+  padding-top: 2px;
 }
 
 /* 全后台页签统一为胶囊式（与首页运营页签一致） */
