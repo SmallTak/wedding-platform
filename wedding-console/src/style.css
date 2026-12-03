@@ -4179,6 +4179,11 @@ textarea {
   padding-top: 2px;
 }
 
+/* el-tabs 内容区 overflow:hidden 会成为 sticky 的滚动容器，工具栏 top:88px 会被顶下去 88px 并压住表头，页签内工具栏不吸顶 */
+.el-tabs__content .management-toolbar {
+  position: static;
+}
+
 /* 全后台页签统一为胶囊式（与首页运营页签一致） */
 .el-tabs__header {
   margin-bottom: 20px;
