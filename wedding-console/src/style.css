@@ -1589,6 +1589,14 @@ textarea {
   padding-bottom: 6px;
 }
 
+/* 框外字数计数（单行输入框的内置计数在框内，改用自定义计数放框外） */
+.dialog-form .field-count {
+  margin-top: -2px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+}
+
 .form-grid input,
 .form-grid textarea {
   width: 100%;
@@ -4826,8 +4834,7 @@ article.creator-row {
   overflow-wrap: anywhere;
 }
 
-.el-dialog.account-dialog,
-.el-dialog.management-dialog {
+.el-dialog {
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 64px);
   display: flex;
@@ -5121,8 +5128,7 @@ article.creator-row {
     min-height: 44px;
   }
 
-  .el-dialog.account-dialog,
-  .el-dialog.management-dialog {
+  .el-dialog {
     padding: 18px;
     max-height: calc(100dvh - 32px);
     margin-top: 16px;

@@ -330,7 +330,7 @@ function customerActions(customer) {
         </el-tab-pane>
       </el-tabs>
     </section>
-    <el-dialog v-model="pointDialog" title="调整积分" width="460px">
+    <el-dialog v-model="pointDialog" title="调整积分" width="460px" class="management-dialog">
       <form id="point-form" class="dialog-form" @submit.prevent="savePoints">
         <p>{{ pointForm.name }} 当前积分 {{ points[pointForm.customerId] ?? 0 }}</p>
         <label>变动值

@@ -309,14 +309,14 @@ function redemptionActions(order) {
       </el-tabs>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑商品' : '新建商品'" width="680px">
+    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑商品' : '新建商品'" width="680px" class="management-dialog">
       <form id="product-form" class="dialog-form" @submit.prevent="saveProduct">
-        <label>名称<el-input v-model="form.name" maxlength="100" show-word-limit /></label>
-        <label>短句<el-input v-model="form.subtitle" maxlength="80" show-word-limit placeholder="例如：一抹暖杏，贴着皮肤" /></label>
-        <label>规格<el-input v-model="form.specification" maxlength="120" show-word-limit placeholder="例如：4.5 g" /></label>
-        <label>简介<el-input v-model="form.summary" type="textarea" :rows="3" maxlength="300" show-word-limit /></label>
-        <label>详情<el-input v-model="form.description" type="textarea" :rows="5" maxlength="4000" show-word-limit /></label>
-        <label>使用说明<el-input v-model="form.usageNote" type="textarea" :rows="3" maxlength="500" show-word-limit /></label>
+        <label>名称<el-input v-model="form.name" maxlength="100" /><span class="field-count">{{ form.name.length }} / 100</span></label>
+        <label>短句<el-input v-model="form.subtitle" maxlength="80" placeholder="例如：一抹暖杏，贴着皮肤" /><span class="field-count">{{ form.subtitle.length }} / 80</span></label>
+        <label>规格<el-input v-model="form.specification" maxlength="120" placeholder="例如：4.5 g" /><span class="field-count">{{ form.specification.length }} / 120</span></label>
+        <label>简介<el-input v-model="form.summary" type="textarea" :rows="3" maxlength="300" /><span class="field-count">{{ form.summary.length }} / 300</span></label>
+        <label>详情<el-input v-model="form.description" type="textarea" :rows="5" maxlength="4000" /><span class="field-count">{{ form.description.length }} / 4000</span></label>
+        <label>使用说明<el-input v-model="form.usageNote" type="textarea" :rows="3" maxlength="500" /><span class="field-count">{{ form.usageNote.length }} / 500</span></label>
         <label>图片
           <input type="file" accept="image/jpeg,image/png" multiple :disabled="form.imagePaths.length >= 8" @change="uploadImages" />
           <small>JPG 或 PNG，单张不超过 5 MB，最多 8 张。第一张是封面，可调整顺序。</small>
