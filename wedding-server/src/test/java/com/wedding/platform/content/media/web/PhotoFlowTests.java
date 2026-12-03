@@ -5,6 +5,8 @@ import com.wedding.platform.content.collection.persistence.entity.ContentCategor
 import com.wedding.platform.content.collection.persistence.entity.ContentTag;
 import com.wedding.platform.content.collection.persistence.repository.ContentCategoryRepository;
 import com.wedding.platform.content.collection.persistence.repository.ContentTagRepository;
+import com.wedding.platform.content.collection.persistence.repository.WorkCollectionRepository;
+import com.wedding.platform.content.shared.PublishStatus;
 import com.wedding.platform.content.media.application.CollectionPhotoService;
 import com.wedding.platform.content.media.persistence.entity.CollectionPhoto;
 import com.wedding.platform.content.media.persistence.entity.MediaAsset;
@@ -42,6 +44,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -72,6 +75,9 @@ class PhotoFlowTests {
 
     @Autowired
     private ContentTagRepository tagRepository;
+
+    @Autowired
+    private WorkCollectionRepository workCollectionRepository;
 
     @Autowired
     private CollectionPhotoRepository photoRepository;
@@ -363,6 +369,132 @@ class PhotoFlowTests {
         org.junit.jupiter.api.Assertions.assertNull(remaining.getCompareGroup());
         org.junit.jupiter.api.Assertions.assertNull(remaining.getCompareRole());
         org.junit.jupiter.api.Assertions.assertNotNull(extraId);
+    }
+
+
+    @Test
+    void ownerCanModifyCancelCompareGroupsAndEditOnPublishedCollection() throws Exception {
+        String ownerToken = login(OWNER_MOBILE);
+        CollectionReference collection = createCollection(ownerToken, "Compare Modify Collection");
+
+        MockMultipartFile p0 = new MockMultipartFile(
+                "files", "p0.jpg", MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                image("jpeg", 800, 1000, new Color(110, 100, 90)));
+        MockMultipartFile p1 = new MockMultipartFile(
+                "files", "p1.jpg", MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                image("jpeg", 800, 1000, new Color(190, 110, 130)));
+        MockMultipartFile p2 = new MockMultipartFile(
+                "files", "p2.jpg", MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                image("jpeg", 800, 1000, new Color(100, 120, 110)));
+        MockMultipartFile p3 = new MockMultipartFile(
+                "files", "p3.jpg", MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                image("jpeg", 800, 1000, new Color(180, 140, 120)));
+
+        String uploadJson = mockMvc.perform(multipart("/api/collections/{collectionId}/photos", collection.id())
+                        .file(p0).file(p1).file(p2).file(p3)
+                        .header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos.length()").value(4))
+                .andReturn().getResponse().getContentAsString();
+        Number version = JsonPath.read(uploadJson, "$.collectionVersion");
+        Number id0 = JsonPath.read(uploadJson, "$.photos[0].id");
+        Number id1 = JsonPath.read(uploadJson, "$.photos[1].id");
+        Number id2 = JsonPath.read(uploadJson, "$.photos[2].id");
+        Number id3 = JsonPath.read(uploadJson, "$.photos[3].id");
+
+        // 初始两组：(p0,p1)、(p2,p3)
+        String twoGroupsJson = mockMvc.perform(put("/api/collections/{collectionId}/photos/compare", collection.id())
+                        .header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version": %d, "groups": [
+                                  {"beforePhotoId": %d, "afterPhotoId": %d},
+                                  {"beforePhotoId": %d, "afterPhotoId": %d}]}
+                                """.formatted(version.longValue(), id0.longValue(), id1.longValue(),
+                                id2.longValue(), id3.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos[2].compareGroup").value(2))
+                .andReturn().getResponse().getContentAsString();
+        Number v2 = JsonPath.read(twoGroupsJson, "$.collectionVersion");
+
+        // 修改：第1组妆前妆后互换（p1 作妆前、p0 作妆后）；取消第2组（只提交第1组）
+        String modifiedJson = mockMvc.perform(put("/api/collections/{collectionId}/photos/compare", collection.id())
+                        .header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version": %d, "groups": [{"beforePhotoId": %d, "afterPhotoId": %d}]}
+                                """.formatted(v2.longValue(), id1.longValue(), id0.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos[0].compareRole").value("AFTER"))
+                .andExpect(jsonPath("$.photos[1].compareRole").value("BEFORE"))
+                .andExpect(jsonPath("$.photos[2].compareGroup").isEmpty())
+                .andExpect(jsonPath("$.photos[2].compareRole").isEmpty())
+                .andExpect(jsonPath("$.photos[3].compareGroup").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        Number v3 = JsonPath.read(modifiedJson, "$.collectionVersion");
+
+        // 换组：把 p2/p3 重新配成一组，并与 p0/p1 组交换提交顺序（组号随之变化）
+        String regroupJson = mockMvc.perform(put("/api/collections/{collectionId}/photos/compare", collection.id())
+                        .header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version": %d, "groups": [
+                                  {"beforePhotoId": %d, "afterPhotoId": %d},
+                                  {"beforePhotoId": %d, "afterPhotoId": %d}]}
+                                """.formatted(v3.longValue(), id2.longValue(), id3.longValue(),
+                                id1.longValue(), id0.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos[2].compareGroup").value(1))
+                .andExpect(jsonPath("$.photos[0].compareGroup").value(2))
+                .andReturn().getResponse().getContentAsString();
+        Number v4 = JsonPath.read(regroupJson, "$.collectionVersion");
+
+        // 置为已发布后，对比标记仍可取消（空列表）与重新设置，且不改变发布状态
+        var work = workCollectionRepository.findById(collection.id()).orElseThrow();
+        work.setPublishStatus(PublishStatus.PUBLISHED);
+        workCollectionRepository.saveAndFlush(work);
+        String listJson = mockMvc.perform(get("/api/collections/{collectionId}/photos", collection.id())
+                        .header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Number publishedVersion = JsonPath.read(listJson, "$.collectionVersion");
+        org.junit.jupiter.api.Assertions.assertNotEquals(v4.longValue(), publishedVersion.longValue());
+
+        String clearedJson = mockMvc.perform(put("/api/collections/{collectionId}/photos/compare", collection.id())
+                        .header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version": %d, "groups": []}
+                                """.formatted(publishedVersion.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos[0].compareGroup").isEmpty())
+                .andExpect(jsonPath("$.photos[2].compareGroup").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        Number v5 = JsonPath.read(clearedJson, "$.collectionVersion");
+        org.junit.jupiter.api.Assertions.assertEquals(PublishStatus.PUBLISHED,
+                workCollectionRepository.findById(collection.id()).orElseThrow().getPublishStatus());
+
+        // 已发布状态下重新设置一组对比标记
+        mockMvc.perform(put("/api/collections/{collectionId}/photos/compare", collection.id())
+                        .header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version": %d, "groups": [{"beforePhotoId": %d, "afterPhotoId": %d}]}
+                                """.formatted(v5.longValue(), id0.longValue(), id1.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos[0].compareRole").value("BEFORE"))
+                .andExpect(jsonPath("$.photos[1].compareRole").value("AFTER"));
+
+        // 已发布状态下其他图片操作仍锁定（删除应 409）
+        String latestJson = mockMvc.perform(get("/api/collections/{collectionId}/photos", collection.id())
+                        .header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Number latestVersion = JsonPath.read(latestJson, "$.collectionVersion");
+        mockMvc.perform(delete("/api/collections/{collectionId}/photos/{photoId}", collection.id(), id3.longValue())
+                        .header("Authorization", bearer(ownerToken))
+                        .param("version", latestVersion.toString()))
+                .andExpect(status().isConflict());
     }
 
     private CollectionReference createCollection(String ownerToken, String title) throws Exception {

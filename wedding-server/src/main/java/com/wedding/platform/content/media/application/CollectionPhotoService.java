@@ -289,7 +289,7 @@ public class CollectionPhotoService {
         SystemUser actor = getActor(operatorId);
         WorkCollection collection = getCollection(collectionId);
         requireAccess(actor, collection);
-        requireEditable(collection);
+        // 对比标记是唯一允许在已发布状态下直接修改/取消的项，上传/删除/排序/封面仍走 requireEditable 锁定
         requireVersion(collection, request.version());
 
         List<CollectionPhoto> photos = photoRepository
@@ -336,15 +336,22 @@ public class CollectionPhotoService {
             return toResponse(collection);
         }
 
-        prepareContentChange(collection, operatorId);
+        boolean published = PublishStatus.PUBLISHED == collection.getPublishStatus();
+        if (!published) {
+            prepareContentChange(collection, operatorId);
+        }
         for (CollectionPhoto photo : changed) {
             photo.setCompareGroup(targetGroup.get(photo.getId()));
             photo.setCompareRole(targetRole.get(photo.getId()));
             photo.setUpdatedBy(operatorId);
-            resetPhotoReview(photo, operatorId);
+            if (!published) {
+                resetPhotoReview(photo, operatorId);
+            }
         }
         photoRepository.saveAll(changed);
-        markContentChanged(collection, operatorId);
+        if (!published) {
+            markContentChanged(collection, operatorId);
+        }
         bumpCollection(collection, operatorId);
         auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION_PHOTO", "SET_COMPARE_GROUPS",
                 "WORK_COLLECTION", collectionId, "Collection compare groups updated: " + request.groups().size() + " groups", ipAddress);

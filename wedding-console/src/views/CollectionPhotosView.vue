@@ -79,6 +79,13 @@ const currentFieldItems = computed(() =>
 onMounted(async () => { await loadData(); await refreshUploads() })
 
 onBeforeRouteLeave(async () => {
+  if (compareDirty.value) {
+    try {
+      await ElMessageBox.confirm('对比图标记有未保存的修改，离开后将丢失。', '未保存的修改', {
+        confirmButtonText: '离开页面', cancelButtonText: '继续编辑', type: 'warning',
+      })
+    } catch { return false }
+  }
   if (!transferring.value) return true
   try {
     await ElMessageBox.confirm('离开会中断尚未传完的图片，已上传的图片会继续处理。', '图片仍在上传', {
@@ -147,21 +154,20 @@ const incompleteCompareGroups = computed(() =>
 )
 
 const compareDirty = computed(() => {
-  const server = new Map()
+  // 按「组内 photoId:角色 集合」比较，取消单张/整组、互换角色、换组都能被识别为未保存修改
+  const serverGroups = new Map()
   for (const photo of photos.value) {
     if (photo.compareGroup == null || !photo.compareRole) continue
-    if (!server.has(photo.compareGroup)) server.set(photo.compareGroup, {})
-    server.get(photo.compareGroup)[photo.compareRole] = photo.id
+    if (!serverGroups.has(photo.compareGroup)) serverGroups.set(photo.compareGroup, [])
+    serverGroups.get(photo.compareGroup).push(`${photo.id}:${photo.compareRole}`)
   }
-  const serverPairs = [...server.values()]
-    .filter((pair) => pair.BEFORE && pair.AFTER)
-    .map((pair) => `${pair.BEFORE}:${pair.AFTER}`)
-    .sort()
-  const localPairs = compareGroups.value
-    .filter((group) => group.beforePhotoId && group.afterPhotoId)
-    .map((group) => `${group.beforePhotoId}:${group.afterPhotoId}`)
-    .sort()
-  return JSON.stringify(serverPairs) !== JSON.stringify(localPairs)
+  const localGroups = new Map()
+  for (const [photoId, mark] of Object.entries(compareMarks.value)) {
+    if (!localGroups.has(mark.group)) localGroups.set(mark.group, [])
+    localGroups.get(mark.group).push(`${photoId}:${mark.role}`)
+  }
+  const normalize = (groups) => [...groups.values()].map((items) => items.sort().join('|')).sort()
+  return JSON.stringify(normalize(serverGroups)) !== JSON.stringify(normalize(localGroups))
 })
 
 function compareMarkOf(photo) {
@@ -180,10 +186,20 @@ function setCompareGroup(photo, value) {
     : Number(value)
   const current = marks[photo.id]
   let role = current?.role || 'BEFORE'
-  const clash = Object.entries(marks).some(([id, mark]) =>
-    Number(id) !== photo.id && mark.group === group && mark.role === role)
-  if (clash) {
-    role = role === 'BEFORE' ? 'AFTER' : 'BEFORE'
+  const occupantOf = (targetRole) => {
+    const entry = Object.entries(marks).find(([id, mark]) =>
+      Number(id) !== photo.id && mark.group === group && mark.role === targetRole)
+    return entry ? photoById(Number(entry[0])) : null
+  }
+  if (occupantOf(role)) {
+    const otherRole = role === 'BEFORE' ? 'AFTER' : 'BEFORE'
+    if (occupantOf(otherRole)) {
+      const names = [occupantOf('BEFORE'), occupantOf('AFTER')]
+        .map((item) => item?.originalName || '未知图片').join('、')
+      ElMessage.warning(`第 ${group} 组已被「${names}」占满，无法再加入，请先取消其中一张的标记`)
+      return
+    }
+    role = otherRole
   }
   marks[photo.id] = { group, role }
   compareMarks.value = marks
@@ -192,13 +208,45 @@ function setCompareGroup(photo, value) {
 function setCompareRole(photo, role) {
   const current = compareMarks.value[photo.id]
   if (!current || current.role === role) return
-  const clash = Object.entries(compareMarks.value).some(([id, mark]) =>
+  const partnerEntry = Object.entries(compareMarks.value).find(([id, mark]) =>
     Number(id) !== photo.id && mark.group === current.group && mark.role === role)
-  if (clash) {
-    ElMessage.warning(`第 ${current.group} 组已有${role === 'BEFORE' ? '妆前' : '妆后'}图，请先取消那张图的标记`)
+  const marks = { ...compareMarks.value, [photo.id]: { ...current, role } }
+  if (partnerEntry) {
+    // 槽位被同组搭档占着：直接互换妆前/妆后
+    marks[partnerEntry[0]] = { ...partnerEntry[1], role: current.role }
+    compareMarks.value = marks
+    ElMessage.success(`第 ${current.group} 组妆前/妆后已互换，点「保存对比图」生效`)
     return
   }
-  compareMarks.value = { ...compareMarks.value, [photo.id]: { ...current, role } }
+  compareMarks.value = marks
+}
+
+function cancelCompareMark(photo) {
+  const current = compareMarks.value[photo.id]
+  if (!current) return
+  const marks = { ...compareMarks.value }
+  delete marks[photo.id]
+  compareMarks.value = marks
+  const partnerLeft = Object.values(marks).some((mark) => mark.group === current.group)
+  if (partnerLeft) {
+    ElMessage.warning(`已取消「${photo.originalName}」的标记；第 ${current.group} 组还剩一张图，补齐配对或取消整组后才能保存`)
+  } else {
+    ElMessage.success(`已取消「${photo.originalName}」的对比标记，点「保存对比图」生效`)
+  }
+}
+
+function cancelCompareGroup(groupNo) {
+  const marks = { ...compareMarks.value }
+  let removed = 0
+  for (const [photoId, mark] of Object.entries(marks)) {
+    if (mark.group === groupNo) {
+      delete marks[photoId]
+      removed += 1
+    }
+  }
+  if (!removed) return
+  compareMarks.value = marks
+  ElMessage.success(`第 ${groupNo} 组已整组取消，点「保存对比图」生效`)
 }
 
 function photoById(id) {
@@ -206,7 +254,7 @@ function photoById(id) {
 }
 
 async function saveCompareGroups() {
-  if (publishedLocked.value || savingCompare.value) return
+  if (savingCompare.value) return
   if (incompleteCompareGroups.value.length) {
     const groups = incompleteCompareGroups.value.map((group) => `第 ${group.group} 组`).join('、')
     ElMessage.warning(`${groups}还缺一张图，请补齐或取消标记后再保存`)
@@ -504,7 +552,7 @@ function photoActions(photo, index) {
     </section>
 
     <div v-if="publishedLocked" class="locked-notice">
-      当前作品集已发布，图片上传、排序、封面和删除操作已锁定。
+      当前作品集已发布，图片上传、排序、封面和删除操作已锁定；对比图标记仍可修改和取消，保存后立即生效。
     </div>
 
     <div v-if="photos.length && !coverPhotoId" class="cover-hint">
@@ -544,7 +592,7 @@ function photoActions(photo, index) {
           <small>{{ formatDateTime(photo.createdAt) }}</small>
           <small v-if="photo.rejectionReason" class="photo-rejection">{{ photo.rejectionReason }}</small>
         </div>
-        <div v-if="!publishedLocked" class="compare-mark-row">
+        <div class="compare-mark-row">
           <span class="compare-mark-title">对比图</span>
           <el-select
             :model-value="compareMarkOf(photo)?.group ?? ''"
@@ -571,8 +619,14 @@ function photoActions(photo, index) {
             :disabled="!compareMarkOf(photo)"
             @click="setCompareRole(photo, 'AFTER')"
           >妆后</button>
+          <button
+            v-if="compareMarkOf(photo)"
+            type="button"
+            class="compare-cancel-btn"
+            @click="cancelCompareMark(photo)"
+          >取消标记</button>
         </div>
-        <RowActions class="photo-commands" :label="photo.originalName" :actions="photoActions(photo, index)" :note="publishedLocked ? '已发布 · 下架后可修改' : ''" />
+        <RowActions class="photo-commands" :label="photo.originalName" :actions="photoActions(photo, index)" :note="publishedLocked ? '已发布 · 图片操作已锁定' : ''" />
       </article>
     </section>
 
@@ -580,16 +634,19 @@ function photoActions(photo, index) {
       <div class="compare-heading">
         <div>
           <h3><Columns2 :size="17" />妆前妆后对比图</h3>
-          <p>在上方图片列表中为每张图选择组号并标记妆前/妆后，点「保存对比图」生效；官网和小程序详情页会显示拖动对比滑杆。已发布时需下架后修改。</p>
+          <p>在上方图片列表中为每张图选择组号并标记妆前/妆后，点「保存对比图」生效；已标记的图片可改组号、互换妆前/妆后或取消标记。已发布作品集也可以直接修改，保存后官网和小程序详情页立即生效。</p>
         </div>
-        <button
-          class="primary-command compact-command"
-          type="button"
-          :disabled="publishedLocked || savingCompare || !compareDirty"
-          @click="saveCompareGroups"
-        >
-          <Save :size="16" />保存对比图
-        </button>
+        <div class="compare-save-actions">
+          <span v-if="compareDirty" class="compare-dirty-hint">有未保存的对比标记修改</span>
+          <button
+            class="primary-command compact-command"
+            type="button"
+            :disabled="savingCompare || !compareDirty"
+            @click="saveCompareGroups"
+          >
+            <Save :size="16" />保存对比图
+          </button>
+        </div>
       </div>
 
       <div v-if="compareGroups.length" class="compare-group-list">
@@ -605,6 +662,7 @@ function photoActions(photo, index) {
             <span v-else class="compare-missing">缺妆后图</span>
             <figcaption>第 {{ group.group }} 组 · 妆后{{ group.afterPhotoId ? ` · ${photoById(group.afterPhotoId)?.originalName}` : '' }}</figcaption>
           </figure>
+          <button type="button" class="compare-group-cancel" @click="cancelCompareGroup(group.group)">取消整组</button>
         </article>
       </div>
       <p v-else class="compare-empty">尚未标记对比组。在上方图片列表中为图片选择组号并标记妆前/妆后即可配对。</p>
@@ -703,6 +761,12 @@ function photoActions(photo, index) {
 .compare-role-btn { padding: 4px 12px; border: 1px solid var(--line, #dcded8); border-radius: 999px; background: #fff; color: var(--ink, #282b28); font-size: 12px; cursor: pointer; }
 .compare-role-btn.active { background: var(--green, #315f4b); border-color: var(--green, #315f4b); color: #fff; }
 .compare-role-btn:disabled { opacity: .45; cursor: not-allowed; }
+.compare-cancel-btn { padding: 4px 10px; border: 1px solid #d8b4ac; border-radius: 999px; background: #fff; color: var(--red, #9b3b45); font-size: 12px; cursor: pointer; }
+.compare-cancel-btn:hover { background: #fdf1ef; }
+.compare-save-actions { display: flex; align-items: center; gap: 10px; }
+.compare-dirty-hint { color: var(--red, #9b3b45); font-size: 13px; }
+.compare-group-cancel { align-self: center; padding: 5px 12px; border: 1px solid #d8b4ac; border-radius: 999px; background: #fff; color: var(--red, #9b3b45); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.compare-group-cancel:hover { background: #fdf1ef; }
 .compare-missing { display: inline-flex; align-items: center; justify-content: center; min-height: 72px; padding: 8px; border: 1px dashed #d8b4ac; border-radius: 8px; color: var(--red, #9b3b45); font-size: 13px; }
 @media (max-width: 600px) {
   .upload-queue { padding: 14px; }
