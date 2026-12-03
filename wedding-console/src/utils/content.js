@@ -46,7 +46,6 @@ const errorMessages = {
   FEEDBACK_WITHDRAW_LOCKED: '已公开或已下架评价不能撤回',
   FEEDBACK_EDIT_ACCESS_DENIED: '只有管理员或原提交人可以修改、撤回该评价',
   FEEDBACK_REPLY_PUBLISHED_LOCKED: '已通过的公开回复不能继续编辑',
-  FEEDBACK_COLLECTION_NOT_PUBLIC: '该评价所属作品集未公开，无法发布评价',
   FEEDBACK_NOT_OFFLINE: '只有已通过且已下架的评价才能重新公开',
   FEEDBACK_NOT_PUBLISHED: '只有已公开的评价才能下架',
   FEEDBACK_NOT_PENDING: '当前评价不在待审核状态',

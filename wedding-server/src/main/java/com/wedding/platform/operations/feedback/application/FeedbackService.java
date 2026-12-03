@@ -110,10 +110,8 @@ public class FeedbackService {
                         null,
                         PageRequest.of(0, OPTIONS_LIMIT))
                 .getContent();
-        List<SystemUser> creators = userRepository.findAllByAccountTypeAndDeletedFalseOrderByCreatedAtDesc("CREATOR")
-                .stream()
-                .filter(user -> "ACTIVE".equals(user.getAccountStatus()))
-                .toList();
+        // 不按 ACTIVE 过滤：已停用但仍参与作品集的创作者也要能被选为被评价人
+        List<SystemUser> creators = userRepository.findAllByAccountTypeAndDeletedFalseOrderByCreatedAtDesc("CREATOR");
         return new FeedbackDtos.FeedbackOptions(
                 collections.stream().map(this::collectionSummary).toList(),
                 creators.stream().map(this::creatorSummary).toList()
@@ -156,11 +154,12 @@ public class FeedbackService {
     ) {
         SystemUser admin = requireAdmin(userId);
         WorkCollection collection = getCollection(request.collectionId());
-        SystemUser creator = getCreator(request.creatorUserId());
+        SystemUser creator = resolveCreator(collection, request.creatorUserId());
         requireCreatorInCollection(collection, creator);
 
         CustomerFeedback feedback = new CustomerFeedback();
         apply(feedback, request);
+        feedback.setCreatorUserId(creator.getId());
         feedback.setSubmittedBy(userId);
         feedback.setReviewStatus(FeedbackReviewStatus.PENDING);
         feedback.setPublishStatus(FeedbackPublishStatus.UNPUBLISHED);
@@ -199,11 +198,11 @@ public class FeedbackService {
         }
 
         WorkCollection collection = getCollection(request.collectionId());
-        SystemUser creator = getCreator(request.creatorUserId());
+        SystemUser creator = resolveCreator(collection, request.creatorUserId());
         requireCreatorInCollection(collection, creator);
         // 客户称呼、星级、评价内容是客户原话，编辑时不允许修改，仅可调整作品集与创作者
         feedback.setCollectionId(request.collectionId());
-        feedback.setCreatorUserId(request.creatorUserId());
+        feedback.setCreatorUserId(creator.getId());
         feedback.setReviewStatus(FeedbackReviewStatus.PENDING);
         feedback.setRejectionReason(null);
         feedback.setReviewedBy(null);
@@ -313,11 +312,7 @@ public class FeedbackService {
         requireVersion(feedback.getVersion(), request.version(), "FEEDBACK_VERSION_CONFLICT");
         requirePending(feedback);
         WorkCollection collection = getCollection(feedback.getCollectionId());
-        if (PublishStatus.PUBLISHED != collection.getPublishStatus()
-                || ContentVisibility.PUBLIC != collection.getVisibility()) {
-            throw new ApiException(HttpStatus.CONFLICT, "FEEDBACK_COLLECTION_NOT_PUBLIC",
-                    "该评价所属作品集未公开，无法发布评价");
-        }
+        requireCollectionPublic(collection);
 
         Instant now = Instant.now();
         feedback.setReviewStatus(FeedbackReviewStatus.APPROVED);
@@ -432,11 +427,7 @@ public class FeedbackService {
                     "Only approved offline feedback can be published again");
         }
         WorkCollection collection = getCollection(feedback.getCollectionId());
-        if (PublishStatus.PUBLISHED != collection.getPublishStatus()
-                || ContentVisibility.PUBLIC != collection.getVisibility()) {
-            throw new ApiException(HttpStatus.CONFLICT, "FEEDBACK_COLLECTION_NOT_PUBLIC",
-                    "该评价所属作品集未公开，无法发布评价");
-        }
+        requireCollectionPublic(collection);
         feedback.setPublishStatus(FeedbackPublishStatus.PUBLISHED);
         feedback.setPublishedAt(Instant.now());
         feedback.setOfflineReason(null);
@@ -759,6 +750,48 @@ public class FeedbackService {
         return collectionRepository.findByIdAndDeletedFalse(collectionId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COLLECTION_NOT_FOUND",
                         "Work collection was not found"));
+    }
+
+    private void requireCollectionPublic(WorkCollection collection) {
+        if (PublishStatus.PUBLISHED != collection.getPublishStatus()) {
+            String statusLabel = PublishStatus.OFFLINE == collection.getPublishStatus() ? "已下架" : "未发布";
+            throw new ApiException(HttpStatus.CONFLICT, "FEEDBACK_COLLECTION_NOT_PUBLIC",
+                    "该评价所属作品集「" + collection.getTitle() + "」当前" + statusLabel
+                            + "，请先在作品集管理中发布该作品集，再通过评价");
+        }
+        if (ContentVisibility.PUBLIC != collection.getVisibility()) {
+            throw new ApiException(HttpStatus.CONFLICT, "FEEDBACK_COLLECTION_NOT_PUBLIC",
+                    "该评价所属作品集「" + collection.getTitle() + "」可见性不是公开，请先在作品集管理中改为公开，再通过评价");
+        }
+    }
+
+    /**
+     * 解析被评价创作者：传了 id 就校验该账号（已停用的创作者也允许被评价，不再要求 ACTIVE）；
+     * 没传则自动带出作品集的第一个创作者；作品集没有任何创作者时明确报错并给出下一步。
+     */
+    private SystemUser resolveCreator(WorkCollection collection, Long creatorUserId) {
+        if (creatorUserId != null) {
+            SystemUser creator = userRepository.findById(creatorUserId)
+                    .filter(user -> !Boolean.TRUE.equals(user.getDeleted()))
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "FEEDBACK_CREATOR_INVALID",
+                            "The reviewed creator does not exist"));
+            if (!isCreator(creator)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "FEEDBACK_CREATOR_INVALID",
+                        "The reviewed account must be a creator");
+            }
+            return creator;
+        }
+        for (Long candidateId : collectionCreatorIds(collection)) {
+            SystemUser candidate = userRepository.findById(candidateId)
+                    .filter(user -> !Boolean.TRUE.equals(user.getDeleted()))
+                    .filter(this::isCreator)
+                    .orElse(null);
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        throw new ApiException(HttpStatus.BAD_REQUEST, "FEEDBACK_COLLECTION_NO_CREATOR",
+                "该作品集还没有创作者，请先在作品集管理中为该作品集添加创作者，再代提交评价");
     }
 
     private SystemUser getCreator(Long creatorId) {

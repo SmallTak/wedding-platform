@@ -766,6 +766,85 @@ class OperationsFlowTests {
                         .value(org.hamcrest.Matchers.hasItem("女子塑形")));
     }
 
+
+    @Test
+    void feedbackProxySubmitAutoResolvesCreatorAndApproveExplainsOfflineCollection() throws Exception {
+        String adminToken = login(ADMIN_MOBILE);
+
+        // 不传 creatorUserId：后端自动带出作品集创作者
+        String autoJson = mockMvc.perform(post("/api/feedback")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "collectionId": %d,
+                                  "customerDisplayName": "自动带出客户",
+                                  "rating": 5,
+                                  "content": "不选创作者也能代提交"
+                                }
+                                """.formatted(collection.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.creator.id").value(creator.getId().intValue()))
+                .andReturn().getResponse().getContentAsString();
+        Number autoFeedbackId = JsonPath.read(autoJson, "$.id");
+        Number autoVersion = JsonPath.read(autoJson, "$.version");
+
+        // 作品集下架时通过评价：409 且消息说清是已下架、要先发布
+        try {
+            collection.setPublishStatus(PublishStatus.OFFLINE);
+            collection = collectionRepository.saveAndFlush(collection);
+            mockMvc.perform(post("/api/admin/feedback/{feedbackId}/approve", autoFeedbackId.longValue())
+                            .header("Authorization", bearer(adminToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"version\":" + autoVersion.longValue() + "}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("FEEDBACK_COLLECTION_NOT_PUBLIC"))
+                    .andExpect(jsonPath("$.message").value(
+                            org.hamcrest.Matchers.containsString("已下架")));
+        } finally {
+            collection = collectionRepository.findById(collection.getId()).orElseThrow();
+            collection.setPublishStatus(PublishStatus.PUBLISHED);
+            collection = collectionRepository.saveAndFlush(collection);
+        }
+
+        // 重新发布后可正常通过
+        mockMvc.perform(post("/api/admin/feedback/{feedbackId}/approve", autoFeedbackId.longValue())
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":" + autoVersion.longValue() + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.publishStatus").value("PUBLISHED"));
+
+        // 没有任何创作者的作品集：代提交明确报错
+        ContentCategory category = ensureCategory("Operations No Creator Category", 810);
+        WorkCollection noCreator = new WorkCollection();
+        noCreator.setTitle("Operations No Creator Collection");
+        noCreator.setDescription("No creator feedback test");
+        noCreator.setCategoryId(category.getId());
+        noCreator.setVisibility(ContentVisibility.PUBLIC);
+        noCreator.setReviewStatus(ReviewStatus.APPROVED);
+        noCreator.setPublishStatus(PublishStatus.PUBLISHED);
+        noCreator.setSortOrder(0);
+        noCreator.setFeatured(false);
+        noCreator.setPinned(false);
+        noCreator.setCreatedBy(admin.getId());
+        noCreator.setUpdatedBy(admin.getId());
+        noCreator = collectionRepository.saveAndFlush(noCreator);
+        mockMvc.perform(post("/api/feedback")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "collectionId": %d,
+                                  "customerDisplayName": "无创作者客户",
+                                  "rating": 4,
+                                  "content": "应该被明确拒绝"
+                                }
+                                """.formatted(noCreator.getId())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("FEEDBACK_COLLECTION_NO_CREATOR"));
+    }
+
     private String feedbackRequest(Long collectionId, Long creatorId, Long version, String content) {
         String versionField = version == null ? "" : "\"version\":" + version + ",";
         return """

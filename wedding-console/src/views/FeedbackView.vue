@@ -139,10 +139,14 @@ function dayAfterIso(value) {
 }
 
 function resetForm() {
+  const firstCollection = options.collections[0] || null
+  const firstCreatorId = firstCollection
+    ? options.creators.find((creator) => (firstCollection.creatorUserIds || []).includes(creator.id))?.id || null
+    : null
   Object.assign(form, {
     version: null,
-    collectionId: options.collections[0]?.id || null,
-    creatorUserId: isAdmin.value ? null : auth.user?.id || null,
+    collectionId: firstCollection?.id || null,
+    creatorUserId: isAdmin.value ? firstCreatorId : auth.user?.id || null,
     customerDisplayName: '',
     rating: 5,
     content: '',
@@ -174,8 +178,8 @@ async function saveFeedback() {
     ElMessage.warning('请选择作品集')
     return
   }
-  if (!form.creatorUserId) {
-    ElMessage.warning(availableCreators.value.length ? '请选择被评价创作者' : '该作品集暂无可选创作者，请先为作品集添加创作者')
+  if (!availableCreators.value.length) {
+    ElMessage.warning('该作品集暂无创作者，请先在作品集管理中为该作品集添加创作者，再代提交评价')
     return
   }
   if (!form.customerDisplayName.trim()) {
@@ -519,7 +523,7 @@ function feedbackActions(item) {
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑客户评价' : '代提交客户评价'" width="620px" class="management-dialog">
       <form id="feedback-form" class="dialog-form" @submit.prevent="saveFeedback">
         <label>
-          作品集
+          作品集 *
           <el-select v-model="form.collectionId" filterable placeholder="选择作品集" no-data-text="暂无作品集">
             <el-option
               v-for="collection in options.collections"
@@ -539,9 +543,11 @@ function feedbackActions(item) {
               :value="creator.id"
             />
           </el-select>
+          <small v-if="availableCreators.length" style="color: #909399">已自动带出作品集创作者，可改选</small>
+          <small v-else style="color: #b56a5d">该作品集暂无创作者，请先在作品集管理中添加创作者</small>
         </label>
         <label>
-          客户称呼
+          客户称呼 *
           <el-input v-model="form.customerDisplayName" :disabled="Boolean(editingId)" maxlength="100" show-word-limit placeholder="例如：林女士" />
         </label>
         <label>
@@ -549,14 +555,14 @@ function feedbackActions(item) {
           <el-rate v-model="form.rating" :disabled="Boolean(editingId)" />
         </label>
         <label>
-          评价内容
+          评价内容 *
           <el-input v-model="form.content" :disabled="Boolean(editingId)" type="textarea" :rows="6" maxlength="2000" show-word-limit />
           <small v-if="editingId" style="color: #909399">客户称呼、星级和评价内容为客户原话，不可修改；保存后将重新提交审核。</small>
         </label>
       </form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" native-type="submit" form="feedback-form" :loading="saving">提交审核</el-button>
+        <el-button type="primary" native-type="submit" form="feedback-form" :loading="saving" :disabled="!availableCreators.length">提交审核</el-button>
       </template>
     </el-dialog>
 

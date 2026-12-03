@@ -21,7 +21,8 @@ public final class FeedbackDtos {
     public record UpsertFeedbackRequest(
             @PositiveOrZero(message = "Version must not be negative") Long version,
             @NotNull(message = "Collection id is required") Long collectionId,
-            @NotNull(message = "Creator user id is required") Long creatorUserId,
+            // 可空：为空时后端自动带出作品集的创作者
+            Long creatorUserId,
             @NotBlank(message = "Customer display name is required")
             @Size(max = 100, message = "Customer display name is too long")
             String customerDisplayName,
