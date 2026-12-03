@@ -5,6 +5,7 @@ import { request, media, notify } from '../../lib/api'
 import { favorites, isFavorite, setFavorite, refreshFavorites } from '../../lib/favorites'
 import CompareSlider from '../../components/CompareSlider.vue'
 const detail = ref(null), error = ref(''), loading = ref(false)
+const feedbackList = ref([])
 let id
 const comparePairs = computed(() => {
   const groups = {}
@@ -15,7 +16,9 @@ const comparePairs = computed(() => {
   }
   return Object.keys(groups).sort((a, b) => a - b).map((key) => groups[key]).filter((pair) => pair.BEFORE && pair.AFTER)
 })
-async function load() { loading.value = true; error.value = ''; try { detail.value = await request(`/public/mini/collections/${id}`) } catch (e) { error.value = e.message } finally { loading.value = false } }
+async function load() { loading.value = true; error.value = ''; try { detail.value = await request(`/public/mini/collections/${id}`); loadFeedback() } catch (e) { error.value = e.message } finally { loading.value = false } }
+async function loadFeedback() { try { feedbackList.value = await request(`/public/feedback/collection/${id}`) } catch (e) { feedbackList.value = [] } }
+function stars(rating) { return '★'.repeat(Math.max(0, Math.min(5, rating || 0))) }
 async function preview(index) {
   try {
     // Fetch fresh signed links when opening the gallery; links are deliberately short-lived.
@@ -36,6 +39,14 @@ onShareAppMessage(() => ({ title: detail.value?.collection.title || '糖诗美�
       <CompareSlider v-for="(pair, index) in comparePairs" :key="index" class="compare-block" :before-url="media(pair.BEFORE.previewUrl || pair.BEFORE.originalUrl)" :after-url="media(pair.AFTER.previewUrl || pair.AFTER.originalUrl)" />
     </template>
     <image v-for="(photo, index) in detail.photos" :key="photo.id" class="gallery-image" :src="media(photo.previewUrl)" mode="widthFix" lazy-load @tap="preview(index)"/>
+    <view v-if="feedbackList.length" class="feedback-section">
+      <text class="compare-heading">客户评价</text>
+      <view v-for="item in feedbackList" :key="item.id" class="feedback-item">
+        <view class="feedback-head"><text class="feedback-stars">{{ stars(item.rating) }}</text><text class="feedback-name">{{ item.customerDisplayName }}</text></view>
+        <text class="feedback-content">{{ item.content }}</text>
+        <view v-if="item.reply" class="feedback-reply"><text class="feedback-reply-label">商家回复</text><text class="feedback-reply-content">{{ item.reply.content }}</text></view>
+      </view>
+    </view>
     <view class="detail-utility">
       <button class="link" :disabled="favorites.pending[detail.collection.id]" @tap="setFavorite(detail.collection.id)">{{ isFavorite(detail.collection.id) ? '♥ 已收藏' : '♡ 收藏作品' }}</button>
       <button class="link" open-type="share">分享这份作品</button>
@@ -45,4 +56,5 @@ onShareAppMessage(() => ({ title: detail.value?.collection.title || '糖诗美�
 
 <style scoped>
 .detail-utility{display:flex;justify-content:flex-end;gap:12px;margin-top:12px}.detail-utility button{min-height:44px;padding:8px 4px;font-size:14px;line-height:1.5}.detail-actions{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding-bottom:env(safe-area-inset-bottom)}.detail-actions button{width:100%;min-height:44px;margin:0}.compare-heading{display:block;margin:24rpx 0 12rpx;font-size:30rpx;font-weight:600;color:#1c211d}.compare-block{margin-bottom:20rpx}
+.feedback-section{margin-top:32rpx}.feedback-item{padding:20rpx 0;border-top:1px solid #e4e1d6}.feedback-head{display:flex;align-items:center;gap:16rpx}.feedback-stars{color:#b8862f;font-size:26rpx;letter-spacing:2rpx}.feedback-name{color:#817d70;font-size:24rpx}.feedback-content{display:block;margin-top:10rpx;color:#302f29;font-size:28rpx;line-height:1.7}.feedback-reply{margin-top:14rpx;padding:16rpx 20rpx;background:#f3f1e8;border-radius:12rpx}.feedback-reply-label{display:block;color:#294e43;font-size:22rpx;font-weight:600}.feedback-reply-content{display:block;margin-top:6rpx;color:#5d5a52;font-size:26rpx;line-height:1.6}
 </style>

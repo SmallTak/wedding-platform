@@ -15,7 +15,6 @@ const works = computed(() => home.value?.collections || [])
 const lead = computed(() => works.value[0] || null)
 const pair = computed(() => works.value.length >= 3 ? works.value.slice(1, 3) : [])
 const rest = computed(() => works.value.slice(works.value.length >= 3 ? 3 : 1))
-const quote = computed(() => (home.value?.feedback || []).find(item => item?.content) || null)
 const about = computed(() => home.value?.about || { summary: '', offerings: [] })
 
 function paintBar() {
@@ -27,9 +26,6 @@ function paintBar() {
 }
 function openWorks() { uni.switchTab({ url: '/pages/works/index' }) }
 function openOffering(item) { if (item?.id) openCategory(item.id) }
-function openQuote() {
-  if (quote.value?.collectionId) uni.navigateTo({ url: `/pages/detail/index?id=${quote.value.collectionId}` })
-}
 async function load() {
   loading.value = true
   error.value = ''
@@ -69,11 +65,6 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
         <view v-if="pair.length" class="pair">
           <WorkCard v-for="work in pair" :key="work.id" :work="work" compact :show-favorite="false" />
         </view>
-        <view v-if="quote" class="voice" @tap="openQuote">
-          <text class="voice-mark">“</text>
-          <text class="voice-text">{{ quote.content }}</text>
-          <text class="voice-name">{{ quote.customerDisplayName }}<text v-if="quote.collectionTitle"> · {{ quote.collectionTitle }}</text></text>
-        </view>
         <WorkCard v-for="work in rest" :key="work.id" :work="work" />
         <view v-if="!works.length" class="empty">新的妆造正在整理中</view>
         <view v-if="about.summary || about.offerings?.length" class="about">
@@ -106,10 +97,6 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .pair :deep(.work-card){margin-bottom:0}
 .pair :deep(.work-image){height:300rpx}
 .pair :deep(.work-title){font-size:15px;margin-bottom:0}
-.voice{margin:12rpx 0 28rpx;padding:28rpx 30rpx 24rpx;background:#fffef9;border-radius:12rpx;border-left:8rpx solid #294e43}
-.voice-mark{display:block;font-family:serif;font-size:42px;line-height:.8;color:#857b67}
-.voice-text{display:block;margin-top:8rpx;font-family:serif;font-size:17px;line-height:1.75;color:#302f29}
-.voice-name{display:block;margin-top:16rpx;color:#817d70;font-size:13px;line-height:1.6}
 .about{margin-top:48rpx;padding-top:36rpx;border-top:1px solid #e4e1d6}
 .about-title{display:block;margin:8rpx 0 16rpx;font-family:serif;font-size:28px;line-height:1.25;color:#294e43}
 .about-copy{display:block;color:#5d5a52;font-size:15px;line-height:1.8}
