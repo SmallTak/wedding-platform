@@ -95,12 +95,19 @@ async function loadOverview() {
   <main class="dashboard-content" v-loading="loading">
     <section class="metric-grid" aria-label="运营概览">
       <article v-for="metric in metrics" :key="metric.label" class="metric-item">
-        <span :class="['metric-indicator', metric.tone]"></span>
+        <span :class="['metric-indicator', metric.tone, { muted: !metric.value }]"></span>
         <p>{{ metric.label }}</p>
         <strong>{{ metric.value }}</strong>
         <small>{{ metric.note }}</small>
       </article>
     </section>
+    <p class="metric-legend" aria-label="卡片圆点图例">
+      <span><i style="background: var(--red)"></i>待处理</span>
+      <span><i style="background: var(--amber)"></i>需修改</span>
+      <span><i style="background: var(--green)"></i>可发布</span>
+      <span><i style="background: var(--ink)"></i>已发布</span>
+      <span><i style="background: #c9cdc4"></i>当前为 0</span>
+    </p>
 
     <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}</p>
 

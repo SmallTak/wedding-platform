@@ -1,8 +1,9 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
-import { onMounted, reactive, ref } from 'vue'
+import EmptyState from '../components/EmptyState.vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Check, Pencil, Plus, RefreshCw, Trash2, X } from '@lucide/vue'
+import { Check, Images, Pencil, Plus, RefreshCw, Search, Trash2, X } from '@lucide/vue'
 import { shopApi } from '../api/operations'
 import { apiErrorMessage, formatDateTime } from '../utils/content'
 
@@ -29,6 +30,33 @@ const emptyForm = () => ({
 })
 const form = reactive(emptyForm())
 const statusLabels = { PENDING_PICKUP: '待自取', REDEEMED: '已取货', CANCELLED: '已取消' }
+const query = ref('')
+const redemptionQuery = ref('')
+const PAGE_SIZE = 20
+const productPage = ref(1)
+const redemptionPage = ref(1)
+const filteredProducts = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  if (!keyword) return products.value
+  return products.value.filter((product) =>
+    [product.name, product.subtitle, product.summary].filter(Boolean)
+      .some((value) => value.toLowerCase().includes(keyword)),
+  )
+})
+const pagedProducts = computed(() =>
+  filteredProducts.value.slice((productPage.value - 1) * PAGE_SIZE, productPage.value * PAGE_SIZE),
+)
+const filteredRedemptions = computed(() => {
+  const keyword = redemptionQuery.value.trim().toLowerCase()
+  if (!keyword) return redemptions.value
+  return redemptions.value.filter((order) =>
+    [order.productName, order.customerName, order.orderNo, order.pickupCode].filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(keyword)),
+  )
+})
+const pagedRedemptions = computed(() =>
+  filteredRedemptions.value.slice((redemptionPage.value - 1) * PAGE_SIZE, redemptionPage.value * PAGE_SIZE),
+)
 
 onMounted(load)
 
@@ -200,6 +228,14 @@ function redemptionActions(order) {
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
         <h2 class="category-heading">积分商品</h2>
+        <div v-if="tab === 'products'" class="table-search">
+          <Search :size="17" />
+          <input v-model="query" type="search" placeholder="搜索商品名称或简介" aria-label="搜索积分商品" @input="productPage = 1" />
+        </div>
+        <div v-else class="table-search">
+          <Search :size="17" />
+          <input v-model="redemptionQuery" type="search" placeholder="搜索商品、客户或取货码" aria-label="搜索兑换单" @input="redemptionPage = 1" />
+        </div>
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" @click="load"><RefreshCw :size="17" /></button>
           <button v-if="tab === 'products'" class="primary-command compact-command" type="button" @click="openCreate"><Plus :size="17" />新建商品</button>
@@ -211,10 +247,14 @@ function redemptionActions(order) {
             <div class="management-row management-table-head" role="row">
               <span>商品</span><span>积分</span><span>库存</span><span>排序</span><span>状态</span><span>操作</span>
             </div>
-            <article v-for="product in products" :key="product.id" class="management-row" role="row">
-              <div class="primary-cell" data-label="商品">
-                <strong>{{ product.name }}</strong>
-                <small>{{ product.subtitle || product.summary || '未写简介' }} · {{ galleryOf(product).length }} 张图片</small>
+            <article v-for="product in pagedProducts" :key="product.id" class="management-row" role="row">
+              <div class="primary-cell collection-title-cell" data-label="商品">
+                <img v-if="galleryOf(product).length" class="collection-cover-thumb" :src="galleryOf(product)[0]" alt="" loading="lazy" />
+                <span v-else class="collection-cover-placeholder"><Images :size="19" /></span>
+                <div>
+                  <strong>{{ product.name }}</strong>
+                  <small>{{ product.subtitle || product.summary || '未写简介' }} · {{ galleryOf(product).length }} 张图片</small>
+                </div>
               </div>
               <span data-label="积分">{{ product.pointsPrice }}</span>
               <span data-label="库存">{{ product.stock }}</span>
@@ -222,15 +262,26 @@ function redemptionActions(order) {
               <span data-label="状态">{{ product.status === 'ACTIVE' ? '上架' : '下架' }}</span>
               <RowActions :label="product.name" :actions="productActions(product)" />
             </article>
-            <div v-if="!loading && !products.length" class="empty-table">暂无商品</div>
+            <EmptyState v-if="!loading && !filteredProducts.length" text="暂无商品" />
           </div>
+          <el-pagination
+            v-if="filteredProducts.length > PAGE_SIZE"
+            class="management-pagination"
+            background
+            layout="prev, pager, next"
+            :pager-count="5"
+            :current-page="productPage"
+            :page-size="PAGE_SIZE"
+            :total="filteredProducts.length"
+            @current-change="productPage = $event"
+          />
         </el-tab-pane>
         <el-tab-pane label="兑换单" name="redemptions">
           <div class="management-table shop-management-table" role="table" aria-label="兑换单">
             <div class="management-row management-table-head" role="row">
               <span>兑换</span><span>客户</span><span>积分</span><span>取货码</span><span>状态</span><span>操作</span>
             </div>
-            <article v-for="order in redemptions" :key="order.id" class="management-row" role="row">
+            <article v-for="order in pagedRedemptions" :key="order.id" class="management-row" role="row">
               <div class="primary-cell" data-label="兑换">
                 <strong>{{ order.productName }}</strong>
                 <small>{{ order.orderNo }} · {{ formatDateTime(order.createdAt) }}</small>
@@ -241,8 +292,19 @@ function redemptionActions(order) {
               <span data-label="状态">{{ statusLabels[order.status] || order.status }}</span>
               <RowActions :label="order.orderNo" :actions="redemptionActions(order)" />
             </article>
-            <div v-if="!loading && !redemptions.length" class="empty-table">暂无兑换单</div>
+            <EmptyState v-if="!loading && !filteredRedemptions.length" text="暂无兑换单" />
           </div>
+          <el-pagination
+            v-if="filteredRedemptions.length > PAGE_SIZE"
+            class="management-pagination"
+            background
+            layout="prev, pager, next"
+            :pager-count="5"
+            :current-page="redemptionPage"
+            :page-size="PAGE_SIZE"
+            :total="filteredRedemptions.length"
+            @current-change="redemptionPage = $event"
+          />
         </el-tab-pane>
       </el-tabs>
     </section>

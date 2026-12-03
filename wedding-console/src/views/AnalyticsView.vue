@@ -63,6 +63,10 @@ const chartMaximum = computed(() => Math.max(
   ]),
 ))
 
+const hasTraffic = computed(() =>
+  overview.value.trend.some((item) => item.pageViews > 0 || item.collectionViews > 0),
+)
+
 onMounted(loadOverview)
 
 async function loadOverview() {
@@ -110,7 +114,7 @@ function formatDay(value) {
   <main class="dashboard-content analytics-content" v-loading="loading">
     <section class="metric-grid" aria-label="访问统计">
       <article v-for="metric in metrics" :key="metric.label" class="metric-item">
-        <span :class="['metric-indicator', metric.tone]"></span>
+        <span :class="['metric-indicator', metric.tone, { muted: !metric.value }]"></span>
         <p>{{ metric.label }}</p>
         <strong>{{ formatNumber(metric.value) }}</strong>
         <small>{{ metric.note }}</small>
@@ -140,7 +144,10 @@ function formatDay(value) {
         <span><i class="page"></i>官网访问</span>
         <span><i class="content"></i>作品浏览</span>
       </div>
-      <div class="analytics-chart-scroll">
+      <div v-if="!loading && !hasTraffic" class="dashboard-empty analytics-empty">
+        <span>当前周期暂无访问数据，官网有访问后会在这里显示趋势</span>
+      </div>
+      <div v-else class="analytics-chart-scroll">
         <div
           class="analytics-chart"
           :style="{ '--analytics-columns': overview.trend.length || 1 }"

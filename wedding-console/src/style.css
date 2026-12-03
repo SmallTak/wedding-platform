@@ -5,6 +5,38 @@
   margin-bottom: 20px;
 }
 
+.homepage-skeleton {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.homepage-skeleton-bar {
+  height: 16px;
+  border-radius: 4px;
+  background: #e7e9e1;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.homepage-skeleton-bar.short {
+  width: 42%;
+}
+
+.homepage-skeleton-block {
+  height: 180px;
+  border-radius: 6px;
+  background: #e7e9e1;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
 .homepage-section-tabs button {
   min-height: 44px;
   padding: 10px 18px;
@@ -145,10 +177,15 @@ a {
   font-size: 13px;
 }
 
-.console-nav a:hover,
+.console-nav a:hover {
+  background: rgba(238, 240, 235, 0.14);
+  color: #eef0eb;
+}
+
 .console-nav a.active {
   background: #eef0eb;
   color: #232722;
+  font-weight: 600;
 }
 
 .console-nav-badge {
@@ -452,13 +489,53 @@ a {
 }
 
 .dashboard-empty {
-  min-height: 110px;
+  min-height: 72px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 9px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.metric-indicator.muted {
+  background: #c9cdc4 !important;
+}
+
+.metric-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.metric-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metric-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.empty-state {
+  padding: 40px 20px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.empty-state svg {
+  color: #b9beb2;
 }
 
 .dashboard-next-action {
@@ -999,6 +1076,10 @@ a {
     top: 76px;
   }
 
+  .management-table-head {
+    top: 140px;
+  }
+
   .api-state {
     display: none;
   }
@@ -1237,7 +1318,7 @@ textarea {
 
 .login-heading,
 .setup-heading {
-  margin: 48px 0 28px;
+  margin: 28px 0 28px;
 }
 
 .login-heading p,
@@ -1392,8 +1473,25 @@ textarea {
 .dialog-form > label {
   display: grid;
   gap: 8px;
+  color: #4c514b;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+/* 字数计数移到输入框下方，避免与输入文字重叠 */
+.dialog-form .el-input__count,
+.dialog-form .el-textarea__count {
+  position: static;
+  margin-top: 4px;
+  background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  text-align: right;
+}
+
+.dialog-form .el-input__wrapper,
+.dialog-form .el-textarea__inner {
+  padding-bottom: 6px;
 }
 
 .form-grid input,
@@ -1507,6 +1605,7 @@ textarea {
 }
 
 .account-summary strong {
+  color: var(--ink);
   font-size: 30px;
 }
 
@@ -1561,10 +1660,10 @@ textarea {
 }
 
 .creator-row {
-  min-width: 900px;
+  min-width: 720px;
   min-height: 72px;
   display: grid;
-  grid-template-columns: minmax(180px, 1.5fr) minmax(130px, 1.1fr) 90px 76px 100px 168px;
+  grid-template-columns: minmax(160px, 1.5fr) minmax(110px, 1.1fr) 84px 70px 92px 168px;
   align-items: center;
   gap: 18px;
   border-top: 1px solid var(--line);
@@ -1891,6 +1990,7 @@ textarea {
 }
 
 .management-summary strong {
+  color: var(--ink);
   font-size: 27px;
 }
 
@@ -1944,8 +2044,12 @@ textarea {
 }
 
 .management-table-head {
+  position: sticky;
+  top: 152px;
+  z-index: 20;
   min-height: 40px;
   border-top: 0;
+  background: var(--surface);
   color: var(--muted);
   font-size: 12px;
 }
@@ -2984,6 +3088,10 @@ textarea {
     flex-direction: column;
   }
 
+  .management-table-head {
+    position: static;
+  }
+
   .management-toolbar .table-search {
     width: 100%;
   }
@@ -3160,8 +3268,17 @@ textarea {
 }
 
 .operations-toolbar {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(150px, 210px) minmax(150px, 210px) auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.operations-toolbar .el-select {
+  width: 170px;
+}
+
+.operations-toolbar .toolbar-commands {
+  margin-left: auto;
 }
 
 .inquiry-toolbar {
@@ -3472,6 +3589,7 @@ textarea {
 
 .carousel-preview-box {
   min-width: 0;
+  flex: 0 0 auto;
   display: grid;
   gap: 6px;
   color: var(--muted);
@@ -3488,7 +3606,8 @@ textarea {
 }
 
 .carousel-selection-preview.desktop {
-  width: min(250px, 100%);
+  width: 220px;
+  max-width: 100%;
   aspect-ratio: 16 / 9;
 }
 
@@ -3880,6 +3999,45 @@ textarea {
   margin-bottom: 24px;
 }
 
+/* 全后台页签统一为胶囊式（与首页运营页签一致） */
+.el-tabs__header {
+  margin-bottom: 20px;
+}
+
+.el-tabs__nav-wrap::after {
+  display: none;
+}
+
+.el-tabs__active-bar {
+  display: none;
+}
+
+.el-tabs__nav {
+  display: flex;
+  gap: 8px;
+}
+
+.el-tabs__item {
+  min-height: 40px;
+  padding: 0 18px !important;
+  border: 1px solid #d8ddd1;
+  border-radius: 5px;
+  background: #fff;
+  color: #526047;
+  font-size: 13px;
+  line-height: 40px;
+}
+
+.el-tabs__item:hover {
+  color: #496a4d;
+}
+
+.el-tabs__item.is-active {
+  border-color: #496a4d;
+  background: #496a4d;
+  color: #fff;
+}
+
 .customer-account-table .management-row {
   min-width: 900px;
   display: grid;
@@ -3888,10 +4046,50 @@ textarea {
 }
 
 .point-ledger-table .management-row {
-  min-width: 860px;
+  min-width: 940px;
   display: grid;
-  grid-template-columns: minmax(180px, 1.3fr) 88px 88px minmax(160px, 1.6fr) minmax(140px, 0.9fr);
+  grid-template-columns: minmax(180px, 1.3fr) 88px 88px minmax(150px, 1.5fr) 76px minmax(140px, 0.9fr);
   gap: 14px;
+}
+
+.voucher-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  vertical-align: middle;
+}
+
+.voucher-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.voucher-upload-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.voucher-preview {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
 }
 
 .ledger-note {

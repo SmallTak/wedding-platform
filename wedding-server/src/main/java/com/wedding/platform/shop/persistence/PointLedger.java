@@ -38,6 +38,9 @@ public class PointLedger {
     @Column(name = "operator_id", nullable = false)
     private Long operatorId;
 
+    @Column(name = "voucher_path", length = 300)
+    private String voucherPath;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 }

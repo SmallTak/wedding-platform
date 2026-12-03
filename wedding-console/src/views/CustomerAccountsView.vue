@@ -1,9 +1,11 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Coins,
+  ImagePlus,
   KeyRound,
   Power,
   RefreshCw,
@@ -18,11 +20,15 @@ const customers = ref([])
 const points = ref({})
 const pointDialog = ref(false)
 const savingPoints = ref(false)
-const pointForm = reactive({ customerId: null, name: '', delta: 0, reason: '' })
+const pointForm = reactive({ customerId: null, name: '', delta: 0, reason: '', voucherPath: '' })
+const uploadingVoucher = ref(false)
 const query = ref('')
 const ledger = ref([])
 const ledgerQuery = ref('')
 const loadingLedger = ref(false)
+const PAGE_SIZE = 20
+const custPage = ref(1)
+const ledgerPage = ref(1)
 
 const filteredCustomers = computed(() => {
   const keyword = query.value.trim().toLowerCase()
@@ -48,6 +54,12 @@ const filteredLedger = computed(() => {
       .some((value) => value.toLowerCase().includes(keyword)),
   )
 })
+const pagedCustomers = computed(() =>
+  filteredCustomers.value.slice((custPage.value - 1) * PAGE_SIZE, custPage.value * PAGE_SIZE),
+)
+const pagedLedger = computed(() =>
+  filteredLedger.value.slice((ledgerPage.value - 1) * PAGE_SIZE, ledgerPage.value * PAGE_SIZE),
+)
 
 onMounted(async () => {
   await refresh()
@@ -150,7 +162,23 @@ function openPoints(customer) {
   pointForm.name = customer.nickname || customer.displayName || customer.mobile
   pointForm.delta = 0
   pointForm.reason = ''
+  pointForm.voucherPath = ''
   pointDialog.value = true
+}
+async function uploadVoucher(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  uploadingVoucher.value = true
+  try {
+    const { data } = await shopApi.upload(file)
+    pointForm.voucherPath = data.path || ''
+    ElMessage.success('凭证图片已上传')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '凭证图片上传失败'))
+  } finally {
+    uploadingVoucher.value = false
+  }
 }
 async function savePoints() {
   if (!pointForm.delta) {
@@ -161,9 +189,17 @@ async function savePoints() {
     ElMessage.warning('请填写调整原因')
     return
   }
+  if (pointForm.delta > 0 && !pointForm.voucherPath) {
+    ElMessage.warning('下发积分必须上传凭证图片（如支付凭证）')
+    return
+  }
   savingPoints.value = true
   try {
-    const { data } = await shopApi.adjust(pointForm.customerId, { delta: pointForm.delta, reason: pointForm.reason.trim() })
+    const { data } = await shopApi.adjust(pointForm.customerId, {
+      delta: pointForm.delta,
+      reason: pointForm.reason.trim(),
+      voucherPath: pointForm.voucherPath || undefined,
+    })
     points.value = { ...points.value, [data.userId]: data.balance }
     pointDialog.value = false
     await loadLedger()
@@ -210,7 +246,7 @@ function customerActions(customer) {
             <div class="management-row management-table-head" role="row">
               <span>客户</span><span>账号状态</span><span>密码状态</span><span>最近登录</span><span>注册时间</span><span>操作</span>
             </div>
-            <article v-for="customer in filteredCustomers" :key="customer.id" class="management-row" role="row">
+            <article v-for="customer in pagedCustomers" :key="customer.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
                 <img v-if="customer.avatarPath" :src="customer.avatarPath" alt="" />
                 <span v-else>{{ initial(customer) }}</span>
@@ -229,8 +265,19 @@ function customerActions(customer) {
               <time data-label="注册时间">{{ formatDate(customer.createdAt) }}</time>
               <RowActions :label="customer.nickname || customer.mobile" :actions="customerActions(customer)" />
             </article>
-            <div v-if="!loadingAccounts && filteredCustomers.length === 0" class="empty-table">暂无匹配的客户账号</div>
+            <EmptyState v-if="!loadingAccounts && filteredCustomers.length === 0" text="暂无匹配的客户账号" />
           </div>
+          <el-pagination
+            v-if="filteredCustomers.length > PAGE_SIZE"
+            class="management-pagination"
+            background
+            layout="prev, pager, next"
+            :pager-count="5"
+            :current-page="custPage"
+            :page-size="PAGE_SIZE"
+            :total="filteredCustomers.length"
+            @current-change="custPage = $event"
+          />
         </el-tab-pane>
         <el-tab-pane label="积分记录" name="ledger">
           <p class="ledger-note">后台调整、兑换扣减和取消退回都记在这里，最新的在前。</p>
@@ -245,9 +292,9 @@ function customerActions(customer) {
           </div>
           <div v-loading="loadingLedger" class="management-table point-ledger-table" role="table" aria-label="积分记录">
             <div class="management-row management-table-head" role="row">
-              <span>客户</span><span>变动</span><span>变动后</span><span>原因</span><span>时间</span>
+              <span>客户</span><span>变动</span><span>变动后</span><span>原因</span><span>凭证</span><span>时间</span>
             </div>
-            <article v-for="entry in filteredLedger" :key="entry.id" class="management-row" role="row">
+            <article v-for="entry in pagedLedger" :key="entry.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
                 <img v-if="entry.avatarPath" :src="entry.avatarPath" alt="" />
                 <span v-else>{{ ledgerInitial(entry) }}</span>
@@ -259,10 +306,27 @@ function customerActions(customer) {
               <span data-label="变动" :class="['point-delta', { minus: entry.delta < 0 }]">{{ formatDelta(entry.delta) }}</span>
               <span data-label="变动后">{{ entry.balanceAfter }}</span>
               <span data-label="原因">{{ entry.reason }}</span>
+              <span data-label="凭证">
+                <a v-if="entry.voucherPath" class="voucher-link" :href="entry.voucherPath" target="_blank" rel="noopener" title="查看凭证图片">
+                  <img class="voucher-thumb" :src="entry.voucherPath" alt="积分凭证" loading="lazy" />
+                </a>
+                <span v-else>—</span>
+              </span>
               <time data-label="时间">{{ formatDateTime(entry.createdAt) }}</time>
             </article>
-            <div v-if="!loadingLedger && filteredLedger.length === 0" class="empty-table">还没有积分记录</div>
+            <EmptyState v-if="!loadingLedger && filteredLedger.length === 0" text="还没有积分记录" />
           </div>
+          <el-pagination
+            v-if="filteredLedger.length > PAGE_SIZE"
+            class="management-pagination"
+            background
+            layout="prev, pager, next"
+            :pager-count="5"
+            :current-page="ledgerPage"
+            :page-size="PAGE_SIZE"
+            :total="filteredLedger.length"
+            @current-change="ledgerPage = $event"
+          />
         </el-tab-pane>
       </el-tabs>
     </section>
@@ -274,6 +338,17 @@ function customerActions(customer) {
           <small>正数增加，负数扣减。余额不能小于 0。</small>
         </label>
         <label>原因<el-input v-model="pointForm.reason" maxlength="200" show-word-limit placeholder="例如：到店消费补记" /></label>
+        <label>
+          凭证图片{{ pointForm.delta > 0 ? '（下发必填）' : '' }}
+          <span class="voucher-upload-row">
+            <label class="voucher-upload-button">
+              <ImagePlus :size="16" />{{ uploadingVoucher ? '上传中…' : (pointForm.voucherPath ? '重新上传' : '上传凭证') }}
+              <input type="file" accept="image/jpeg,image/png" hidden :disabled="uploadingVoucher" @change="uploadVoucher" />
+            </label>
+            <img v-if="pointForm.voucherPath" class="voucher-preview" :src="pointForm.voucherPath" alt="凭证预览" />
+          </span>
+          <small>JPG 或 PNG，单张不超过 5 MB。下发积分（正数）必须上传凭证，如支付凭证截图。</small>
+        </label>
       </form>
       <template #footer>
         <el-button @click="pointDialog = false">取消</el-button>

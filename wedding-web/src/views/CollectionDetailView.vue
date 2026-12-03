@@ -186,7 +186,16 @@ function photoFailed() {
       </RouterLink>
     </header>
 
-    <main v-if="loading" class="detail-state">正在加载作品...</main>
+    <main v-if="loading" class="detail-skeleton" role="status" aria-label="正在加载作品">
+      <div class="detail-skeleton-hero"></div>
+      <div class="work-grid work-skeleton-grid detail-skeleton-grid">
+        <div v-for="index in 4" :key="index" class="work-skeleton">
+          <div class="work-skeleton-image"></div>
+          <div class="work-skeleton-line short"></div>
+          <div class="work-skeleton-line"></div>
+        </div>
+      </div>
+    </main>
     <main v-else-if="accessRequired" class="detail-state access-state">
       <ContentAccessGate
         :loading="accessLoading"
@@ -245,7 +254,6 @@ function photoFailed() {
           v-for="(photo, index) in photos"
           :key="photo.id"
           type="button"
-          :style="{ aspectRatio: `${photo.width} / ${photo.height}` }"
           @click="openPreview(index)"
         >
           <img

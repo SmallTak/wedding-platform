@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { KeyRound, Pencil, Power, Search, Trash2, UserPlus } from '@lucide/vue'
@@ -25,6 +26,11 @@ const filteredCreators = computed(() => {
       .some((value) => value.toLowerCase().includes(keyword)),
   )
 })
+const PAGE_SIZE = 20
+const page = ref(1)
+const pagedCreators = computed(() =>
+  filteredCreators.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
+)
 
 const activeCount = computed(() => creators.value.filter((creator) => creator.accountStatus === 'ACTIVE').length)
 const pendingSetupCount = computed(() => creators.value.filter((creator) => creator.setupRequired).length)
@@ -202,7 +208,7 @@ function creatorActions(creator) {
         <div class="creator-row creator-table-head" role="row">
           <span>创作者</span><span>职业角色</span><span>首次登录</span><span>状态</span><span>开通时间</span><span>操作</span>
         </div>
-        <article v-for="creator in filteredCreators" :key="creator.id" class="creator-row" role="row">
+        <article v-for="creator in pagedCreators" :key="creator.id" class="creator-row" role="row">
           <div class="creator-identity" data-label="创作者">
             <img v-if="creator.avatarPath" :src="creator.avatarPath" alt="" />
             <span v-else>{{ (creator.displayName || creator.mobile).slice(0, 1) }}</span>
@@ -220,8 +226,19 @@ function creatorActions(creator) {
           <time data-label="开通时间">{{ formatDate(creator.createdAt) }}</time>
           <RowActions :label="creator.displayName || creator.mobile" :actions="creatorActions(creator)" :busy="deletingId === creator.id" />
         </article>
-        <div v-if="!loading && filteredCreators.length === 0" class="empty-table">暂无匹配的创作者账号</div>
+        <EmptyState v-if="!loading && filteredCreators.length === 0" text="暂无匹配的创作者账号" />
       </div>
+      <el-pagination
+        v-if="filteredCreators.length > PAGE_SIZE"
+        class="management-pagination"
+        background
+        layout="prev, pager, next"
+        :pager-count="5"
+        :current-page="page"
+        :page-size="PAGE_SIZE"
+        :total="filteredCreators.length"
+        @current-change="page = $event"
+      />
     </section>
 
     <el-dialog v-model="dialogVisible" title="开通创作者账号" width="520px" class="account-dialog">

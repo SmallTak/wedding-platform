@@ -138,7 +138,8 @@ public class ShopService {
     public List<ShopDtos.LedgerEntry> ledger(long userId) {
         return ledger.findAllByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
                 .map(entry -> new ShopDtos.LedgerEntry(
-                        entry.getId(), entry.getDelta(), entry.getBalanceAfter(), entry.getReason(), entry.getCreatedAt()))
+                        entry.getId(), entry.getDelta(), entry.getBalanceAfter(), entry.getReason(),
+                        entry.getVoucherPath(), entry.getCreatedAt()))
                 .toList();
     }
 
@@ -151,8 +152,15 @@ public class ShopService {
     }
 
     @Transactional
-    public ShopDtos.BalanceResponse adjust(long operatorId, long userId, int delta, String reason, String ip) {
+    public ShopDtos.BalanceResponse adjust(long operatorId, long userId, int delta, String reason, String voucherPath, String ip) {
         if (delta == 0) throw invalid("POINT_DELTA_INVALID", "积分变动不能为 0");
+        String voucher = blankToNull(voucherPath);
+        if (delta > 0 && voucher == null) {
+            throw invalid("POINT_VOUCHER_REQUIRED", "下发积分必须上传凭证图片（如支付凭证）");
+        }
+        if (voucher != null && !IMAGE_PATH.matcher(voucher).matches()) {
+            throw invalid("POINT_VOUCHER_INVALID", "凭证图片需要先上传后再保存");
+        }
         SystemUser customer = customer(userId);
         PointAccount account = lockAccount(userId);
         long next = (long) account.getBalance() + delta;
@@ -160,7 +168,7 @@ public class ShopService {
         account.setBalance((int) next);
         account.setUpdatedAt(Instant.now());
         accounts.saveAndFlush(account);
-        writeLedger(userId, delta, account.getBalance(), reason.trim(), operatorId);
+        writeLedger(userId, delta, account.getBalance(), reason.trim(), operatorId, voucher);
         audit.record(operatorId, "ADMIN", "SHOP", "ADJUST_POINTS", "USER", userId, reason.trim(), ip);
         return new ShopDtos.BalanceResponse(customer.getId(), account.getBalance());
     }
@@ -265,12 +273,17 @@ public class ShopService {
     }
 
     private void writeLedger(long userId, int delta, int balanceAfter, String reason, long operatorId) {
+        writeLedger(userId, delta, balanceAfter, reason, operatorId, null);
+    }
+
+    private void writeLedger(long userId, int delta, int balanceAfter, String reason, long operatorId, String voucherPath) {
         PointLedger entry = new PointLedger();
         entry.setUserId(userId);
         entry.setDelta(delta);
         entry.setBalanceAfter(balanceAfter);
         entry.setReason(reason);
         entry.setOperatorId(operatorId);
+        entry.setVoucherPath(voucherPath);
         entry.setCreatedAt(Instant.now());
         ledger.save(entry);
     }
@@ -383,7 +396,7 @@ public class ShopService {
         String avatar = user == null || !StringUtils.hasText(user.getAvatarPath()) ? null : user.getAvatarPath();
         return new ShopDtos.AdminLedgerEntry(
                 entry.getId(), entry.getUserId(), name, mobile, avatar,
-                entry.getDelta(), entry.getBalanceAfter(), entry.getReason(), entry.getCreatedAt());
+                entry.getDelta(), entry.getBalanceAfter(), entry.getReason(), entry.getVoucherPath(), entry.getCreatedAt());
     }
 
     private ShopDtos.RedemptionResponse redemption(ShopRedemption redemption) {

@@ -1,8 +1,9 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Folder, Pencil, Plus, RefreshCw, Trash2 } from '@lucide/vue'
+import { Folder, Pencil, Plus, RefreshCw, Search, Trash2 } from '@lucide/vue'
 import { contentConfigApi } from '../api/content'
 import { apiErrorMessage, formatDateTime, isVersionConflict, statusTone } from '../utils/content'
 
@@ -21,7 +22,18 @@ const form = reactive({
   status: 'ACTIVE',
 })
 
-const items = computed(() => [...categories.value].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id))
+const query = ref('')
+const PAGE_SIZE = 20
+const page = ref(1)
+const items = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  const sorted = [...categories.value].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+  if (!keyword) return sorted
+  return sorted.filter((item) =>
+    [item.name, item.description].filter(Boolean).some((value) => value.toLowerCase().includes(keyword)),
+  )
+})
+const pagedItems = computed(() => items.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
 const activeCount = computed(() => categories.value.filter(item => item.status === 'ACTIVE').length)
 const dialogTitle = computed(() => `${editingId.value ? '编辑' : '新建'}分类`)
 
@@ -146,6 +158,10 @@ function categoryActions(item) {
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
         <h2 class="category-heading"><Folder :size="18" />作品分类</h2>
+        <div class="table-search">
+          <Search :size="17" />
+          <input v-model="query" type="search" placeholder="搜索分类名称或说明" aria-label="搜索作品分类" @input="page = 1" />
+        </div>
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" title="刷新" @click="loadData">
             <RefreshCw :size="17" />
@@ -164,7 +180,7 @@ function categoryActions(item) {
         <div class="management-row management-table-head" role="row">
           <span>名称</span><span>说明</span><span>排序</span><span>状态</span><span>最后更新</span><span>操作</span>
         </div>
-        <article v-for="item in items" :key="item.id" class="management-row" role="row">
+        <article v-for="item in pagedItems" :key="item.id" class="management-row" role="row">
           <div class="primary-cell" data-label="名称">
             <strong>{{ item.name }}</strong>
             <small>{{ item.status === 'ACTIVE' ? '启用中' : '已停用' }}</small>
@@ -179,10 +195,19 @@ function categoryActions(item) {
           <time data-label="最后更新">{{ formatDateTime(item.updatedAt) }}</time>
           <RowActions :label="item.name" :actions="categoryActions(item)" :busy="deletingId === item.id" />
         </article>
-        <div v-if="!loading && items.length === 0" class="empty-table">
-          暂无作品分类
-        </div>
+        <EmptyState v-if="!loading && items.length === 0" text="暂无作品分类" />
       </div>
+      <el-pagination
+        v-if="items.length > PAGE_SIZE"
+        class="management-pagination"
+        background
+        layout="prev, pager, next"
+        :pager-count="5"
+        :current-page="page"
+        :page-size="PAGE_SIZE"
+        :total="items.length"
+        @current-change="page = $event"
+      />
     </section>
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="540px" class="management-dialog">

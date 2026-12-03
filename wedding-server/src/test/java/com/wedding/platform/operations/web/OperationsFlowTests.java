@@ -731,20 +731,20 @@ class OperationsFlowTests {
 
     @Test
     void brandIntroductionUsesPublicCategoriesAndSummaryIsEditable() throws Exception {
-        ContentCategory category = ensureCategory("女子塑性", 60);
+        ContentCategory category = ensureCategory("女子塑形", 60);
         homepageCache.invalidate();
 
         mockMvc.perform(get("/api/public/home"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.about.offerings[?(@.id == %d)].name".formatted(category.getId()))
-                        .value(org.hamcrest.Matchers.hasItem("女子塑性")));
+                        .value(org.hamcrest.Matchers.hasItem("女子塑形")));
 
         String adminToken = login(ADMIN_MOBILE);
         String settingsJson = mockMvc.perform(get("/api/admin/site/home/about")
                         .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.offerings[?(@.name == '女子塑性')].name")
-                        .value(org.hamcrest.Matchers.hasItem("女子塑性")))
+                .andExpect(jsonPath("$.offerings[?(@.name == '女子塑形')].name")
+                        .value(org.hamcrest.Matchers.hasItem("女子塑形")))
                 .andReturn().getResponse().getContentAsString();
         Number version = JsonPath.read(settingsJson, "$.version");
 
@@ -756,14 +756,14 @@ class OperationsFlowTests {
                                 """.formatted(version.longValue())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.summary").value("一段可以改的介绍"))
-                .andExpect(jsonPath("$.offerings[?(@.name == '女子塑性')].name")
-                        .value(org.hamcrest.Matchers.hasItem("女子塑性")));
+                .andExpect(jsonPath("$.offerings[?(@.name == '女子塑形')].name")
+                        .value(org.hamcrest.Matchers.hasItem("女子塑形")));
 
         mockMvc.perform(get("/api/public/home"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.about.summary").value("一段可以改的介绍"))
-                .andExpect(jsonPath("$.about.offerings[?(@.name == '女子塑性')].name")
-                        .value(org.hamcrest.Matchers.hasItem("女子塑性")));
+                .andExpect(jsonPath("$.about.offerings[?(@.name == '女子塑形')].name")
+                        .value(org.hamcrest.Matchers.hasItem("女子塑形")));
     }
 
     private String feedbackRequest(Long collectionId, Long creatorId, Long version, String content) {

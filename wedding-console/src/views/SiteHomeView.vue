@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -16,7 +17,8 @@ import {
 import { homepageApi } from '../api/operations'
 import { apiErrorMessage, formatDate } from '../utils/content'
 
-const loading = ref(false)
+const loading = ref(true)
+const loaded = ref(false)
 const activeSection = ref('carousel')
 const saving = ref(false)
 const carouselSaving = ref(false)
@@ -85,6 +87,7 @@ async function loadSettings() {
     aboutSummary.value = aboutResponse.data.summary || ''
     aboutOfferings.value = [...(aboutResponse.data.offerings || [])]
     aboutVersion.value = aboutResponse.data.version
+    loaded.value = true
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '首页运营配置加载失败'))
   } finally {
@@ -336,12 +339,18 @@ function carouselActions(item) {
       <button type="button" :aria-pressed="activeSection === 'about'" @click="activeSection = 'about'">关于糖诗</button>
     </nav>
     <section class="management-summary operations-summary homepage-summary" aria-label="首页推荐概览">
-      <div><span>轮播作品</span><strong>{{ carouselItems.length }}</strong></div>
-      <div><span>已选评价</span><strong>{{ configured.filter((item) => item.targetType === 'FEEDBACK').length }}</strong></div>
-      <div><span>介绍项目</span><strong>{{ aboutOfferings.length }}</strong></div>
+      <div><span>轮播作品</span><strong>{{ loaded ? carouselItems.length : '—' }}</strong></div>
+      <div><span>已选评价</span><strong>{{ loaded ? configured.filter((item) => item.targetType === 'FEEDBACK').length : '—' }}</strong></div>
+      <div><span>介绍项目</span><strong>{{ loaded ? aboutOfferings.length : '—' }}</strong></div>
     </section>
 
-    <section v-show="activeSection === 'carousel'" class="dashboard-section management-panel homepage-carousel-panel">
+    <div v-if="!loaded" class="homepage-skeleton" role="status" aria-label="正在加载首页运营配置">
+      <div class="homepage-skeleton-bar"></div>
+      <div class="homepage-skeleton-bar short"></div>
+      <div class="homepage-skeleton-block"></div>
+    </div>
+
+    <section v-show="loaded && activeSection === 'carousel'" class="dashboard-section management-panel homepage-carousel-panel">
       <div class="management-toolbar homepage-toolbar">
         <div class="homepage-panel-title">
           <strong>作品轮播</strong>
@@ -438,7 +447,7 @@ function carouselActions(item) {
           <RowActions class="carousel-row-actions" :label="item.collectionTitle || `轮播图片 ${item.photoId}`" :actions="carouselActions(item)" :busy="carouselSaving" />
         </article>
       </div>
-      <div v-else class="empty-table">未配置作品轮播，官网将隐藏该区域</div>
+      <EmptyState v-else text="未配置作品轮播，官网将隐藏该区域" />
 
       <div class="carousel-candidate-toolbar">
         <div class="table-search">
@@ -476,13 +485,11 @@ function carouselActions(item) {
           <span>{{ candidate.locationText || '未填写作品集地点' }}</span>
           <small v-if="candidate.eventDate">{{ formatDate(candidate.eventDate) }}</small>
         </article>
-        <div v-if="!loading && filteredCarouselCandidates.length === 0" class="empty-table carousel-empty">
-          当前没有可选的公开作品
-        </div>
+        <EmptyState v-if="!loading && filteredCarouselCandidates.length === 0" class="carousel-empty" text="当前没有可选的公开作品" />
       </div>
     </section>
 
-    <section v-show="activeSection === 'feedback'" class="dashboard-section management-panel">
+    <section v-show="loaded && activeSection === 'feedback'" class="dashboard-section management-panel">
       <div class="management-toolbar homepage-toolbar">
         <div class="segmented-control" aria-label="首页内容类型">
           <button type="button" :class="{ active: activeTab === 'FEEDBACK' }" @click="activeTab = 'FEEDBACK'">
@@ -546,13 +553,11 @@ function carouselActions(item) {
             </label>
           </template>
         </article>
-        <div v-if="!loading && candidates.length === 0" class="empty-table">
-          当前没有可推荐的公开内容
-        </div>
+        <EmptyState v-if="!loading && candidates.length === 0" text="当前没有可推荐的公开内容" />
       </div>
     </section>
 
-    <section v-show="activeSection === 'about'" class="dashboard-section management-panel">
+    <section v-show="loaded && activeSection === 'about'" class="dashboard-section management-panel">
       <div class="management-toolbar homepage-toolbar">
         <div class="homepage-panel-title">
           <strong>关于糖诗</strong>

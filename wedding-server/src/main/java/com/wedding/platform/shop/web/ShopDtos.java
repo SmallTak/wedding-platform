@@ -39,15 +39,19 @@ public final class ShopDtos {
 
     public record ImageResponse(String path) {}
 
-    public record AdjustRequest(@NotNull Integer delta, @NotBlank @Size(max = 200) String reason) {}
+    public record AdjustRequest(
+            @NotNull Integer delta,
+            @NotBlank @Size(max = 200) String reason,
+            @Size(max = 300) String voucherPath
+    ) {}
 
     public record BalanceResponse(Long userId, int balance) {}
 
-    public record LedgerEntry(Long id, int delta, int balanceAfter, String reason, Instant createdAt) {}
+    public record LedgerEntry(Long id, int delta, int balanceAfter, String reason, String voucherPath, Instant createdAt) {}
 
     public record AdminLedgerEntry(
             Long id, Long userId, String customerName, String mobile, String avatarPath,
-            int delta, int balanceAfter, String reason, Instant createdAt
+            int delta, int balanceAfter, String reason, String voucherPath, Instant createdAt
     ) {}
 
     public record RedeemRequest(@NotNull @Positive Long productId) {}

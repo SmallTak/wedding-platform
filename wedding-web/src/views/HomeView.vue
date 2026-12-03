@@ -59,6 +59,7 @@ const resultTitle = computed(() => {
 
 onMounted(async () => {
   document.addEventListener('keydown', handlePageKeydown)
+  publicApi.trackVisit('SITE').catch(() => {})
   await Promise.all([loadStatus(), loadCategories(), loadHomepage()])
 })
 onBeforeUnmount(() => {
@@ -274,8 +275,9 @@ function formatDate(value) {
       </nav>
 
       <div class="header-actions">
-        <RouterLink class="icon-button" :to="{ name: 'customer-feedback' }" aria-label="客户中心" title="客户中心">
+        <RouterLink class="icon-button header-text-button" :to="{ name: 'customer-feedback' }" aria-label="客户中心" title="客户中心">
           <UserRound :size="18" />
+          <span>客户中心</span>
         </RouterLink>
         <button
           ref="searchTrigger"
@@ -308,6 +310,7 @@ function formatDate(value) {
       <label for="site-search">在作品中寻找</label>
       <div class="search-input-row">
         <input id="site-search" ref="searchInput" v-model="keyword" type="search" placeholder="活动、地点、分类或风格" />
+        <button v-if="keyword" class="search-clear" type="button" aria-label="清除搜索" title="清除" @click="keyword = ''"><X :size="16" /></button>
         <button type="submit" aria-label="提交搜索" title="搜索" :disabled="loading"><Search :size="18" /></button>
       </div>
     </form>
@@ -326,7 +329,7 @@ function formatDate(value) {
       >
         <div class="hero-media" aria-hidden="true">
           <div
-            v-if="!loading && !workSlides.length"
+            v-if="!workSlides.length"
             class="hero-slide active"
             :style="{ backgroundImage: `url(${heroImage})` }"
           ></div>
@@ -391,7 +394,10 @@ function formatDate(value) {
             <p class="section-kicker">Selected stories</p>
             <h2 id="works-title" tabindex="-1">{{ resultTitle }}</h2>
           </div>
-          <button v-if="isFilteringWorks" class="text-button" type="button" :disabled="loading" @click="clearFilters">回到近作</button>
+          <div v-if="isFilteringWorks" class="works-filter-state">
+            <span v-if="!loading" class="works-result-count">共 {{ collections.length }} 件作品</span>
+            <button class="text-button" type="button" :disabled="loading" @click="clearFilters">回到近作</button>
+          </div>
           <p v-else>从现场的细节，读懂每一份心意。<br />这里收录已发布的作品与案例。</p>
         </div>
 
@@ -409,7 +415,13 @@ function formatDate(value) {
           >{{ category.name }}</button>
         </div>
 
-        <div v-if="loading" class="public-loading" role="status">正在展开作品...</div>
+        <div v-if="loading" class="work-grid work-skeleton-grid" role="status" aria-label="正在加载作品">
+          <div v-for="index in 6" :key="index" class="work-skeleton">
+            <div class="work-skeleton-image"></div>
+            <div class="work-skeleton-line short"></div>
+            <div class="work-skeleton-line"></div>
+          </div>
+        </div>
         <div v-else-if="loadError" class="public-error" role="alert">
           <p>{{ loadError }}</p>
           <button class="text-button" type="button" @click="isFilteringWorks ? loadCollections() : loadHomepage()">重新加载作品</button>
@@ -444,7 +456,7 @@ function formatDate(value) {
         </div>
       </section>
 
-      <section v-if="feedback.length || (!loading && !loadError)" id="voices" class="homepage-feedback-section" aria-labelledby="voices-heading">
+      <section v-if="feedback.length" id="voices" class="homepage-feedback-section" aria-labelledby="voices-heading">
         <div class="section-heading">
           <div>
             <p class="section-kicker">客户评价</p>
@@ -472,10 +484,6 @@ function formatDate(value) {
             </div>
           </blockquote>
         </div>
-        <div v-else class="public-empty" role="status">
-          <h3>评价还在整理</h3>
-          <p>婚礼与仪式之后的感受，会放在这里。</p>
-        </div>
       </section>
 
       <section id="story" class="brand-story-section" aria-labelledby="story-heading">
@@ -501,6 +509,12 @@ function formatDate(value) {
     <footer class="site-footer">
       <BrandLogo />
       <p>重要场合 找糖诗</p>
+      <nav class="site-footer-nav" aria-label="页脚导航">
+        <a href="#works">作品案例</a>
+        <a href="#story">关于我们</a>
+        <RouterLink :to="{ name: 'reviews' }">客户评价</RouterLink>
+        <RouterLink :to="{ name: 'customer-feedback' }">客户中心</RouterLink>
+      </nav>
       <span>© 2026 糖诗美学</span>
       <a class="site-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026046322号</a>
       <span class="service-status">

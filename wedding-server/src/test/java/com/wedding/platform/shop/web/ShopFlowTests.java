@@ -198,7 +198,7 @@ class ShopFlowTests {
 
     private JsonNode adjust(int delta, String reason) throws Exception {
         return mapper.readTree(mvc.perform(post("/api/admin/customers/" + customerId + "/points").header("Authorization", adminToken)
-                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("delta", delta, "reason", reason))))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("delta", delta, "reason", reason, "voucherPath", "/api/public/media/assets/2026/10/123e4567-e89b-12d3-a456-426614174000.jpg"))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 

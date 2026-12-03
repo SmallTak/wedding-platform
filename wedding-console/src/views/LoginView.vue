@@ -85,6 +85,7 @@ async function submit() {
             inputmode="numeric"
             autocomplete="username"
             maxlength="11"
+            placeholder="请输入手机号"
             required
           />
         </div>
@@ -96,6 +97,7 @@ async function submit() {
             v-model="form.password"
             :type="passwordVisible ? 'text' : 'password'"
             autocomplete="current-password"
+            placeholder="请输入密码"
             required
           />
           <button

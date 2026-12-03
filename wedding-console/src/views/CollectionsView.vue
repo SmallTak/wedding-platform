@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -419,7 +420,7 @@ function collectionActions(collection) {
         </div>
         <article v-for="collection in collections" :key="collection.id" class="management-row" role="row">
           <div class="primary-cell collection-title-cell" data-label="作品集">
-            <img v-if="collection.coverThumbnailUrl" class="collection-cover-thumb" :src="collection.coverThumbnailUrl" alt="" />
+            <img v-if="collection.coverThumbnailUrl" class="collection-cover-thumb" :src="collection.coverThumbnailUrl" alt="" loading="lazy" />
             <span v-else class="collection-cover-placeholder"><Images :size="19" /></span>
             <div>
               <strong>{{ collection.title }}</strong>
@@ -446,7 +447,7 @@ function collectionActions(collection) {
             :busy="publishingId === collection.id || deletingId === collection.id"
           />
         </article>
-        <div v-if="!loading && collections.length === 0" class="empty-table">暂无符合条件的作品集</div>
+        <EmptyState v-if="!loading && collections.length === 0" text="暂无符合条件的作品集" />
       </div>
 
       <el-pagination

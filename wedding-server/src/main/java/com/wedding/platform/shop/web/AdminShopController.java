@@ -137,7 +137,7 @@ public class AdminShopController {
             @Valid @RequestBody ShopDtos.AdjustRequest request,
             HttpServletRequest servletRequest
     ) {
-        return shop.adjust(userId(jwt), id, request.delta(), request.reason(), clientIp(servletRequest));
+        return shop.adjust(userId(jwt), id, request.delta(), request.reason(), request.voucherPath(), clientIp(servletRequest));
     }
 
     @GetMapping("/api/admin/shop/redemptions")

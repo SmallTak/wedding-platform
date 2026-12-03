@@ -1,5 +1,6 @@
 <script setup>
 import RowActions from '../components/RowActions.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -20,7 +21,7 @@ import { apiErrorMessage, formatDateTime, statusTone } from '../utils/content'
 
 const auth = useAuthStore()
 const isAdmin = computed(() => auth.user?.accountType === 'ADMIN')
-const loading = ref(false)
+const loading = ref(true)
 const saving = ref(false)
 const feedback = ref([])
 const options = reactive({ collections: [], creators: [] })
@@ -505,7 +506,7 @@ function feedbackActions(item) {
             :actions="feedbackActions(item)"
           />
         </article>
-        <div v-if="!loading && feedback.length === 0" class="empty-table">暂无符合条件的客户评价</div>
+        <EmptyState v-if="!loading && feedback.length === 0" text="暂无符合条件的客户评价" />
       </div>
 
       <div v-if="totalPages > 1" class="management-pagination">
