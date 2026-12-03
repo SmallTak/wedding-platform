@@ -2,8 +2,15 @@ package com.wedding.platform.operations.analytics.application;
 
 import com.wedding.platform.content.collection.persistence.entity.WorkCollection;
 import com.wedding.platform.content.collection.persistence.repository.WorkCollectionRepository;
+import com.wedding.platform.content.collection.persistence.entity.ContentCategory;
+import com.wedding.platform.content.collection.persistence.repository.ContentCategoryRepository;
 import com.wedding.platform.content.media.persistence.entity.CollectionPhoto;
+import com.wedding.platform.content.media.persistence.entity.MediaAsset;
 import com.wedding.platform.content.media.persistence.repository.CollectionPhotoRepository;
+import com.wedding.platform.content.media.persistence.repository.MediaAssetRepository;
+import com.wedding.platform.customer.favorite.CustomerFavoriteRepository;
+import com.wedding.platform.operations.feedback.persistence.repository.CustomerFeedbackRepository;
+import com.wedding.platform.shop.persistence.PointLedgerRepository;
 import com.wedding.platform.content.shared.ContentVisibility;
 import com.wedding.platform.content.shared.PublishStatus;
 import com.wedding.platform.content.shared.ReviewStatus;
@@ -28,10 +35,15 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class AnalyticsService {
@@ -46,19 +58,34 @@ public class AnalyticsService {
     private final ConsultationLeadRepository inquiryRepository;
     private final CollectionPhotoRepository photoRepository;
     private final SystemUserRepository userRepository;
+    private final MediaAssetRepository assetRepository;
+    private final CustomerFavoriteRepository favoriteRepository;
+    private final PointLedgerRepository pointLedgerRepository;
+    private final CustomerFeedbackRepository feedbackRepository;
+    private final ContentCategoryRepository categoryRepository;
 
     public AnalyticsService(
             SiteVisitEventRepository visitRepository,
             WorkCollectionRepository collectionRepository,
             ConsultationLeadRepository inquiryRepository,
             CollectionPhotoRepository photoRepository,
-            SystemUserRepository userRepository
+            SystemUserRepository userRepository,
+            MediaAssetRepository assetRepository,
+            CustomerFavoriteRepository favoriteRepository,
+            PointLedgerRepository pointLedgerRepository,
+            CustomerFeedbackRepository feedbackRepository,
+            ContentCategoryRepository categoryRepository
     ) {
         this.visitRepository = visitRepository;
         this.collectionRepository = collectionRepository;
         this.inquiryRepository = inquiryRepository;
         this.photoRepository = photoRepository;
         this.userRepository = userRepository;
+        this.assetRepository = assetRepository;
+        this.favoriteRepository = favoriteRepository;
+        this.pointLedgerRepository = pointLedgerRepository;
+        this.feedbackRepository = feedbackRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     public void recordVisit(AnalyticsDtos.RecordVisitRequest request) {
@@ -147,8 +174,10 @@ public class AnalyticsService {
                 startDate,
                 endDate,
                 summary,
+                siteTotals(endDate),
                 trend.values().stream().map(DailyAccumulator::toResponse).toList(),
-                topCollections(startDate, endDate)
+                topCollections(startDate, endDate),
+                categoryStats()
         );
     }
 
@@ -173,22 +202,97 @@ public class AnalyticsService {
         });
     }
 
+    private AnalyticsDtos.SiteTotals siteTotals(LocalDate today) {
+        Long points = pointLedgerRepository.sumIssuedPoints();
+        return new AnalyticsDtos.SiteTotals(
+                visitRepository.countByEventType(SiteVisitType.SITE),
+                visitRepository.countByEventTypeAndEventDateBetween(SiteVisitType.SITE, today, today),
+                visitRepository.countUniqueVisitors(SiteVisitType.SITE, today, today),
+                collectionRepository.countByDeletedFalse(),
+                collectionRepository.countByDeletedFalseAndPublishStatusAndVisibility(
+                        PublishStatus.PUBLISHED, ContentVisibility.PUBLIC),
+                favoriteRepository.countByDeletedFalse(),
+                userRepository.countByAccountTypeAndDeletedFalse("CUSTOMER"),
+                feedbackRepository.countByDeletedFalse(),
+                points == null ? 0 : points
+        );
+    }
+
+    private List<AnalyticsDtos.CategoryStat> categoryStats() {
+        Map<Long, WorkCollectionRepository.CategoryCollectionCount> counts = new HashMap<>();
+        collectionRepository.countByCategory(PublishStatus.PUBLISHED, ContentVisibility.PUBLIC)
+                .forEach(item -> counts.put(item.getCategoryId(), item));
+        List<AnalyticsDtos.CategoryStat> stats = new ArrayList<>();
+        for (ContentCategory category : categoryRepository.findAllByDeletedFalseOrderBySortOrderAscCreatedAtAsc()) {
+            WorkCollectionRepository.CategoryCollectionCount count = counts.get(category.getId());
+            stats.add(new AnalyticsDtos.CategoryStat(
+                    category.getId(),
+                    category.getName(),
+                    count == null || count.getTotal() == null ? 0 : count.getTotal(),
+                    count == null || count.getPublicCount() == null ? 0 : count.getPublicCount()
+            ));
+        }
+        stats.sort(Comparator.comparingLong(AnalyticsDtos.CategoryStat::collectionCount).reversed());
+        return stats;
+    }
+
     private List<AnalyticsDtos.PopularContent> topCollections(LocalDate startDate, LocalDate endDate) {
-        return visitRepository.topTargets(
+        Map<Long, long[]> traffic = new HashMap<>();
+        visitRepository.topTargets(
                         SiteVisitType.COLLECTION,
                         startDate,
                         endDate,
-                        PageRequest.of(0, 5)
-                ).stream()
-                .map(item -> new AnalyticsDtos.PopularContent(
-                        item.getTargetId(),
-                        collectionRepository.findById(item.getTargetId())
-                                .map(WorkCollection::getTitle)
-                                .orElse("作品集 #" + item.getTargetId()),
-                        item.getViews(),
-                        item.getUniqueVisitors()
-                ))
+                        PageRequest.of(0, 10)
+                ).forEach(item -> traffic.put(item.getTargetId(),
+                        new long[]{item.getViews() == null ? 0 : item.getViews(),
+                                item.getUniqueVisitors() == null ? 0 : item.getUniqueVisitors()}));
+
+        Map<Long, Long> favorites = new HashMap<>();
+        favoriteRepository.topByFavorites(PageRequest.of(0, 10))
+                .forEach(item -> favorites.put(item.getCollectionId(),
+                        item.getFavoriteCount() == null ? 0 : item.getFavoriteCount()));
+
+        Set<Long> ids = new HashSet<>();
+        ids.addAll(traffic.keySet());
+        ids.addAll(favorites.keySet());
+
+        return ids.stream()
+                .filter(id -> collectionRepository.findByIdAndDeletedFalse(id).isPresent())
+                .map(id -> {
+                    WorkCollection collection = collectionRepository.findByIdAndDeletedFalse(id).orElse(null);
+                    long[] visits = traffic.getOrDefault(id, new long[]{0, 0});
+                    return new AnalyticsDtos.PopularContent(
+                            id,
+                            collection == null ? "作品集 #" + id : collection.getTitle(),
+                            coverThumbnailUrl(collection),
+                            favorites.getOrDefault(id,
+                                    favoriteRepository.countByCollectionIdAndDeletedFalse(id)),
+                            visits[0],
+                            visits[1]
+                    );
+                })
+                .sorted(Comparator.comparingLong(AnalyticsDtos.PopularContent::favoriteCount).reversed()
+                        .thenComparing(Comparator.comparingLong(AnalyticsDtos.PopularContent::views).reversed())
+                        .thenComparing(AnalyticsDtos.PopularContent::targetId))
+                .limit(10)
                 .toList();
+    }
+
+    private String coverThumbnailUrl(WorkCollection collection) {
+        if (collection == null || collection.getCoverPhotoId() == null) {
+            return null;
+        }
+        CollectionPhoto cover = photoRepository
+                .findByIdAndCollectionIdAndDeletedFalse(collection.getCoverPhotoId(), collection.getId())
+                .orElse(null);
+        if (cover == null) {
+            return null;
+        }
+        MediaAsset asset = assetRepository.findById(cover.getAssetId()).orElse(null);
+        if (asset == null || asset.getThumbnailPath() == null) {
+            return null;
+        }
+        return "/media/" + asset.getThumbnailPath().replace('\\', '/');
     }
 
     private Long normalizeTarget(SiteVisitType type, Long targetId) {

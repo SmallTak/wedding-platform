@@ -56,8 +56,31 @@ public final class AnalyticsDtos {
     public record PopularContent(
             Long targetId,
             String title,
+            String coverThumbnailUrl,
+            long favoriteCount,
             long views,
             long uniqueVisitors
+    ) {
+    }
+
+    public record SiteTotals(
+            long totalPageViews,
+            long todayPageViews,
+            long todayUniqueVisitors,
+            long totalCollections,
+            long publicCollections,
+            long totalFavorites,
+            long totalCustomers,
+            long totalFeedback,
+            long totalPointsIssued
+    ) {
+    }
+
+    public record CategoryStat(
+            Long categoryId,
+            String categoryName,
+            long collectionCount,
+            long publicCount
     ) {
     }
 
@@ -66,8 +89,10 @@ public final class AnalyticsDtos {
             LocalDate startDate,
             LocalDate endDate,
             TrafficSummary summary,
+            SiteTotals totals,
             List<DailyTrend> trend,
-            List<PopularContent> topCollections
+            List<PopularContent> topCollections,
+            List<CategoryStat> categories
     ) {
     }
 }

@@ -131,4 +131,5 @@ public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedba
             @Param("collectionPublishStatus") PublishStatus collectionPublishStatus,
             @Param("visibility") ContentVisibility visibility
     );
+    long countByDeletedFalse();
 }

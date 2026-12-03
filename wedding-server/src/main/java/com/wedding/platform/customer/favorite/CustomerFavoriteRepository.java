@@ -14,6 +14,23 @@ public interface CustomerFavoriteRepository extends JpaRepository<CustomerFavori
     Page<CustomerFavorite> findByUserIdAndDeletedFalse(Long userId, Pageable pageable);
     long countByUserIdAndDeletedFalse(Long userId);
     long countByCollectionIdAndDeletedFalse(Long collectionId);
+
+    long countByDeletedFalse();
+
+    @Query("""
+            SELECT favorite.collectionId AS collectionId, COUNT(favorite.id) AS favoriteCount
+            FROM CustomerFavorite favorite
+            WHERE favorite.deleted = false
+            GROUP BY favorite.collectionId
+            ORDER BY COUNT(favorite.id) DESC, favorite.collectionId
+            """)
+    java.util.List<FavoriteCount> topByFavorites(org.springframework.data.domain.Pageable pageable);
+
+    interface FavoriteCount {
+        Long getCollectionId();
+
+        Long getFavoriteCount();
+    }
     @Query("select f.collectionId from CustomerFavorite f where f.userId = :userId and f.deleted = false order by f.updatedAt desc, f.id desc")
     List<Long> activeIds(@Param("userId") Long userId);
     @Query("""

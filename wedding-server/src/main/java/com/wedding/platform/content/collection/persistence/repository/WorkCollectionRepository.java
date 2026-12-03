@@ -199,6 +199,32 @@ public interface WorkCollectionRepository extends JpaRepository<WorkCollection, 
             List<ReviewStatus> reviewStatuses
     );
 
+    long countByDeletedFalse();
+
+    long countByDeletedFalseAndPublishStatusAndVisibility(PublishStatus publishStatus, ContentVisibility visibility);
+
+    @Query("""
+            SELECT collection.categoryId AS categoryId,
+                   COUNT(collection.id) AS total,
+                   SUM(CASE WHEN collection.publishStatus = :publishStatus
+                             AND collection.visibility = :visibility THEN 1 ELSE 0 END) AS publicCount
+            FROM WorkCollection collection
+            WHERE collection.deleted = false
+            GROUP BY collection.categoryId
+            """)
+    List<CategoryCollectionCount> countByCategory(
+            @Param("publishStatus") PublishStatus publishStatus,
+            @Param("visibility") ContentVisibility visibility
+    );
+
+    interface CategoryCollectionCount {
+        Long getCategoryId();
+
+        Long getTotal();
+
+        Long getPublicCount();
+    }
+
     long countByDeletedFalseAndReviewStatus(ReviewStatus reviewStatus);
 
     long countByDeletedFalseAndPublishStatus(PublishStatus publishStatus);

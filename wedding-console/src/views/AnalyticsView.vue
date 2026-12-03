@@ -5,6 +5,7 @@ import { analyticsApi } from '../api/operations'
 import { apiErrorMessage } from '../utils/content'
 
 const loading = ref(false)
+const loaded = ref(false)
 const errorMessage = ref('')
 const days = ref(30)
 const overview = ref({
@@ -22,32 +23,39 @@ const overview = ref({
     publishedContent: 0,
     offlineContent: 0,
   },
+  totals: {
+    totalPageViews: 0,
+    todayPageViews: 0,
+    todayUniqueVisitors: 0,
+    totalCollections: 0,
+    publicCollections: 0,
+    totalFavorites: 0,
+    totalCustomers: 0,
+    totalFeedback: 0,
+    totalPointsIssued: 0,
+  },
   trend: [],
   topCollections: [],
+  categories: [],
 })
 
-const metrics = computed(() => [
-  {
-    label: '官网访问量',
-    value: overview.value.summary.pageViews,
-    note: `近 ${days.value} 天有效页面访问`,
-    tone: 'ink',
-  },
-  {
-    label: '独立访客',
-    value: overview.value.summary.uniqueVisitors,
-    note: `近 ${days.value} 天匿名访客`,
-    tone: 'green',
-  },
-  {
-    label: '作品浏览量',
-    value: overview.value.summary.collectionViews,
-    note: '作品集详情访问',
-    tone: 'red',
-  },
-])
+const totalsCards = computed(() => {
+  const t = overview.value.totals || {}
+  const s = overview.value.summary
+  return [
+    { label: '总访问量', value: t.totalPageViews, note: '官网累计有效访问', tone: 'ink' },
+    { label: '今日访问', value: t.todayPageViews, note: `今日独立访客 ${formatNumber(t.todayUniqueVisitors)}`, tone: 'green' },
+    { label: '作品集', value: t.totalCollections, note: `其中公开 ${formatNumber(t.publicCollections)}`, tone: 'amber' },
+    { label: '总收藏', value: t.totalFavorites, note: '客户累计收藏次数', tone: 'red' },
+    { label: '客户数', value: t.totalCustomers, note: '注册客户账号', tone: 'ink' },
+    { label: '评价数', value: t.totalFeedback, note: '累计客户评价', tone: 'green' },
+    { label: '积分发放总量', value: t.totalPointsIssued, note: '累计发放积分', tone: 'amber' },
+    { label: `近 ${days.value} 天访客`, value: s.uniqueVisitors, note: `近 ${days.value} 天访问 ${formatNumber(s.pageViews)}`, tone: 'red' },
+  ]
+})
 
 const businessMetrics = computed(() => [
+  { label: '咨询线索', value: overview.value.summary.inquiryCount, note: `近 ${days.value} 天` },
   { label: '创作者上传', value: overview.value.summary.creatorUploadCount, note: `近 ${days.value} 天图片` },
   { label: '待审核内容', value: overview.value.summary.pendingContent, note: '当前作品集' },
   { label: '被驳回内容', value: overview.value.summary.rejectedContent, note: '当前部分驳回' },
@@ -55,17 +63,36 @@ const businessMetrics = computed(() => [
   { label: '已下架内容', value: overview.value.summary.offlineContent, note: '当前作品集' },
 ])
 
-const chartMaximum = computed(() => Math.max(
+function niceCeil(value) {
+  if (value <= 4) return 4
+  const magnitude = 10 ** Math.floor(Math.log10(value))
+  const normalized = value / magnitude
+  const step = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10
+  return step * magnitude
+}
+
+const chartMaximum = computed(() => niceCeil(Math.max(
   1,
-  ...overview.value.trend.flatMap((item) => [
-    item.pageViews,
-    item.collectionViews,
-  ]),
-))
+  ...overview.value.trend.flatMap((item) => [item.pageViews, item.collectionViews]),
+)))
+
+const yTicks = computed(() => [1, 0.75, 0.5, 0.25, 0].map((ratio) => ({
+  ratio,
+  label: formatNumber(Math.round(chartMaximum.value * ratio)),
+})))
 
 const hasTraffic = computed(() =>
   overview.value.trend.some((item) => item.pageViews > 0 || item.collectionViews > 0),
 )
+
+const visibleCategories = computed(() =>
+  (overview.value.categories || []).filter((item) => item.collectionCount > 0),
+)
+
+const categoryMaximum = computed(() => Math.max(
+  1,
+  ...visibleCategories.value.map((item) => item.collectionCount),
+))
 
 onMounted(loadOverview)
 
@@ -75,6 +102,7 @@ async function loadOverview() {
   try {
     const { data } = await analyticsApi.overview(days.value)
     overview.value = data
+    loaded.value = true
   } catch (error) {
     errorMessage.value = apiErrorMessage(error, '统计数据加载失败')
   } finally {
@@ -93,8 +121,8 @@ function barHeight(value) {
   return `${Math.max(4, (value / chartMaximum.value) * 100)}%`
 }
 
-function contentViews(item) {
-  return item.collectionViews
+function categoryWidth(item) {
+  return `${Math.max(3, (item.collectionCount / categoryMaximum.value) * 100)}%`
 }
 
 function formatNumber(value) {
@@ -112,11 +140,11 @@ function formatDay(value) {
 
 <template>
   <main class="dashboard-content analytics-content" v-loading="loading">
-    <section class="metric-grid" aria-label="访问统计">
-      <article v-for="metric in metrics" :key="metric.label" class="metric-item">
+    <section class="metric-grid" aria-label="站内概览">
+      <article v-for="metric in totalsCards" :key="metric.label" class="metric-item">
         <span :class="['metric-indicator', metric.tone, { muted: !metric.value }]"></span>
         <p>{{ metric.label }}</p>
-        <strong>{{ formatNumber(metric.value) }}</strong>
+        <strong>{{ loaded ? formatNumber(metric.value) : '—' }}</strong>
         <small>{{ metric.note }}</small>
       </article>
     </section>
@@ -147,25 +175,33 @@ function formatDay(value) {
       <div v-if="!loading && !hasTraffic" class="dashboard-empty analytics-empty">
         <span>当前周期暂无访问数据，官网有访问后会在这里显示趋势</span>
       </div>
-      <div v-else class="analytics-chart-scroll">
-        <div
-          class="analytics-chart"
-          :style="{ '--analytics-columns': overview.trend.length || 1 }"
-        >
-          <div v-for="item in overview.trend" :key="item.date" class="analytics-chart-column">
-            <div class="analytics-chart-bars">
-              <i
-                class="page"
-                :style="{ height: barHeight(item.pageViews) }"
-                :title="`${item.date} 官网访问 ${item.pageViews}，独立访客 ${item.uniqueVisitors}`"
-              ></i>
-              <i
-                class="content"
-                :style="{ height: barHeight(contentViews(item)) }"
-                :title="`${item.date} 作品 ${item.collectionViews}`"
-              ></i>
+      <div v-else class="analytics-chart-wrap">
+        <div class="analytics-yaxis" aria-hidden="true">
+          <span v-for="tick in yTicks" :key="tick.ratio" :style="{ bottom: `calc(${tick.ratio * 100}% - 7px)` }">{{ tick.label }}</span>
+        </div>
+        <div class="analytics-chart-scroll">
+          <div
+            class="analytics-chart"
+            :style="{ '--analytics-columns': overview.trend.length || 1 }"
+          >
+            <div class="analytics-gridlines" aria-hidden="true">
+              <i v-for="tick in yTicks" :key="tick.ratio" :style="{ bottom: `${tick.ratio * 100}%` }"></i>
             </div>
-            <span>{{ formatDay(item.date) }}</span>
+            <div v-for="item in overview.trend" :key="item.date" class="analytics-chart-column">
+              <div class="analytics-chart-bars">
+                <i
+                  class="page"
+                  :style="{ height: barHeight(item.pageViews) }"
+                  :title="`${item.date} 官网访问 ${item.pageViews}，独立访客 ${item.uniqueVisitors}`"
+                ></i>
+                <i
+                  class="content"
+                  :style="{ height: barHeight(item.collectionViews) }"
+                  :title="`${item.date} 作品浏览 ${item.collectionViews}`"
+                ></i>
+              </div>
+              <span>{{ formatDay(item.date) }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -181,7 +217,7 @@ function formatDay(value) {
       <div class="analytics-business-grid">
         <div v-for="metric in businessMetrics" :key="metric.label">
           <span>{{ metric.label }}</span>
-          <strong>{{ formatNumber(metric.value) }}</strong>
+          <strong>{{ loaded ? formatNumber(metric.value) : '—' }}</strong>
           <small>{{ metric.note }}</small>
         </div>
       </div>
@@ -190,16 +226,37 @@ function formatDay(value) {
     <section class="dashboard-split analytics-popular-grid">
       <div class="dashboard-section compact-section">
         <div class="section-title-row">
-          <div><p>Popular collections</p><h2>热门作品集</h2></div>
+          <div><p>Popular collections</p><h2>热门作品</h2></div>
         </div>
         <div v-if="overview.topCollections.length" class="analytics-ranking">
           <article v-for="(item, index) in overview.topCollections" :key="item.targetId">
             <span>{{ index + 1 }}</span>
-            <div><strong>{{ item.title }}</strong><small>{{ item.uniqueVisitors }} 位访客</small></div>
-            <b>{{ formatNumber(item.views) }}</b>
+            <img v-if="item.coverThumbnailUrl" class="analytics-thumb" :src="item.coverThumbnailUrl" :alt="item.title" loading="lazy" />
+            <div v-else class="analytics-thumb analytics-thumb-empty"></div>
+            <div>
+              <strong>{{ item.title }}</strong>
+              <small>收藏 {{ formatNumber(item.favoriteCount) }} · 访问 {{ formatNumber(item.views) }} · 访客 {{ formatNumber(item.uniqueVisitors) }}</small>
+            </div>
+            <b>{{ formatNumber(item.favoriteCount) }}</b>
           </article>
         </div>
-        <div v-else class="dashboard-empty">当前周期暂无作品浏览数据</div>
+        <div v-else class="dashboard-empty">暂无收藏或浏览数据，有客户收藏、浏览作品后会在这里排行</div>
+      </div>
+
+      <div class="dashboard-section compact-section">
+        <div class="section-title-row">
+          <div><p>Categories</p><h2>分类分布</h2></div>
+        </div>
+        <div v-if="visibleCategories.length" class="analytics-categories">
+          <article v-for="item in visibleCategories" :key="item.categoryId">
+            <div class="analytics-category-head">
+              <strong>{{ item.categoryName }}</strong>
+              <small>{{ formatNumber(item.collectionCount) }} 个 · 公开 {{ formatNumber(item.publicCount) }}</small>
+            </div>
+            <div class="analytics-category-bar"><i :style="{ width: categoryWidth(item) }"></i></div>
+          </article>
+        </div>
+        <div v-else class="dashboard-empty">暂无作品分类数据</div>
       </div>
     </section>
   </main>

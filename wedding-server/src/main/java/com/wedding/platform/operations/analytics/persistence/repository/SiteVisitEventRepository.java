@@ -19,6 +19,8 @@ public interface SiteVisitEventRepository extends JpaRepository<SiteVisitEvent, 
             Long sessionBucket
     );
 
+    long countByEventType(SiteVisitType eventType);
+
     long countByEventTypeAndEventDateBetween(
             SiteVisitType eventType,
             LocalDate startDate,

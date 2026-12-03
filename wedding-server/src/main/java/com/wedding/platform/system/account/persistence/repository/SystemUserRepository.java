@@ -19,4 +19,5 @@ public interface SystemUserRepository extends JpaRepository<SystemUser, Long> {
     boolean existsByAccountTypeAndDeletedFalse(String accountType);
 
     List<SystemUser> findAllByAccountTypeAndDeletedFalseOrderByCreatedAtDesc(String accountType);
+    long countByAccountTypeAndDeletedFalse(String accountType);
 }
