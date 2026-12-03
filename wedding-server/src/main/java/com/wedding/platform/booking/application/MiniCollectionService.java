@@ -28,7 +28,7 @@ public class MiniCollectionService {
             if(asset.isEmpty()) return null;
             String url=asset.flatMap(a->storage.signedUrl(branded.relativePath(a.getOriginalPath())))
                 .map(Object::toString).orElse(p.previewUrl());
-            return new PublicPhoto(p.id(),p.width(),p.height(),url,p.previewUrl(),p.thumbnailUrl(),p.sortOrder());
+            return new PublicPhoto(p.id(),p.width(),p.height(),url,p.previewUrl(),p.thumbnailUrl(),p.sortOrder(),p.compareGroup(),p.compareRole());
         }).filter(java.util.Objects::nonNull).toList();
         return new CollectionDetail(detail.collection(),signed,detail.inquirySourceAvailable());
     }

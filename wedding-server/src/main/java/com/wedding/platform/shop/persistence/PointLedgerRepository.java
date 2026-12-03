@@ -8,4 +8,6 @@ public interface PointLedgerRepository extends JpaRepository<PointLedger, Long> 
     List<PointLedger> findAllByUserIdOrderByCreatedAtDescIdDesc(Long userId);
 
     List<PointLedger> findAllByOrderByCreatedAtDescIdDesc();
+
+    boolean existsByUserIdAndReason(Long userId, String reason);
 }

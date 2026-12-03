@@ -1,5 +1,6 @@
 package com.wedding.platform.content.media.persistence.entity;
 
+import com.wedding.platform.content.shared.CompareRole;
 import com.wedding.platform.content.shared.ReviewStatus;
 import com.wedding.platform.platform.persistence.BaseBusinessEntity;
 import jakarta.persistence.Column;
@@ -44,4 +45,13 @@ public class CollectionPhoto extends BaseBusinessEntity {
 
     @Column(name = "reviewed_by")
     private Long reviewedBy;
+
+    /** 妆前妆后对比组号（从 1 开始），为空表示不参与对比。 */
+    @Column(name = "compare_group")
+    private Integer compareGroup;
+
+    /** 对比角色：BEFORE 妆前 / AFTER 妆后，与 compareGroup 成对出现。 */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "compare_role", length = 16)
+    private CompareRole compareRole;
 }

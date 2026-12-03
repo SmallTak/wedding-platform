@@ -56,6 +56,21 @@ export const customerFeedbackApi = {
   },
 }
 
+export const customerFavoriteApi = {
+  list(params = {}) {
+    return http.get('/customer/favorites', { params })
+  },
+  ids() {
+    return http.get('/customer/favorites/ids')
+  },
+  add(collectionId) {
+    return http.put(`/customer/favorites/${collectionId}`)
+  },
+  remove(collectionId) {
+    return http.delete(`/customer/favorites/${collectionId}`)
+  },
+}
+
 export const customerNotificationApi = {
   list(params = {}) {
     return http.get('/customer/notifications', { params })

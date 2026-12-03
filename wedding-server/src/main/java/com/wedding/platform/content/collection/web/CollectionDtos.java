@@ -120,7 +120,8 @@ public final class CollectionDtos {
             Instant createdAt,
             Instant updatedAt,
             Long version,
-            List<CreatorResponse> creators
+            List<CreatorResponse> creators,
+            long favoriteCount
     ) {
     }
 

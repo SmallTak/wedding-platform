@@ -69,6 +69,16 @@ public class CollectionPhotoController {
         return photoService.setCover(userId(jwt), collectionId, request, clientIp(servletRequest));
     }
 
+    @PutMapping("/photos/compare")
+    public PhotoDtos.PhotoBatchResponse setCompareGroups(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long collectionId,
+            @Valid @RequestBody PhotoDtos.SetCompareGroupsRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return photoService.setCompareGroups(userId(jwt), collectionId, request, clientIp(servletRequest));
+    }
+
     @DeleteMapping("/photos/{photoId}")
     public PhotoDtos.PhotoBatchResponse deletePhoto(
             @AuthenticationPrincipal Jwt jwt,

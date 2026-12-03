@@ -79,6 +79,9 @@ export const photoApi = {
   reorder(collectionId, payload) {
     return http.put(`/collections/${collectionId}/photos/order`, payload)
   },
+  setCompare(collectionId, payload) {
+    return http.put(`/collections/${collectionId}/photos/compare`, payload)
+  },
   setCover(collectionId, payload) {
     return http.put(`/collections/${collectionId}/cover`, payload)
   },

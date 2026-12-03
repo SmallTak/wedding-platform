@@ -16,6 +16,7 @@ import com.wedding.platform.content.media.persistence.repository.CollectionPhoto
 import com.wedding.platform.content.media.persistence.repository.MediaAssetRepository;
 import com.wedding.platform.content.publication.web.PublicAccessDtos;
 import com.wedding.platform.content.publication.web.PublicCollectionDtos;
+import com.wedding.platform.customer.favorite.CustomerFavoriteRepository;
 import com.wedding.platform.content.shared.ContentVisibility;
 import com.wedding.platform.content.shared.PublishStatus;
 import com.wedding.platform.content.shared.ReviewStatus;
@@ -51,6 +52,7 @@ public class PublicCollectionService {
     private final MediaAssetRepository assetRepository;
     private final SystemUserRepository userRepository;
     private final PublicContentAccessService contentAccessService;
+    private final CustomerFavoriteRepository favoriteRepository;
 
     public PublicCollectionService(
             WorkCollectionRepository collectionRepository,
@@ -61,7 +63,8 @@ public class PublicCollectionService {
             CollectionPhotoRepository photoRepository,
             MediaAssetRepository assetRepository,
             SystemUserRepository userRepository,
-            PublicContentAccessService contentAccessService
+            PublicContentAccessService contentAccessService,
+            CustomerFavoriteRepository favoriteRepository
     ) {
         this.collectionRepository = collectionRepository;
         this.categoryRepository = categoryRepository;
@@ -72,6 +75,7 @@ public class PublicCollectionService {
         this.assetRepository = assetRepository;
         this.userRepository = userRepository;
         this.contentAccessService = contentAccessService;
+        this.favoriteRepository = favoriteRepository;
     }
 
     @Transactional(readOnly = true)
@@ -175,7 +179,9 @@ public class PublicCollectionService {
                             originalImageUrl(photo.getId()),
                             publicUrl(asset.getPreviewPath()),
                             publicUrl(asset.getThumbnailPath()),
-                            photo.getSortOrder()
+                            photo.getSortOrder(),
+                            photo.getCompareGroup(),
+                            photo.getCompareRole()
                     );
                 })
                 .filter(photo -> photo != null)
@@ -283,7 +289,9 @@ public class PublicCollectionService {
                 collection.getPublishedAt(),
                 collection.getFeatured(),
                 collection.getPinned(),
-                creators
+                creators,
+                favoriteRepository.countByCollectionIdAndDeletedFalse(collection.getId()),
+                photoRepository.existsByCollectionIdAndDeletedFalseAndCompareGroupIsNotNull(collection.getId())
         );
     }
 

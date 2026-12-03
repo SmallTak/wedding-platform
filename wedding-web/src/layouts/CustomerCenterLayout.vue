@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Bell,
   CircleUserRound,
+  Heart,
   House,
   LogOut,
   Menu,
@@ -23,6 +24,7 @@ const menuOpen = ref(false)
 
 const navigation = [
   { label: '站内消息', name: 'customer-messages', icon: Bell },
+  { label: '我的收藏', name: 'customer-favorites', icon: Heart },
   { label: '我的评价', name: 'customer-feedback', icon: MessageSquareText },
   { label: '账号设置', name: 'customer-settings', icon: Settings },
 ]

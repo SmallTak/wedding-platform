@@ -1,5 +1,6 @@
 package com.wedding.platform.content.media.web;
 
+import com.wedding.platform.content.shared.CompareRole;
 import com.wedding.platform.content.shared.ReviewStatus;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -32,6 +33,26 @@ public final class PhotoDtos {
     ) {
     }
 
+    /** 一组妆前妆后对比：妆前一张、妆后一张。 */
+    public record CompareGroupInput(
+            @NotNull(message = "Before photo id is required")
+            Long beforePhotoId,
+            @NotNull(message = "After photo id is required")
+            Long afterPhotoId
+    ) {
+    }
+
+    /** 整体替换作品集的对比分组（传空列表表示清除全部对比）。 */
+    public record SetCompareGroupsRequest(
+            @NotNull(message = "Version is required")
+            @PositiveOrZero(message = "Version must not be negative")
+            Long version,
+            @NotNull(message = "Compare groups are required")
+            @Size(max = 50, message = "A collection cannot have more than 50 compare groups")
+            List<@NotNull(message = "Compare group is required") CompareGroupInput> groups
+    ) {
+    }
+
     public record PhotoResponse(
             Long id,
             String originalName,
@@ -49,7 +70,9 @@ public final class PhotoDtos {
             Instant reviewedAt,
             Long reviewedBy,
             Long createdBy,
-            Instant createdAt
+            Instant createdAt,
+            Integer compareGroup,
+            CompareRole compareRole
     ) {
     }
 

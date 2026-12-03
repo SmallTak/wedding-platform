@@ -173,6 +173,26 @@ public class ShopService {
         return new ShopDtos.BalanceResponse(customer.getId(), account.getBalance());
     }
 
+    /**
+     * 系统奖励积分（如首次收藏奖励）：不需要凭证，同一 reason 只发一次。
+     * 返回 true 表示本次实际发放，false 表示此前已发过。
+     */
+    @Transactional
+    public boolean grantSystemReward(long userId, int delta, String reason) {
+        if (delta <= 0) throw invalid("POINT_DELTA_INVALID", "奖励积分必须大于 0");
+        String normalizedReason = reason.trim();
+        if (ledger.existsByUserIdAndReason(userId, normalizedReason)) return false;
+        customer(userId);
+        PointAccount account = lockAccount(userId);
+        long next = (long) account.getBalance() + delta;
+        if (next > Integer.MAX_VALUE) throw invalid("POINT_BALANCE_INVALID", "积分余额超出上限");
+        account.setBalance((int) next);
+        account.setUpdatedAt(Instant.now());
+        accounts.saveAndFlush(account);
+        writeLedger(userId, delta, account.getBalance(), normalizedReason, userId);
+        return true;
+    }
+
     @Transactional
     public ShopDtos.RedemptionResponse redeem(long userId, long productId) {
         customer(userId);

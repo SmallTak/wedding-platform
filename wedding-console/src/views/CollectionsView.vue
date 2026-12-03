@@ -5,6 +5,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
+  Heart,
   ImagePlus,
   Images,
   Pencil,
@@ -57,6 +58,7 @@ const creatorUserIds = ref([])
 const filters = reactive({
   keyword: '',
   categoryId: null,
+  sort: '',
 })
 
 const form = reactive({
@@ -108,6 +110,7 @@ async function loadCollections() {
       size: size.value,
       keyword: filters.keyword.trim() || undefined,
       categoryId: filters.categoryId || undefined,
+      sort: filters.sort || undefined,
     })
     collections.value = data.content
     totalElements.value = data.totalElements
@@ -124,7 +127,13 @@ function runSearch() {
 }
 
 function resetFilters() {
-  Object.assign(filters, { keyword: '', categoryId: null })
+  Object.assign(filters, { keyword: '', categoryId: null, sort: '' })
+  page.value = 0
+  loadCollections()
+}
+
+function toggleFavoriteSort() {
+  filters.sort = filters.sort === 'favorites' ? '' : 'favorites'
   page.value = 0
   loadCollections()
 }
@@ -404,6 +413,15 @@ function collectionActions(collection) {
         </div>
         <el-tree-select v-if="categoryOptions.length > 1" v-model="filters.categoryId" :data="filterCategoryTree" check-strictly clearable filterable placeholder="全部分类" aria-label="作品分类" @change="runSearch" />
         <div class="toolbar-commands">
+          <button
+            class="secondary-command"
+            type="button"
+            :aria-pressed="filters.sort === 'favorites'"
+            @click="toggleFavoriteSort"
+          >
+            <Heart :size="16" :fill="filters.sort === 'favorites' ? 'currentColor' : 'none'" />
+            按收藏数排序
+          </button>
           <button class="secondary-command" type="submit"><Search :size="16" />查询</button>
           <button class="icon-command" type="button" aria-label="重置筛选" title="重置筛选" @click="resetFilters">
             <RefreshCw :size="17" />
@@ -416,7 +434,7 @@ function collectionActions(collection) {
 
       <div class="management-table collection-management-table" role="table" aria-label="作品集">
         <div class="management-row management-table-head" role="row">
-          <span>作品集</span><span>作品分类</span><span>共同创作者</span><span>审核</span><span>发布</span><span>操作</span>
+          <span>作品集</span><span>作品分类</span><span>共同创作者</span><span>收藏</span><span>审核</span><span>发布</span><span>操作</span>
         </div>
         <article v-for="collection in collections" :key="collection.id" class="management-row" role="row">
           <div class="primary-cell collection-title-cell" data-label="作品集">
@@ -434,6 +452,10 @@ function collectionActions(collection) {
             <UsersRound :size="15" />
             <span>{{ creatorNames(collection) }}</span>
           </div>
+          <span class="favorite-count-cell" data-label="收藏">
+            <Heart :size="14" :fill="collection.favoriteCount > 0 ? 'currentColor' : 'none'" />
+            {{ collection.favoriteCount ?? 0 }}
+          </span>
           <span data-label="审核" :class="['state-chip', statusTone(collection.reviewStatus)]">
             {{ reviewStatusLabels[collection.reviewStatus] || collection.reviewStatus }}
           </span>

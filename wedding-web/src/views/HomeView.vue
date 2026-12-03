@@ -17,6 +17,8 @@ import localHeroImage from '../assets/wedding-hero.png'
 import { publicApi } from '../api/public'
 import brandMark from '../assets/brand/mark-dark.svg'
 import BrandLogo from '../components/BrandLogo.vue'
+import FavoriteButton from '../components/FavoriteButton.vue'
+import { useCustomerFavoritesStore } from '../stores/customerFavorites'
 
 const menuOpen = ref(false)
 const heroImage = import.meta.env.PROD
@@ -60,6 +62,7 @@ const resultTitle = computed(() => {
 onMounted(async () => {
   document.addEventListener('keydown', handlePageKeydown)
   publicApi.trackVisit('SITE').catch(() => {})
+  useCustomerFavoritesStore().refresh()
   await Promise.all([loadStatus(), loadCategories(), loadHomepage()])
 })
 onBeforeUnmount(() => {
@@ -440,6 +443,8 @@ function formatDate(value) {
                 :alt="work.title"
                 loading="lazy"
               />
+              <span v-if="work.hasCompare" class="compare-tag">妆前妆后对比</span>
+              <FavoriteButton :collection-id="work.id" variant="overlay" />
             </div>
             <div class="work-meta">
               <div>

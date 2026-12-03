@@ -5,6 +5,9 @@ import { ArrowLeft, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import { publicApi } from '../api/public'
 import BrandLogo from '../components/BrandLogo.vue'
 import ContentAccessGate from '../components/ContentAccessGate.vue'
+import CompareSlider from '../components/CompareSlider.vue'
+import FavoriteButton from '../components/FavoriteButton.vue'
+import { useCustomerFavoritesStore } from '../stores/customerFavorites'
 
 const route = useRoute()
 const loading = ref(false)
@@ -27,6 +30,18 @@ let touchStartY = 0
 
 const collection = computed(() => detail.value?.collection)
 const photos = computed(() => detail.value?.photos || [])
+const comparePairs = computed(() => {
+  const groups = new Map()
+  for (const photo of photos.value) {
+    if (photo.compareGroup == null || !photo.compareRole) continue
+    if (!groups.has(photo.compareGroup)) groups.set(photo.compareGroup, {})
+    groups.get(photo.compareGroup)[photo.compareRole] = photo
+  }
+  return [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, pair]) => pair)
+    .filter((pair) => pair.BEFORE && pair.AFTER)
+})
 const activePhoto = computed(() => (
   activePhotoIndex.value === null ? null : photos.value[activePhotoIndex.value]
 ))
@@ -41,7 +56,10 @@ const detailMeta = computed(() => [
   collection.value?.locationText,
 ].filter(Boolean).join(' · '))
 
-onMounted(loadCollection)
+onMounted(() => {
+  useCustomerFavoritesStore().refresh()
+  loadCollection()
+})
 onUnmounted(() => {
   if (activePhotoIndex.value !== null) document.body.style.overflow = previousOverflow
 })
@@ -230,6 +248,12 @@ function photoFailed() {
           <p class="section-kicker">About this story</p>
           <h2>关于这一卷</h2>
           <p v-if="collection.description">{{ collection.description }}</p>
+          <div class="collection-favorite-row">
+            <FavoriteButton :collection-id="collection.id" variant="inline" show-label />
+            <span v-if="collection.favoriteCount > 0" class="collection-favorite-count">
+              {{ collection.favoriteCount }} 人收藏
+            </span>
+          </div>
         </div>
         <dl>
           <div v-if="collection.eventDate || collection.locationText">
@@ -241,6 +265,23 @@ function photoFailed() {
             <dd>{{ creatorLabel }}</dd>
           </div>
         </dl>
+      </section>
+
+      <section v-if="comparePairs.length" class="collection-compare" aria-label="妆前妆后对比">
+        <div class="collection-gallery-heading">
+          <p class="section-kicker">Before / After</p>
+          <h2>妆前妆后</h2>
+          <span>拖动滑杆对比</span>
+        </div>
+        <div class="compare-grid">
+          <CompareSlider
+            v-for="(pair, index) in comparePairs"
+            :key="index"
+            :before-url="pair.BEFORE.previewUrl || pair.BEFORE.originalUrl"
+            :after-url="pair.AFTER.previewUrl || pair.AFTER.originalUrl"
+            :alt="`${collection.title} 妆前妆后对比 ${index + 1}`"
+          />
+        </div>
       </section>
 
       <div class="collection-gallery-heading">

@@ -50,9 +50,10 @@ public class CollectionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Long categoryId
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String sort
     ) {
-        return collectionService.listCollections(userId(jwt), page, size, keyword, categoryId);
+        return collectionService.listCollections(userId(jwt), page, size, keyword, categoryId, sort);
     }
 
     @GetMapping("/{collectionId}")

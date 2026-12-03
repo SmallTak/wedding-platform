@@ -7,9 +7,11 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Columns2,
   History,
   ImagePlus,
   Images,
+  Plus,
   RefreshCw,
   Save,
   Send,
@@ -45,6 +47,15 @@ const collectionVersion = ref(null)
 const coverPhotoId = ref(null)
 const orderDirty = ref(false)
 const fileInput = ref(null)
+const compareBeforeInput = ref(null)
+const compareAfterInput = ref(null)
+const compareBeforeFile = ref(null)
+const compareAfterFile = ref(null)
+const compareGroups = ref([])
+const savingCompare = ref(false)
+const uploadingCompare = ref(false)
+const newGroupBeforeId = ref(null)
+const newGroupAfterId = ref(null)
 const reviewDialogVisible = ref(false)
 const reviewDetail = ref(null)
 const { uploads, uploading, transferring, syncError, uploadLabel, addFiles, refreshUploads, retry, dismiss } =
@@ -102,6 +113,127 @@ function applyBatch(batch) {
     collection.value.coverPhotoId = batch.coverPhotoId
   }
   orderDirty.value = false
+  syncCompareGroups()
+}
+
+function syncCompareGroups() {
+  const groups = new Map()
+  for (const photo of photos.value) {
+    if (photo.compareGroup == null || !photo.compareRole) continue
+    if (!groups.has(photo.compareGroup)) groups.set(photo.compareGroup, {})
+    groups.get(photo.compareGroup)[photo.compareRole] = photo.id
+  }
+  compareGroups.value = [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, pair]) => ({ beforePhotoId: pair.BEFORE || null, afterPhotoId: pair.AFTER || null }))
+    .filter((group) => group.beforePhotoId && group.afterPhotoId)
+}
+
+const compareDirty = computed(() => {
+  const server = new Map()
+  for (const photo of photos.value) {
+    if (photo.compareGroup == null || !photo.compareRole) continue
+    if (!server.has(photo.compareGroup)) server.set(photo.compareGroup, {})
+    server.get(photo.compareGroup)[photo.compareRole] = photo.id
+  }
+  const serverPairs = [...server.values()]
+    .filter((pair) => pair.BEFORE && pair.AFTER)
+    .map((pair) => `${pair.BEFORE}:${pair.AFTER}`)
+    .sort()
+  const localPairs = compareGroups.value.map((group) => `${group.beforePhotoId}:${group.afterPhotoId}`).sort()
+  return JSON.stringify(serverPairs) !== JSON.stringify(localPairs)
+})
+
+function photoLabel(photo) {
+  const index = photos.value.findIndex((item) => item.id === photo.id)
+  return `第 ${index + 1} 张 · ${photo.originalName}`
+}
+
+function photoById(id) {
+  return photos.value.find((photo) => photo.id === id) || null
+}
+
+function addCompareGroup() {
+  if (!newGroupBeforeId.value || !newGroupAfterId.value) {
+    ElMessage.warning('请选择妆前和妆后图片')
+    return
+  }
+  if (newGroupBeforeId.value === newGroupAfterId.value) {
+    ElMessage.warning('妆前和妆后不能是同一张图片')
+    return
+  }
+  const used = new Set(compareGroups.value.flatMap((group) => [group.beforePhotoId, group.afterPhotoId]))
+  if (used.has(newGroupBeforeId.value) || used.has(newGroupAfterId.value)) {
+    ElMessage.warning('所选图片已在其他对比组中')
+    return
+  }
+  compareGroups.value.push({ beforePhotoId: newGroupBeforeId.value, afterPhotoId: newGroupAfterId.value })
+  newGroupBeforeId.value = null
+  newGroupAfterId.value = null
+}
+
+function removeCompareGroup(index) {
+  compareGroups.value.splice(index, 1)
+}
+
+async function saveCompareGroups() {
+  if (publishedLocked.value || savingCompare.value) return
+  savingCompare.value = true
+  try {
+    const { data } = await photoApi.setCompare(collectionId, {
+      version: collectionVersion.value,
+      groups: compareGroups.value.map((group) => ({
+        beforePhotoId: group.beforePhotoId,
+        afterPhotoId: group.afterPhotoId,
+      })),
+    })
+    applyBatch(data)
+    ElMessage.success('对比图已保存')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '对比图保存失败'))
+    if (isVersionConflict(error)) await loadData()
+  } finally {
+    savingCompare.value = false
+  }
+}
+
+function pickCompareFile(role, event) {
+  const file = event.target.files?.[0] || null
+  event.target.value = ''
+  if (!file) return
+  if (file.size > 50 * 1024 * 1024 || !/\.(jpe?g|png)$/i.test(file.name)) {
+    ElMessage.warning('请选择 50 MB 以内的 JPEG 或 PNG 图片')
+    return
+  }
+  if (role === 'before') compareBeforeFile.value = file
+  else compareAfterFile.value = file
+}
+
+async function uploadComparePair() {
+  if (publishedLocked.value || uploadingCompare.value) return
+  if (!compareBeforeFile.value || !compareAfterFile.value) {
+    ElMessage.warning('请先选择妆前和妆后两张图片')
+    return
+  }
+  uploadingCompare.value = true
+  try {
+    const beforeIds = new Set(photos.value.map((photo) => photo.id))
+    const { data } = await photoApi.upload(collectionId, [compareBeforeFile.value, compareAfterFile.value])
+    applyBatch(data)
+    const added = data.photos.filter((photo) => !beforeIds.has(photo.id))
+    if (added.length !== 2) {
+      ElMessage.warning('图片已上传，请在下方手动配对')
+      return
+    }
+    compareGroups.value.push({ beforePhotoId: added[0].id, afterPhotoId: added[1].id })
+    compareBeforeFile.value = null
+    compareAfterFile.value = null
+    await saveCompareGroups()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '对比图上传失败'))
+  } finally {
+    uploadingCompare.value = false
+  }
 }
 
 function openFilePicker() {
@@ -398,6 +530,9 @@ function photoActions(photo, index) {
             <template #error><Images :size="28" /></template>
           </el-image>
           <span v-if="photo.id === coverPhotoId" class="cover-label"><Star :size="12" fill="currentColor" />封面</span>
+          <span v-if="photo.compareGroup" class="compare-label">
+            对比组 {{ photo.compareGroup }} · {{ photo.compareRole === 'BEFORE' ? '妆前' : '妆后' }}
+          </span>
           <span class="photo-index">{{ index + 1 }}</span>
           <span :class="['photo-review-label', statusTone(photo.reviewStatus)]">
             {{ reviewStatusLabels[photo.reviewStatus] || photo.reviewStatus }}
@@ -411,6 +546,88 @@ function photoActions(photo, index) {
         </div>
         <RowActions class="photo-commands" :label="photo.originalName" :actions="photoActions(photo, index)" :note="publishedLocked ? '已发布 · 下架后可修改' : ''" />
       </article>
+    </section>
+
+    <section v-if="photos.length" class="compare-section" aria-label="妆前妆后对比图">
+      <div class="compare-heading">
+        <div>
+          <h3><Columns2 :size="17" />妆前妆后对比图</h3>
+          <p>成对上传或从已有图片中配对，官网和小程序详情页会显示拖动对比滑杆。已发布时需下架后修改。</p>
+        </div>
+        <button
+          class="primary-command compact-command"
+          type="button"
+          :disabled="publishedLocked || savingCompare || !compareDirty"
+          @click="saveCompareGroups"
+        >
+          <Save :size="16" />保存对比图
+        </button>
+      </div>
+
+      <div v-if="compareGroups.length" class="compare-group-list">
+        <article v-for="(group, index) in compareGroups" :key="index" class="compare-group">
+          <figure>
+            <img :src="photoById(group.beforePhotoId)?.thumbnailUrl || photoById(group.beforePhotoId)?.previewUrl" alt="妆前" />
+            <figcaption>妆前 · {{ photoById(group.beforePhotoId)?.originalName }}</figcaption>
+          </figure>
+          <span class="compare-group-arrow">→</span>
+          <figure>
+            <img :src="photoById(group.afterPhotoId)?.thumbnailUrl || photoById(group.afterPhotoId)?.previewUrl" alt="妆后" />
+            <figcaption>妆后 · {{ photoById(group.afterPhotoId)?.originalName }}</figcaption>
+          </figure>
+          <button
+            class="icon-command"
+            type="button"
+            aria-label="删除对比组"
+            title="删除对比组"
+            :disabled="publishedLocked"
+            @click="removeCompareGroup(index)"
+          >
+            <Trash2 :size="16" />
+          </button>
+        </article>
+      </div>
+      <p v-else class="compare-empty">尚未设置对比组。上传一对妆前/妆后，或从下方选择已有图片配对。</p>
+
+      <div class="compare-controls">
+        <div class="compare-control-block">
+          <h4>成对上传</h4>
+          <div class="compare-upload-row">
+            <button class="secondary-command" type="button" :disabled="publishedLocked || uploadingCompare" @click="compareBeforeInput?.click()">
+              <Upload :size="15" />妆前图{{ compareBeforeFile ? `：${compareBeforeFile.name}` : '' }}
+            </button>
+            <button class="secondary-command" type="button" :disabled="publishedLocked || uploadingCompare" @click="compareAfterInput?.click()">
+              <Upload :size="15" />妆后图{{ compareAfterFile ? `：${compareAfterFile.name}` : '' }}
+            </button>
+            <button
+              class="primary-command compact-command"
+              type="button"
+              :disabled="publishedLocked || uploadingCompare || !compareBeforeFile || !compareAfterFile"
+              @click="uploadComparePair"
+            >
+              {{ uploadingCompare ? '上传中…' : '上传并配对' }}
+            </button>
+          </div>
+          <input ref="compareBeforeInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden @change="pickCompareFile('before', $event)" />
+          <input ref="compareAfterInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden @change="pickCompareFile('after', $event)" />
+        </div>
+
+        <div class="compare-control-block">
+          <h4>从已有图片配对</h4>
+          <div class="compare-upload-row">
+            <el-select v-model="newGroupBeforeId" placeholder="选择妆前图" :disabled="publishedLocked" style="width: 240px">
+              <el-option v-for="photo in photos" :key="photo.id" :label="photoLabel(photo)" :value="photo.id" />
+            </el-select>
+            <el-select v-model="newGroupAfterId" placeholder="选择妆后图" :disabled="publishedLocked" style="width: 240px">
+              <el-option v-for="photo in photos" :key="photo.id" :label="photoLabel(photo)" :value="photo.id" />
+            </el-select>
+            <button class="secondary-command" type="button" :disabled="publishedLocked" @click="addCompareGroup">
+              <Plus :size="15" />添加对比组
+            </button>
+          </div>
+          <p class="compare-hint">添加后点右上角「保存对比图」生效；删除对比组同样需要保存。</p>
+        </div>
+      </div>
     </section>
 
     <section v-else-if="!loading" class="photo-empty">

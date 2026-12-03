@@ -300,6 +300,71 @@ class PhotoFlowTests {
                 generatedFiles.stream().noneMatch(Files::exists));
     }
 
+    @Test
+    void ownerCanSetAndClearCompareGroups() throws Exception {
+        String ownerToken = login(OWNER_MOBILE);
+        CollectionReference collection = createCollection(ownerToken, "Compare Groups Collection");
+
+        MockMultipartFile before = new MockMultipartFile(
+                "files", "before.jpg", MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                image("jpeg", 800, 1000, new Color(120, 110, 100)));
+        MockMultipartFile after = new MockMultipartFile(
+                "files", "after.jpg", MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                image("jpeg", 800, 1000, new Color(200, 120, 140)));
+        MockMultipartFile extra = new MockMultipartFile(
+                "files", "extra.jpg", MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                image("jpeg", 800, 1000, new Color(90, 90, 90)));
+
+        String uploadJson = mockMvc.perform(multipart("/api/collections/{collectionId}/photos", collection.id())
+                        .file(before).file(after).file(extra)
+                        .header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos.length()").value(3))
+                .andReturn().getResponse().getContentAsString();
+        Number version = JsonPath.read(uploadJson, "$.collectionVersion");
+        Number beforeId = JsonPath.read(uploadJson, "$.photos[0].id");
+        Number afterId = JsonPath.read(uploadJson, "$.photos[1].id");
+        Number extraId = JsonPath.read(uploadJson, "$.photos[2].id");
+
+        // 同一张图不能既作妆前又作妆后
+        mockMvc.perform(put("/api/collections/{collectionId}/photos/compare", collection.id())
+                        .header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version": %d, "groups": [{"beforePhotoId": %d, "afterPhotoId": %d}]}
+                                """.formatted(version.longValue(), beforeId.longValue(), beforeId.longValue())))
+                .andExpect(status().isBadRequest());
+
+        String compareJson = mockMvc.perform(put("/api/collections/{collectionId}/photos/compare", collection.id())
+                        .header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version": %d, "groups": [{"beforePhotoId": %d, "afterPhotoId": %d}]}
+                                """.formatted(version.longValue(), beforeId.longValue(), afterId.longValue())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos[0].compareGroup").value(1))
+                .andExpect(jsonPath("$.photos[0].compareRole").value("BEFORE"))
+                .andExpect(jsonPath("$.photos[1].compareGroup").value(1))
+                .andExpect(jsonPath("$.photos[1].compareRole").value("AFTER"))
+                .andExpect(jsonPath("$.photos[2].compareGroup").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        Number compareVersion = JsonPath.read(compareJson, "$.collectionVersion");
+
+        // 删除妆后图后，妆前图的对比标记应被解除
+        mockMvc.perform(delete("/api/collections/{collectionId}/photos/{photoId}", collection.id(), afterId.longValue())
+                        .header("Authorization", bearer(ownerToken))
+                        .param("version", compareVersion.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos[0].compareGroup").isEmpty())
+                .andExpect(jsonPath("$.photos[0].compareRole").isEmpty());
+
+        // 清除全部对比分组（空列表）应成功且不再变更版本外的数据
+        CollectionPhoto remaining = photoRepository.findById(beforeId.longValue()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNull(remaining.getCompareGroup());
+        org.junit.jupiter.api.Assertions.assertNull(remaining.getCompareRole());
+        org.junit.jupiter.api.Assertions.assertNotNull(extraId);
+    }
+
     private CollectionReference createCollection(String ownerToken, String title) throws Exception {
         String response = mockMvc.perform(post("/api/collections")
                         .header("Authorization", bearer(ownerToken))

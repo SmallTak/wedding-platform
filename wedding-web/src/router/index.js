@@ -86,6 +86,12 @@ const router = createRouter({
           meta: { title: '我的评价', customer: true },
         },
         {
+          path: 'favorites',
+          name: 'customer-favorites',
+          component: () => import('../views/customer/CustomerFavoritesView.vue'),
+          meta: { title: '我的收藏', customer: true },
+        },
+        {
           path: 'settings',
           name: 'customer-settings',
           component: () => import('../views/customer/CustomerSettingsView.vue'),

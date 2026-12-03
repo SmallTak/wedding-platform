@@ -3258,3 +3258,222 @@ textarea:focus-visible {
 
 .work-subfilters { padding-top: 14px; margin-top: -10px; border-top: 1px solid var(--line, #e2e4dc); }
 .work-subfilters button { font-size: 13px; }
+
+/* ===== 收藏按钮 / 对比标签 ===== */
+.favorite-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.favorite-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.favorite-button-overlay {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.92);
+  color: var(--pine);
+  box-shadow: 0 4px 14px rgba(28, 33, 29, 0.18);
+}
+.favorite-button-overlay.saved {
+  color: var(--cinnabar);
+}
+.favorite-button-inline {
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--pine);
+  font-size: 14px;
+}
+.favorite-button-inline.saved {
+  border-color: var(--cinnabar);
+  color: var(--cinnabar);
+}
+.compare-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(24, 51, 40, 0.82);
+  color: #fffdf8;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* ===== 妆前妆后对比滑杆 ===== */
+.compare-slider {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--paper-deep);
+  touch-action: pan-y;
+  user-select: none;
+  cursor: ew-resize;
+}
+.compare-slider:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+.compare-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.compare-label {
+  position: absolute;
+  top: 12px;
+  z-index: 4;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(28, 33, 29, 0.55);
+  color: #fffdf8;
+  font-size: 12px;
+  pointer-events: none;
+}
+.compare-label-before { left: 12px; }
+.compare-label-after { right: 12px; }
+.compare-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(255, 253, 248, 0.95);
+  box-shadow: 0 0 0 1px rgba(28, 33, 29, 0.15);
+  z-index: 5;
+  pointer-events: none;
+}
+.compare-handle-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--pine);
+  box-shadow: 0 4px 14px rgba(28, 33, 29, 0.25);
+}
+.collection-compare { margin-top: 8px; }
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+.collection-favorite-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+.collection-favorite-count {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ===== 我的收藏 / 灵感册 ===== */
+.favorite-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+}
+.favorite-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.favorite-card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+.favorite-card-link img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  display: block;
+}
+.favorite-card-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 4;
+  background: var(--paper-deep);
+  color: var(--muted);
+  font-family: var(--serif);
+}
+.favorite-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 4px;
+}
+.favorite-card-meta span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.favorite-card-meta strong {
+  font-size: 15px;
+}
+.favorite-card-unavailable {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 14px 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.favorite-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 14px 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cinnabar);
+  font-size: 13px;
+  cursor: pointer;
+}
+.favorite-remove:disabled { opacity: 0.55; }
+.inspiration-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 6px 0 18px;
+}
+.inspiration-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.inspiration-preview {
+  width: 100%;
+  max-width: 520px;
+  display: block;
+  margin: 0 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}

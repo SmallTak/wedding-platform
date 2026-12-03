@@ -14,6 +14,8 @@ public interface CollectionPhotoRepository extends JpaRepository<CollectionPhoto
 
     List<CollectionPhoto> findAllByCollectionIdAndDeletedFalseOrderBySortOrderAscIdAsc(Long collectionId);
 
+    boolean existsByCollectionIdAndDeletedFalseAndCompareGroupIsNotNull(Long collectionId);
+
     Optional<CollectionPhoto> findByIdAndCollectionIdAndDeletedFalse(Long id, Long collectionId);
 
     List<CollectionPhoto> findAllByCollectionIdAndDeletedFalseAndReviewStatusOrderBySortOrderAscIdAsc(

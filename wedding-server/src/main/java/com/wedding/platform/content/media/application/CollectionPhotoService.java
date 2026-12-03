@@ -10,6 +10,7 @@ import com.wedding.platform.content.media.persistence.repository.MediaAssetRepos
 import com.wedding.platform.content.media.web.PhotoDtos;
 import com.wedding.platform.content.review.application.ReviewRevisionService;
 import com.wedding.platform.content.review.persistence.entity.ReviewTargetType;
+import com.wedding.platform.content.shared.CompareRole;
 import com.wedding.platform.content.shared.PublishStatus;
 import com.wedding.platform.content.shared.ReviewStatus;
 import com.wedding.platform.platform.audit.AuditLogService;
@@ -279,6 +280,78 @@ public class CollectionPhotoService {
     }
 
     @Transactional
+    public PhotoDtos.PhotoBatchResponse setCompareGroups(
+            Long operatorId,
+            Long collectionId,
+            PhotoDtos.SetCompareGroupsRequest request,
+            String ipAddress
+    ) {
+        SystemUser actor = getActor(operatorId);
+        WorkCollection collection = getCollection(collectionId);
+        requireAccess(actor, collection);
+        requireEditable(collection);
+        requireVersion(collection, request.version());
+
+        List<CollectionPhoto> photos = photoRepository
+                .findAllByCollectionIdAndDeletedFalseOrderBySortOrderAscIdAsc(collectionId);
+        Map<Long, CollectionPhoto> photosById = new HashMap<>();
+        photos.forEach(photo -> photosById.put(photo.getId(), photo));
+
+        // 校验：每组两张必须属于本作品集、不能重复使用同一张图
+        Map<Long, Integer> targetGroup = new HashMap<>();
+        Map<Long, CompareRole> targetRole = new HashMap<>();
+        int groupNo = 1;
+        for (PhotoDtos.CompareGroupInput group : request.groups()) {
+            if (group.beforePhotoId().equals(group.afterPhotoId())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "COMPARE_GROUP_INVALID",
+                        "妆前和妆后不能是同一张图片");
+            }
+            for (Long photoId : List.of(group.beforePhotoId(), group.afterPhotoId())) {
+                if (!photosById.containsKey(photoId)) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "COMPARE_GROUP_INVALID",
+                            "对比图片必须属于当前作品集");
+                }
+                if (targetGroup.containsKey(photoId)) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "COMPARE_GROUP_INVALID",
+                            "同一张图片不能出现在多个对比组中");
+                }
+            }
+            targetGroup.put(group.beforePhotoId(), groupNo);
+            targetRole.put(group.beforePhotoId(), CompareRole.BEFORE);
+            targetGroup.put(group.afterPhotoId(), groupNo);
+            targetRole.put(group.afterPhotoId(), CompareRole.AFTER);
+            groupNo++;
+        }
+
+        List<CollectionPhoto> changed = new ArrayList<>();
+        for (CollectionPhoto photo : photos) {
+            Integer nextGroup = targetGroup.get(photo.getId());
+            CompareRole nextRole = targetRole.get(photo.getId());
+            if (!java.util.Objects.equals(photo.getCompareGroup(), nextGroup)
+                    || photo.getCompareRole() != nextRole) {
+                changed.add(photo);
+            }
+        }
+        if (changed.isEmpty()) {
+            return toResponse(collection);
+        }
+
+        prepareContentChange(collection, operatorId);
+        for (CollectionPhoto photo : changed) {
+            photo.setCompareGroup(targetGroup.get(photo.getId()));
+            photo.setCompareRole(targetRole.get(photo.getId()));
+            photo.setUpdatedBy(operatorId);
+            resetPhotoReview(photo, operatorId);
+        }
+        photoRepository.saveAll(changed);
+        markContentChanged(collection, operatorId);
+        bumpCollection(collection, operatorId);
+        auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION_PHOTO", "SET_COMPARE_GROUPS",
+                "WORK_COLLECTION", collectionId, "Collection compare groups updated: " + request.groups().size() + " groups", ipAddress);
+        return toResponse(collection);
+    }
+
+    @Transactional
     public PhotoDtos.PhotoBatchResponse deletePhoto(
             Long operatorId,
             Long collectionId,
@@ -296,6 +369,19 @@ public class CollectionPhotoService {
                         "Collection photo was not found"));
         prepareContentChange(collection, operatorId);
         boolean approvedPhotoRemoved = ReviewStatus.APPROVED == photo.getReviewStatus();
+
+        // 删除对比图时，解除其配对图片的对比标记，避免留下单张孤组
+        if (photo.getCompareGroup() != null) {
+            photoRepository.findAllByCollectionIdAndDeletedFalseOrderBySortOrderAscIdAsc(collectionId).stream()
+                    .filter(other -> !other.getId().equals(photoId)
+                            && photo.getCompareGroup().equals(other.getCompareGroup()))
+                    .forEach(other -> {
+                        other.setCompareGroup(null);
+                        other.setCompareRole(null);
+                        other.setUpdatedBy(operatorId);
+                        photoRepository.save(other);
+                    });
+        }
 
         photo.setDeleted(true);
         photo.setDeletedAt(Instant.now());
@@ -359,7 +445,9 @@ public class CollectionPhotoService {
                 photo.getReviewedAt(),
                 photo.getReviewedBy(),
                 photo.getCreatedBy(),
-                photo.getCreatedAt()
+                photo.getCreatedAt(),
+                photo.getCompareGroup(),
+                photo.getCompareRole()
         );
     }
 

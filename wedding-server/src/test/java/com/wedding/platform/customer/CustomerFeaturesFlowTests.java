@@ -5,6 +5,8 @@ import com.wedding.platform.content.collection.persistence.repository.*;
 import com.wedding.platform.content.shared.*;
 import com.wedding.platform.customer.favorite.*;
 import com.wedding.platform.platform.security.JwtService;
+import com.wedding.platform.shop.persistence.PointAccountRepository;
+import com.wedding.platform.shop.persistence.PointLedgerRepository;
 import com.wedding.platform.system.account.persistence.entity.*;
 import com.wedding.platform.system.account.persistence.repository.*;
 import org.junit.jupiter.api.*;
@@ -30,6 +32,8 @@ class CustomerFeaturesFlowTests {
     @Autowired ContentCategoryRepository categories;
     @Autowired WorkCollectionRepository collections;
     @Autowired CustomerFavoriteRepository favorites;
+    @Autowired PointLedgerRepository pointLedger;
+    @Autowired PointAccountRepository pointAccounts;
     @Autowired JwtService jwt;
     Long customer, other, admin;
     String token, otherToken, adminToken;
@@ -85,6 +89,44 @@ class CustomerFeaturesFlowTests {
         mvc.perform(delete(path).header("Authorization", token)).andExpect(status().isOk());
         mvc.perform(get("/api/customer/favorites").header("Authorization", token)).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(put("/api/customer/favorites/9223372036854775807").header("Authorization", token)).andExpect(status().isNotFound());
+    }
+    @Test void firstFavoriteGrantsFivePointsOnlyOnce() throws Exception {
+        String path = "/api/customer/favorites/" + work.getId();
+        mvc.perform(put(path).header("Authorization", token)).andExpect(status().isOk());
+        var entries = pointLedger.findAllByUserIdOrderByCreatedAtDescIdDesc(customer);
+        assertEquals(1, entries.size());
+        assertEquals(5, entries.get(0).getDelta());
+        assertEquals("首次收藏奖励", entries.get(0).getReason());
+        assertEquals(5, pointAccounts.findById(customer).orElseThrow().getBalance());
+
+        // 取消后再次收藏、以及收藏第二件作品，都不应重复发奖
+        mvc.perform(delete(path).header("Authorization", token)).andExpect(status().isOk());
+        mvc.perform(put(path).header("Authorization", token)).andExpect(status().isOk());
+        var second = new WorkCollection(); second.setTitle("第二件作品"); second.setCategoryId(work.getCategoryId());
+        second.setCreatedBy(admin); second.setUpdatedBy(admin); second.setVisibility(ContentVisibility.PUBLIC);
+        second.setPublishStatus(PublishStatus.PUBLISHED); second.setReviewStatus(ReviewStatus.APPROVED);
+        second.setSortOrder(0); second.setFeatured(false); second.setPinned(false); collections.saveAndFlush(second);
+        mvc.perform(put("/api/customer/favorites/" + second.getId()).header("Authorization", token)).andExpect(status().isOk());
+        assertEquals(1, pointLedger.findAllByUserIdOrderByCreatedAtDescIdDesc(customer).size());
+        assertEquals(5, pointAccounts.findById(customer).orElseThrow().getBalance());
+    }
+    @Test void favoritesCanBeFilteredByCategory() throws Exception {
+        var otherCategory = new ContentCategory(); otherCategory.setName("Other " + UUID.randomUUID());
+        otherCategory.setStatus("ACTIVE"); otherCategory.setSortOrder(1); otherCategory.setCreatedBy(admin); otherCategory.setUpdatedBy(admin);
+        categories.saveAndFlush(otherCategory);
+        var second = new WorkCollection(); second.setTitle("其他分类作品"); second.setCategoryId(otherCategory.getId());
+        second.setCreatedBy(admin); second.setUpdatedBy(admin); second.setVisibility(ContentVisibility.PUBLIC);
+        second.setPublishStatus(PublishStatus.PUBLISHED); second.setReviewStatus(ReviewStatus.APPROVED);
+        second.setSortOrder(0); second.setFeatured(false); second.setPinned(false); collections.saveAndFlush(second);
+
+        mvc.perform(put("/api/customer/favorites/" + work.getId()).header("Authorization", token)).andExpect(status().isOk());
+        mvc.perform(put("/api/customer/favorites/" + second.getId()).header("Authorization", token)).andExpect(status().isOk());
+        mvc.perform(get("/api/customer/favorites?categoryId=" + work.getCategoryId()).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].collectionId").value(work.getId()));
+        mvc.perform(get("/api/customer/favorites").header("Authorization", token))
+                .andExpect(jsonPath("$.totalElements").value(2));
     }
     @Test void profileFieldsPersistAndLegacyNicknameOnlyUpdatePreservesOptionalFields() throws Exception {
         String avatar = "/api/public/avatars/" + customer + "/" + UUID.randomUUID() + ".png";

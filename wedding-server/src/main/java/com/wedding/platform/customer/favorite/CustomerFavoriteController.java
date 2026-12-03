@@ -11,8 +11,9 @@ public class CustomerFavoriteController {
     private final CustomerFavoriteService service;
     public CustomerFavoriteController(CustomerFavoriteService service) { this.service = service; }
     @GetMapping public CustomerFavoriteService.FavoritePage list(@AuthenticationPrincipal Jwt jwt,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return service.list(id(jwt), page, size);
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) Long categoryId) {
+        return service.list(id(jwt), page, size, categoryId);
     }
     @GetMapping("/ids") public List<Long> ids(@AuthenticationPrincipal Jwt jwt) { return service.ids(id(jwt)); }
     @PutMapping("/{collectionId}") public CustomerFavoriteService.State add(@AuthenticationPrincipal Jwt jwt, @PathVariable Long collectionId) {

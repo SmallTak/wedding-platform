@@ -1,5 +1,7 @@
 package com.wedding.platform.content.publication.web;
 
+import com.wedding.platform.content.shared.CompareRole;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -38,7 +40,9 @@ public final class PublicCollectionDtos {
             Instant publishedAt,
             Boolean featured,
             Boolean pinned,
-            List<CreatorSummary> creators
+            List<CreatorSummary> creators,
+            long favoriteCount,
+            boolean hasCompare
     ) {
     }
 
@@ -49,7 +53,9 @@ public final class PublicCollectionDtos {
             String originalUrl,
             String previewUrl,
             String thumbnailUrl,
-            Integer sortOrder
+            Integer sortOrder,
+            Integer compareGroup,
+            CompareRole compareRole
     ) {
     }
 

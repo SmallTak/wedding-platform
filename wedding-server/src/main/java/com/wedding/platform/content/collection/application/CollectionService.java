@@ -13,6 +13,7 @@ import com.wedding.platform.content.collection.persistence.repository.ContentCat
 import com.wedding.platform.content.collection.persistence.repository.ContentTagRepository;
 import com.wedding.platform.content.collection.persistence.repository.WorkCollectionRepository;
 import com.wedding.platform.content.collection.web.CollectionDtos;
+import com.wedding.platform.customer.favorite.CustomerFavoriteRepository;
 import com.wedding.platform.content.media.persistence.entity.CollectionPhoto;
 import com.wedding.platform.content.media.persistence.entity.MediaAsset;
 import com.wedding.platform.content.media.persistence.repository.CollectionPhotoRepository;
@@ -65,6 +66,7 @@ public class CollectionService {
     private final AuditLogService auditLogService;
     private final ReviewRevisionService reviewRevisionService;
     private final UserNotificationService notificationService;
+    private final CustomerFavoriteRepository favoriteRepository;
 
     public CollectionService(
             WorkCollectionRepository collectionRepository,
@@ -77,7 +79,8 @@ public class CollectionService {
             SystemUserRepository userRepository,
             AuditLogService auditLogService,
             ReviewRevisionService reviewRevisionService,
-            UserNotificationService notificationService
+            UserNotificationService notificationService,
+            CustomerFavoriteRepository favoriteRepository
     ) {
         this.collectionRepository = collectionRepository;
         this.collectionCreatorRepository = collectionCreatorRepository;
@@ -90,6 +93,7 @@ public class CollectionService {
         this.auditLogService = auditLogService;
         this.reviewRevisionService = reviewRevisionService;
         this.notificationService = notificationService;
+        this.favoriteRepository = favoriteRepository;
     }
 
     @Transactional(readOnly = true)
@@ -159,14 +163,43 @@ public class CollectionService {
             String keyword,
             Long categoryId
     ) {
+        return listCollections(operatorId, page, size, keyword, categoryId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public CollectionDtos.CollectionPageResponse listCollections(
+            Long operatorId,
+            int page,
+            int size,
+            String keyword,
+            Long categoryId,
+            String sort
+    ) {
         SystemUser actor = getActor(operatorId);
         requireCollectionAccount(actor);
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "PAGE_INVALID",
                     "Page must be at least 0 and size must be between 1 and " + MAX_PAGE_SIZE);
         }
-        PageRequest pageRequest = PageRequest.of(page, size);
         String normalizedKeyword = trimToNull(keyword);
+        if ("favorites".equals(sort)) {
+            // 按收藏数排序：作品集总量不大，先取全量再排序分页
+            Page<WorkCollection> all = isAdmin(actor)
+                    ? collectionRepository.findAllCollections(categoryId, normalizedKeyword, PageRequest.of(0, 1000))
+                    : collectionRepository.findAccessibleCollections(
+                            operatorId, categoryId, normalizedKeyword, PageRequest.of(0, 1000));
+            List<CollectionDtos.CollectionResponse> sorted = all.getContent().stream()
+                    .map(this::toResponse)
+                    .sorted(Comparator.comparingLong(CollectionDtos.CollectionResponse::favoriteCount).reversed()
+                            .thenComparing(CollectionDtos.CollectionResponse::id, Comparator.reverseOrder()))
+                    .toList();
+            int from = Math.min(page * size, sorted.size());
+            int to = Math.min(from + size, sorted.size());
+            int totalPages = (int) Math.ceil((double) sorted.size() / size);
+            return new CollectionDtos.CollectionPageResponse(
+                    sorted.subList(from, to), page, size, sorted.size(), totalPages);
+        }
+        PageRequest pageRequest = PageRequest.of(page, size);
         Page<WorkCollection> result = isAdmin(actor)
                 ? collectionRepository.findAllCollections(categoryId, normalizedKeyword, pageRequest)
                 : collectionRepository.findAccessibleCollections(
@@ -513,7 +546,8 @@ public class CollectionService {
                 collection.getCreatedAt(),
                 collection.getUpdatedAt(),
                 collection.getVersion(),
-                creators
+                creators,
+                favoriteRepository.countByCollectionIdAndDeletedFalse(collection.getId())
         );
     }
 
