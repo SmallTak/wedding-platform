@@ -729,11 +729,11 @@ function photoActions(photo, index) {
       </button>
     </section>
 
-    <el-dialog
+    <el-drawer
       v-model="reviewDialogVisible"
       title="作品集审核记录"
-      width="780px"
-      class="management-dialog review-history-dialog"
+      size="min(780px, 94vw)"
+      class="form-drawer review-history-dialog"
     >
       <div v-loading="reviewLoading" class="review-history-content">
         <template v-if="reviewDetail">
@@ -788,7 +788,7 @@ function photoActions(photo, index) {
       <template #footer>
         <el-button @click="reviewDialogVisible = false">关闭</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </main>
 </template>
 

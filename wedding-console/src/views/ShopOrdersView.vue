@@ -171,7 +171,7 @@ function replaceOrder(updated) {
       />
     </section>
 
-    <el-dialog v-model="detailVisible" title="订单详情" width="640px" class="management-dialog">
+    <el-drawer v-model="detailVisible" title="订单详情" size="min(640px, 94vw)" class="form-drawer">
       <template v-if="detail">
         <div class="detail-lines">
           <div><span>订单号</span><strong>{{ detail.orderNo }}</strong></div>
@@ -195,7 +195,7 @@ function replaceOrder(updated) {
         </div>
         <p class="detail-total">共 {{ detail.itemCount }} 件 · ¥{{ Number(detail.totalAmount || 0).toFixed(2) }}</p>
       </template>
-    </el-dialog>
+    </el-drawer>
   </main>
 </template>
 

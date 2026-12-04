@@ -64,12 +64,6 @@ const publishLabels = {
   PUBLISHED: '已公开',
   OFFLINE: '已下架',
 }
-const pendingCount = computed(() => feedback.value.filter((item) => item.reviewStatus === 'PENDING').length)
-const publishedCount = computed(() => feedback.value.filter((item) => item.publishStatus === 'PUBLISHED').length)
-const pendingReplyCount = computed(() =>
-  feedback.value.filter((item) => item.reply?.reviewStatus === 'PENDING').length,
-)
-const filtered = computed(() => Boolean(filters.reviewStatus || filters.publishStatus || filters.collectionId || filters.keyword.trim() || filters.dateRange?.length))
 const selectedCollection = computed(() =>
   options.collections.find((collection) => collection.id === form.collectionId),
 )
@@ -419,12 +413,7 @@ function feedbackActions(item) {
 
 <template>
   <main class="dashboard-content management-content" v-loading="loading">
-    <section class="management-summary operations-summary" aria-label="评价概览">
-      <div><span>{{ filtered ? '筛选结果' : '评价总数' }}</span><strong>{{ totalElements }}</strong></div>
-      <div><span>本页待审核</span><strong>{{ pendingCount }}</strong></div>
-      <div><span>本页已公开</span><strong>{{ publishedCount }}</strong></div>
-      <div><span>本页待审回复</span><strong>{{ pendingReplyCount }}</strong></div>
-    </section>
+
 
     <section class="dashboard-section management-panel">
       <div class="management-toolbar operations-toolbar">
@@ -535,7 +524,7 @@ function feedbackActions(item) {
       />
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑客户评价' : '代提交客户评价'" width="620px" class="management-dialog">
+    <el-drawer v-model="dialogVisible" :title="editingId ? '编辑客户评价' : '代提交客户评价'" size="min(620px, 94vw)" class="form-drawer">
       <form id="feedback-form" class="dialog-form" @submit.prevent="saveFeedback">
         <label>
           作品集 *
@@ -579,9 +568,9 @@ function feedbackActions(item) {
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="feedback-form" :loading="saving" :disabled="!availableCreators.length">提交审核</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
-    <el-dialog v-model="replyDialogVisible" title="公开回复" width="560px" class="management-dialog">
+    <el-drawer v-model="replyDialogVisible" title="公开回复" size="min(560px, 94vw)" class="form-drawer">
       <form id="feedback-reply-form" class="dialog-form" @submit.prevent="saveReply">
         <label>
           回复内容
@@ -592,6 +581,6 @@ function feedbackActions(item) {
         <el-button @click="replyDialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="feedback-reply-form" :loading="saving">提交审核</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </main>
 </template>

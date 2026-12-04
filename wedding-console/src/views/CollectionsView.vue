@@ -164,9 +164,6 @@ const draftSavedTime = computed(() => (draftSavedAt.value
   : ''))
 
 const isAdmin = computed(() => auth.user?.accountType === 'ADMIN')
-const currentPagePublished = computed(
-  () => collections.value.filter((collection) => collection.publishStatus === 'PUBLISHED').length,
-)
 const formCategoryOptions = computed(() => {
   const options = categoryOptions.value.map((item) => ({ ...item, retained: false }))
   const current = editingCollection.value?.category
@@ -509,11 +506,7 @@ function collectionActions(collection) {
 
 <template>
   <main class="dashboard-content management-content" v-loading="loading || supportLoading">
-    <section class="management-summary" aria-label="作品集概览">
-      <div><span>可访问作品集</span><strong>{{ totalElements }}</strong></div>
-      <div><span>本页作品集</span><strong>{{ collections.length }}</strong></div>
-      <div><span>本页已发布</span><strong>{{ currentPagePublished }}</strong></div>
-    </section>
+
 
     <section class="dashboard-section management-panel">
       <form class="management-toolbar collection-toolbar" role="search" @submit.prevent="runSearch">
@@ -594,11 +587,11 @@ function collectionActions(collection) {
       />
     </section>
 
-    <el-dialog
+    <el-drawer
       v-model="formDialogVisible"
       :title="editingId ? '编辑作品集' : '新建作品集'"
-      width="680px"
-      class="management-dialog"
+      size="min(680px, 94vw)"
+      class="form-drawer"
     >
       <form id="collection-form" class="dialog-form management-form" @submit.prevent="saveCollection">
         <el-alert v-if="draftRestored" class="draft-alert" type="info" :closable="false" show-icon>
@@ -631,13 +624,13 @@ function collectionActions(collection) {
           {{ editingId ? '保存修改' : '创建作品集' }}
         </el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
-    <el-dialog
+    <el-drawer
       v-model="creatorDialogVisible"
       title="分配共同创作者"
-      width="600px"
-      class="management-dialog"
+      size="min(600px, 94vw)"
+      class="form-drawer"
     >
       <div v-loading="creatorsLoading" class="assignment-dialog">
         <p>{{ creatorCollection?.title }}</p>
@@ -655,7 +648,7 @@ function collectionActions(collection) {
         <el-button @click="creatorDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="assigning" @click="assignCreators">保存共同创作者</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <PublicationDialog
       v-model="publicationDialogVisible"

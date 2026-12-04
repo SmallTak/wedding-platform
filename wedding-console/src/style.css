@@ -5757,3 +5757,43 @@ article.creator-row {
   max-height: calc(100vh - 230px);
   overflow-y: auto;
 }
+
+/* 统一抽屉表单（编辑类弹窗全部改抽屉式表单区） */
+.form-drawer .el-drawer__header {
+  padding: 18px 24px 14px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--line);
+}
+.form-drawer .el-drawer__title {
+  font-size: 16px;
+  font-weight: 650;
+  color: #2f3a33;
+}
+.form-drawer .el-drawer__body {
+  padding: 20px 24px;
+}
+.form-drawer .el-drawer__footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.form-drawer .el-drawer__footer .el-button {
+  min-height: 40px;
+  min-width: 88px;
+  margin-left: 0;
+}
+.form-drawer .el-drawer__footer .el-button + .el-button {
+  margin-left: 0;
+}
+
+/* 短确认类弹窗样式统一 */
+.el-message-box {
+  border-radius: 12px;
+}
+.el-message-box .el-button {
+  min-height: 38px;
+  min-width: 84px;
+}

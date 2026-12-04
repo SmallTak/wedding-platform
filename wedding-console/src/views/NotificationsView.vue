@@ -164,10 +164,7 @@ function notificationActions(item) {
 
 <template>
   <main class="dashboard-content management-content notification-content" v-loading="loading">
-    <section class="management-summary notification-summary" aria-label="消息概览">
-      <div><span>未读消息</span><strong>{{ notificationStore.unreadCount }}</strong></div>
-      <div><span>当前列表</span><strong>{{ totalElements }}</strong></div>
-    </section>
+
 
     <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}</p>
 

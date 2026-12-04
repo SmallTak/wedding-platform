@@ -37,15 +37,7 @@ const custTotal = ref(0)
 const ledgerPage = ref(1)
 const ledgerPageSize = ref(20)
 const ledgerTotal = ref(0)
-const statsCustomers = ref([])
-const statsLedgerTotal = ref(0)
 
-const activeCount = computed(() =>
-  statsCustomers.value.filter((customer) => customer.accountStatus === 'ACTIVE').length,
-)
-const resetRequiredCount = computed(() =>
-  statsCustomers.value.filter((customer) => customer.mustChangePassword).length,
-)
 
 let custSearchTimer = null
 watch(query, () => {
@@ -82,20 +74,7 @@ onMounted(async () => {
 })
 
 async function refresh() {
-  await Promise.all([loadCustomers(), loadBalances(), loadLedger(), loadStats()])
-}
-
-async function loadStats() {
-  try {
-    const [allCustomers, ledgerHead] = await Promise.all([
-      customerAdminApi.list(),
-      shopApi.ledger({ page: 0, size: 1 }),
-    ])
-    statsCustomers.value = allCustomers.data
-    statsLedgerTotal.value = ledgerHead.data.totalElements || 0
-  } catch {
-    // 概览数字加载失败不阻塞列表
-  }
+  await Promise.all([loadCustomers(), loadBalances(), loadLedger()])
 }
 
 async function loadBalances() {
@@ -308,12 +287,7 @@ function customerActions(customer) {
 
 <template>
   <main class="dashboard-content management-content customer-admin-content">
-    <section class="management-summary customer-admin-summary" aria-label="客户账号概览">
-      <div><span>客户账号</span><strong>{{ statsCustomers.length }}</strong></div>
-      <div><span>正常使用</span><strong>{{ activeCount }}</strong></div>
-      <div><span>待强制改密</span><strong>{{ resetRequiredCount }}</strong></div>
-      <div><span>积分记录</span><strong>{{ statsLedgerTotal }}</strong></div>
-    </section>
+
 
     <section class="dashboard-section management-panel">
       <el-tabs v-model="activeTab" class="customer-admin-tabs">
@@ -420,7 +394,7 @@ function customerActions(customer) {
         </el-tab-pane>
       </el-tabs>
     </section>
-    <el-dialog v-model="pointDialog" title="调整积分" width="460px" class="management-dialog">
+    <el-drawer v-model="pointDialog" title="调整积分" size="min(460px, 94vw)" class="form-drawer">
       <form id="point-form" class="dialog-form" @submit.prevent="savePoints">
         <p>{{ pointForm.name }} 当前积分 {{ points[pointForm.customerId] ?? 0 }}</p>
         <label>变动值
@@ -447,9 +421,9 @@ function customerActions(customer) {
         <el-button @click="pointDialog = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="point-form" :loading="savingPoints">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
-    <el-dialog v-model="birthdayDialog" title="生日祝福设置" width="460px" class="management-dialog">
+    <el-drawer v-model="birthdayDialog" title="生日祝福设置" size="min(460px, 94vw)" class="form-drawer">
       <form id="birthday-form" class="dialog-form" @submit.prevent="saveBirthdaySettings">
         <label>订阅消息模板 ID
           <el-input v-model="birthdayForm.templateId" maxlength="64" placeholder="在微信公众平台申请生日祝福模板后填入" />
@@ -464,6 +438,6 @@ function customerActions(customer) {
         <el-button @click="birthdayDialog = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="birthday-form" :loading="savingBirthday">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </main>
 </template>

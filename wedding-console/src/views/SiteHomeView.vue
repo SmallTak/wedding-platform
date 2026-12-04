@@ -347,11 +347,7 @@ function carouselActions(item) {
       <button type="button" :aria-pressed="activeSection === 'feedback'" @click="activeSection = 'feedback'">客户评价</button>
       <button type="button" :aria-pressed="activeSection === 'about'" @click="activeSection = 'about'">关于糖诗</button>
     </nav>
-    <section class="management-summary operations-summary homepage-summary" aria-label="首页推荐概览">
-      <div><span>轮播作品</span><strong>{{ loaded ? carouselItems.length : '—' }}</strong></div>
-      <div><span>已选评价</span><strong>{{ loaded ? configured.filter((item) => item.targetType === 'FEEDBACK' && item.valid !== false).length : '—' }}</strong></div>
-      <div><span>介绍项目</span><strong>{{ loaded ? aboutOfferings.length : '—' }}</strong></div>
-    </section>
+
 
     <div v-if="!loaded" class="homepage-skeleton" role="status" aria-label="正在加载首页运营配置">
       <div class="homepage-skeleton-bar"></div>

@@ -528,20 +528,65 @@ function redemptionActions(order) {
       </el-tabs>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑商品' : '新建商品'" width="680px" class="management-dialog">
-      <form id="product-form" class="dialog-form" @submit.prevent="saveProduct">
-        <label>名称<el-input v-model="form.name" maxlength="100" /><span class="field-count">{{ form.name.length }} / 100</span></label>
-        <label>短句<el-input v-model="form.subtitle" maxlength="80" placeholder="例如：一抹暖杏，贴着皮肤" /><span class="field-count">{{ form.subtitle.length }} / 80</span></label>
-        <label>规格<el-input v-model="form.specification" maxlength="120" placeholder="例如：4.5 g" /><span class="field-count">{{ form.specification.length }} / 120</span></label>
-        <label>简介<el-input v-model="form.summary" type="textarea" :rows="3" maxlength="300" /><span class="field-count">{{ form.summary.length }} / 300</span></label>
-        <label>详情<el-input v-model="form.description" type="textarea" :rows="5" maxlength="4000" /><span class="field-count">{{ form.description.length }} / 4000</span></label>
-        <label>使用说明<el-input v-model="form.usageNote" type="textarea" :rows="3" maxlength="500" /><span class="field-count">{{ form.usageNote.length }} / 500</span></label>
-        <label>所属分类
-          <el-select v-model="form.categoryId" placeholder="选择分类" style="width: 100%">
-            <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
-          </el-select>
-        </label>
-        <div class="upload-field">
+    <el-drawer v-model="dialogVisible" :title="editingId ? '编辑商品' : '新建商品'" size="min(980px, 96vw)" class="form-drawer product-dialog">
+      <form id="product-form" class="dialog-form product-form" @submit.prevent="saveProduct">
+        <section class="form-section">
+          <h3 class="form-section-title">基础信息</h3>
+          <div class="form-grid-2">
+            <label class="span-2">名称<el-input v-model="form.name" maxlength="100" /><span class="field-count">{{ form.name.length }} / 100</span></label>
+            <label>短句<el-input v-model="form.subtitle" maxlength="80" placeholder="例如：一抹暖杏，贴着皮肤" /><span class="field-count">{{ form.subtitle.length }} / 80</span></label>
+            <label>所属分类
+              <el-select v-model="form.categoryId" placeholder="选择分类" style="width: 100%">
+                <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
+              </el-select>
+            </label>
+            <label>价格（元）<el-input-number v-model="form.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" :disabled="form.variants.length > 0" /></label>
+            <label>库存<el-input-number v-model="form.stock" :min="0" :max="1000000" controls-position="right" :disabled="form.variants.length > 0" /></label>
+            <label>排序<el-input-number v-model="form.sortOrder" :min="0" :max="999999" controls-position="right" /></label>
+            <label>上架状态
+              <el-radio-group v-model="form.status">
+                <el-radio-button value="ACTIVE">上架</el-radio-button>
+                <el-radio-button value="DISABLED">下架</el-radio-button>
+              </el-radio-group>
+            </label>
+            <label>规格说明<el-input v-model="form.specification" maxlength="120" placeholder="可选，如净含量 4.5 g" /><span class="field-count">{{ form.specification.length }} / 120</span></label>
+          </div>
+          <p v-if="form.variants.length" class="form-note">已添加规格，价格与库存以规格为准（上方价格 / 库存已锁定）。</p>
+        </section>
+        <section class="form-section">
+          <h3 class="form-section-title">规格<span class="form-section-sub">可选，如色号 / 容量；不填时用基础信息里的价格与库存</span></h3>
+          <div v-if="form.variants.length" class="variant-table-wrap">
+            <div class="variant-table">
+              <div class="variant-table-head">
+                <span>规格图</span><span>规格名</span><span>价格（元）</span><span>库存</span><span>状态</span><span>操作</span>
+              </div>
+              <div v-for="(variant, index) in form.variants" :key="index" class="variant-table-row">
+                <span class="variant-image-cell">
+                  <label class="variant-image-thumb" :title="variant.imagePath ? '点击换图' : '点击上传规格图'">
+                    <img v-if="variant.imagePath" :src="variant.imagePath" alt="规格图" />
+                    <ImagePlus v-else :size="17" />
+                    <input type="file" accept="image/jpeg,image/png" hidden @change="uploadVariantImage(index, $event)" />
+                  </label>
+                  <button v-if="variant.imagePath" type="button" class="variant-image-clear" @click="variant.imagePath = ''">去掉</button>
+                </span>
+                <el-input v-model="variant.name" maxlength="100" placeholder="如：自然色 N21 35g" />
+                <el-input-number v-model="variant.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" />
+                <el-input-number v-model="variant.stock" :min="0" :max="1000000" controls-position="right" />
+                <el-select v-model="variant.status" style="width: 92px">
+                  <el-option label="上架" value="ACTIVE" />
+                  <el-option label="下架" value="DISABLED" />
+                </el-select>
+                <button type="button" class="variant-remove" @click="removeVariant(index)">删除</button>
+              </div>
+            </div>
+            <p class="variant-summary">共 {{ form.variants.length }} 个规格 · 最低价 ¥{{ Math.min(...form.variants.map((v) => v.price || 0)).toFixed(2) }} · 总库存 {{ form.variants.reduce((s, v) => s + (v.stock || 0), 0) }}</p>
+          </div>
+          <p v-else class="variant-empty">还没有规格。商品有色号、容量等区别时，点下方按钮添加。</p>
+          <button type="button" class="variant-add" @click="addVariant">＋ 添加规格</button>
+        </section>
+        <section class="form-section">
+          <h3 class="form-section-title">商品图片</h3>
+<div class="upload-field">
           <span class="upload-field-label">主图（轮播）</span>
           <label
             class="upload-dropzone compact"
@@ -598,47 +643,23 @@ function redemptionActions(order) {
             </div>
           </div>
         </div>
-        <fieldset class="variant-fieldset">
-          <legend>规格（可选，如色号 / 容量）</legend>
-          <p class="variant-hint">不填规格时用下方价格与库存；填了规格后，价格与库存以所选规格为准，列表显示最低价与总库存。</p>
-          <div v-for="(variant, index) in form.variants" :key="index" class="variant-row">
-            <span class="variant-image-cell">
-              <label class="variant-image-thumb" :title="variant.imagePath ? '点击换图' : '点击上传规格图'">
-                <img v-if="variant.imagePath" :src="variant.imagePath" alt="规格图" />
-                <ImagePlus v-else :size="17" />
-                <input type="file" accept="image/jpeg,image/png" hidden @change="uploadVariantImage(index, $event)" />
-              </label>
-              <button v-if="variant.imagePath" type="button" class="variant-image-clear" @click="variant.imagePath = ''">去掉</button>
-            </span>
-            <el-input v-model="variant.name" maxlength="100" placeholder="规格名，如：自然色 N21 35g" />
-            <el-input-number v-model="variant.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" />
-            <el-input-number v-model="variant.stock" :min="0" :max="1000000" controls-position="right" />
-            <el-select v-model="variant.status" style="width: 92px">
-              <el-option label="上架" value="ACTIVE" />
-              <el-option label="下架" value="DISABLED" />
-            </el-select>
-            <button type="button" class="variant-remove" @click="removeVariant(index)">删除</button>
+        </section>
+        <section class="form-section">
+          <h3 class="form-section-title">文案</h3>
+          <div class="text-fields">
+            <label>简介<el-input v-model="form.summary" type="textarea" :rows="3" maxlength="300" /><span class="field-count">{{ form.summary.length }} / 300</span></label>
+            <label>详情<el-input v-model="form.description" type="textarea" :rows="5" maxlength="4000" /><span class="field-count">{{ form.description.length }} / 4000</span></label>
+            <label>使用说明<el-input v-model="form.usageNote" type="textarea" :rows="3" maxlength="500" /><span class="field-count">{{ form.usageNote.length }} / 500</span></label>
           </div>
-          <button type="button" class="variant-add" @click="addVariant">＋ 添加规格</button>
-        </fieldset>
-        <label>价格（元）<el-input-number v-model="form.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" :disabled="form.variants.length > 0" /></label>
-        <label>库存<el-input-number v-model="form.stock" :min="0" :max="1000000" controls-position="right" :disabled="form.variants.length > 0" /></label>
-        <label>排序<el-input-number v-model="form.sortOrder" :min="0" :max="999999" controls-position="right" /></label>
-        <fieldset>
-          <legend>上架状态</legend>
-          <el-radio-group v-model="form.status">
-            <el-radio-button value="ACTIVE">上架</el-radio-button>
-            <el-radio-button value="DISABLED">下架</el-radio-button>
-          </el-radio-group>
-        </fieldset>
+        </section>
       </form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="product-form" :loading="saving">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
-    <el-dialog v-model="categoryDialogVisible" :title="editingCategoryId ? '编辑分类' : '新建分类'" width="440px" class="management-dialog">
+    <el-drawer v-model="categoryDialogVisible" :title="editingCategoryId ? '编辑分类' : '新建分类'" size="min(440px, 94vw)" class="form-drawer">
       <form id="category-form" class="dialog-form" @submit.prevent="saveCategory">
         <label>名称<el-input v-model="categoryForm.name" maxlength="50" /><span class="field-count">{{ categoryForm.name.length }} / 50</span></label>
         <label>排序<el-input-number v-model="categoryForm.sortOrder" :min="0" :max="999999" controls-position="right" /></label>
@@ -654,7 +675,7 @@ function redemptionActions(order) {
         <el-button @click="categoryDialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="category-form" :loading="saving">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </main>
 </template>
 
@@ -674,14 +695,32 @@ function redemptionActions(order) {
   gap: 12px;
   align-items: center;
 }
-.variant-fieldset { border: 1px solid #e4ddce; border-radius: 8px; padding: 12px; margin: 4px 0 12px; }
-.variant-hint { margin: 0 0 10px; color: #817d70; font-size: 12px; }
-.variant-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-.variant-row .el-input { flex: 1; min-width: 120px; }
+.product-form { gap: 24px; }
+.form-section { display: grid; gap: 14px; }
+.form-section-title { margin: 0; padding-bottom: 8px; border-bottom: 1px solid #e4ddce; font-size: 14px; font-weight: 650; color: #2f3a33; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.form-section-sub { font-size: 12px; font-weight: 400; color: #817d70; }
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+.form-grid-2 > label, .text-fields > label { display: grid; gap: 8px; color: #4c514b; font-size: 13px; font-weight: 550; min-width: 0; }
+.form-grid-2 > .span-2 { grid-column: span 2; }
+.form-grid-2 .el-input-number { width: 100%; }
+.text-fields { display: grid; gap: 14px; }
+.form-note { margin: 0; font-size: 12px; color: #817d70; }
+.variant-table-wrap { display: grid; gap: 8px; overflow-x: auto; }
+.variant-table { display: grid; gap: 8px; min-width: 640px; }
+.variant-table-head, .variant-table-row { display: grid; grid-template-columns: 96px minmax(170px, 1.6fr) 150px 130px 100px 52px; gap: 10px; align-items: center; }
+.variant-table-head { font-size: 12px; color: #817d70; padding: 0 10px; }
+.variant-table-row { padding: 8px 10px; border: 1px solid #e4ddce; border-radius: 8px; background: #fdfcf8; }
+.variant-table-row .el-input-number { width: 100%; }
+.variant-summary { margin: 2px 0 0; font-size: 12px; color: #4c514b; }
+.variant-empty { margin: 0; font-size: 12px; color: #817d70; }
 .variant-remove { border: 0; background: transparent; color: #b3543f; cursor: pointer; padding: 4px 2px; flex-shrink: 0; }
 .variant-remove:hover { text-decoration: underline; }
-.variant-add { border: 1px dashed #c9c2ae; background: transparent; color: #294e43; border-radius: 6px; padding: 7px 14px; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.variant-add { justify-self: start; border: 1px dashed #c9c2ae; background: transparent; color: #294e43; border-radius: 6px; padding: 7px 14px; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
 .variant-add:hover { border-color: #315f4b; background: #f2f7f3; }
+@media (max-width: 720px) {
+  .form-grid-2 { grid-template-columns: 1fr; }
+  .form-grid-2 > .span-2 { grid-column: auto; }
+}
 .variant-count-tag { margin-top: 4px; }
 .variant-image-cell { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .variant-image-thumb { width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px dashed #c9c2ae; border-radius: 8px; background: #fbfaf6; color: #b9b29c; cursor: pointer; overflow: hidden; transition: border-color .18s ease, color .18s ease, background .18s ease; }

@@ -58,11 +58,11 @@ function submit() {
 </script>
 
 <template>
-  <el-dialog
+  <el-drawer
     :model-value="modelValue"
     :title="`${actionLabel}${targetLabel}`"
-    width="520px"
-    class="management-dialog publication-dialog"
+    size="min(520px, 94vw)"
+    class="form-drawer publication-dialog"
     :close-on-click-modal="!loading"
     :close-on-press-escape="!loading"
     @update:model-value="emit('update:modelValue', $event)"
@@ -93,5 +93,5 @@ function submit() {
         确认{{ actionLabel }}
       </el-button>
     </template>
-  </el-dialog>
+  </el-drawer>
 </template>

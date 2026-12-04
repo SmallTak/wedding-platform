@@ -71,8 +71,6 @@ const statusLabels = {
   COMPLETED: '已完成',
   INVALID: '无效',
 }
-const newCount = computed(() => leads.value.filter((lead) => lead.followStatus === 'NEW').length)
-const activeCount = computed(() => leads.value.filter((lead) => ['CONTACTED', 'FOLLOWING'].includes(lead.followStatus)).length)
 
 onMounted(() => { loadOptions(); loadAssignees() })
 onUnmounted(() => { active = false; detailSequence++; listSequence++; followGeneration++; visitGeneration++ })
@@ -375,11 +373,7 @@ function inquiryActions(lead) {
       <button v-if="detailError" type="button" @click="openRequestedLead">重试</button>
       <button type="button" @click="clearLeadQuery">返回列表</button>
     </div>
-    <section class="management-summary" aria-label="咨询概览">
-      <div><span>线索总数</span><strong>{{ totalElements }}</strong></div>
-      <div><span>本页新线索</span><strong>{{ newCount }}</strong></div>
-      <div><span>本页跟进中</span><strong>{{ activeCount }}</strong></div>
-    </section>
+
 
     <section class="dashboard-section management-panel">
       <div class="inquiry-task-filter">
@@ -476,7 +470,7 @@ function inquiryActions(lead) {
       </div>
     </section>
 
-    <el-dialog v-model="dialogVisible" title="更新咨询跟进" width="560px" class="management-dialog">
+    <el-drawer v-model="dialogVisible" title="更新咨询跟进" size="min(560px, 94vw)" class="form-drawer">
       <div v-if="editingLead" class="inquiry-dialog-summary">
         <strong>{{ editingLead.name }} · {{ editingLead.contact }}</strong>
         <span>{{ editingLead.serviceNeeds }}</span>
@@ -520,9 +514,9 @@ function inquiryActions(lead) {
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="inquiry-form" :loading="saving" :disabled="workflowConflict || assigneesLoading || !!assigneesError">保存跟进</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
-    <el-dialog v-model="visitDialogVisible" title="勘场安排" width="560px" class="management-dialog" :close-on-click-modal="!visitSaving" :close-on-press-escape="!visitSaving" :show-close="!visitSaving">
+    <el-drawer v-model="visitDialogVisible" title="勘场安排" size="min(560px, 94vw)" class="form-drawer" :close-on-click-modal="!visitSaving" :close-on-press-escape="!visitSaving" :show-close="!visitSaving">
       <div v-if="visitLead" class="inquiry-dialog-summary">
         <strong>{{ visitLead.name }} · {{ visitLead.contact }}</strong>
         <span>{{ activityLabels[visitLead.activityType] || visitLead.activityType || '类型待沟通' }} · {{ visitLead.serviceNeeds }}</span>
@@ -559,7 +553,7 @@ function inquiryActions(lead) {
         <el-button :disabled="visitSaving" @click="visitDialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="site-visit-form" :loading="visitSaving">保存勘场</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </main>
 </template>
 

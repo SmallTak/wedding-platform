@@ -35,7 +35,6 @@ const items = computed(() => {
   )
 })
 const pagedItems = computed(() => items.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
-const activeCount = computed(() => categories.value.filter(item => item.status === 'ACTIVE').length)
 const dialogTitle = computed(() => `${editingId.value ? '编辑' : '新建'}分类`)
 
 onMounted(loadData)
@@ -151,10 +150,7 @@ function categoryActions(item) {
 
 <template>
   <main class="dashboard-content management-content" v-loading="loading">
-    <section class="management-summary" aria-label="内容配置概览">
-      <div><span>分类数量</span><strong>{{ categories.length }}</strong></div>
-      <div><span>当前启用</span><strong>{{ activeCount }}</strong></div>
-    </section>
+
 
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
@@ -208,7 +204,7 @@ function categoryActions(item) {
       />
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="540px" class="management-dialog">
+    <el-drawer v-model="dialogVisible" :title="dialogTitle" size="min(540px, 94vw)" class="form-drawer">
       <form id="config-form" class="dialog-form" @submit.prevent="saveItem">
         <label>名称<el-input v-model="form.name" maxlength="100" show-word-limit /></label>
         <label>
@@ -233,7 +229,7 @@ function categoryActions(item) {
           {{ editingId ? '保存修改' : '确认创建' }}
         </el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </main>
 </template>
 

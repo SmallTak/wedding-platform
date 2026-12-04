@@ -330,11 +330,7 @@ function canPublish(item) {
 
 <template>
   <main class="dashboard-content review-center-content" v-loading="loading">
-    <section class="management-summary" aria-label="审核概览">
-      <div><span>队列内容</span><strong>{{ totalElements }}</strong></div>
-      <div><span>本页待审核</span><strong>{{ queue.filter((item) => item.reviewStatus === 'PENDING').length }}</strong></div>
-      <div><span>本页可发布</span><strong>{{ queue.filter(canPublish).length }}</strong></div>
-    </section>
+
 
     <section class="dashboard-section management-panel">
       <form class="management-toolbar review-toolbar" role="search" @submit.prevent="runSearch">
@@ -411,7 +407,7 @@ function canPublish(item) {
       />
     </section>
 
-    <el-drawer v-model="detailVisible" size="min(1040px, 94vw)" class="review-drawer" destroy-on-close>
+    <el-drawer v-model="detailVisible" size="min(1040px, 94vw)" class="form-drawer review-drawer" destroy-on-close>
       <template #header>
         <div class="review-drawer-heading">
           <div class="review-heading-copy">

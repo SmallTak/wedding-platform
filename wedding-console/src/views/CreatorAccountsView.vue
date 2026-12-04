@@ -21,10 +21,7 @@ const roleForm = reactive({ id: null, version: null, name: '', professionalRoleI
 const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
-const statsCreators = ref([])
 
-const activeCount = computed(() => statsCreators.value.filter((creator) => creator.accountStatus === 'ACTIVE').length)
-const pendingSetupCount = computed(() => statsCreators.value.filter((creator) => creator.setupRequired).length)
 
 let searchTimer = null
 watch(query, () => {
@@ -47,13 +44,11 @@ onMounted(loadData)
 async function loadData() {
   loading.value = true
   try {
-    const [, roleResponse, statsResponse] = await Promise.all([
+    const [, roleResponse] = await Promise.all([
       loadCreators(),
       http.get('/admin/professional-roles'),
-      http.get('/admin/creators'),
     ])
     professionalRoles.value = roleResponse.data
-    statsCreators.value = statsResponse.data
   } catch {
     ElMessage.error('创作者账号加载失败')
   } finally {
@@ -207,11 +202,7 @@ function creatorActions(creator) {
 
 <template>
   <main class="dashboard-content account-content" v-loading="loading">
-    <section class="account-summary" aria-label="创作者账号概览">
-      <div><span>账号总数</span><strong>{{ statsCreators.length }}</strong></div>
-      <div><span>正常使用</span><strong>{{ activeCount }}</strong></div>
-      <div><span>待完成首次登录</span><strong>{{ pendingSetupCount }}</strong></div>
-    </section>
+
 
     <section class="dashboard-section account-section">
       <div class="management-toolbar">
@@ -260,7 +251,7 @@ function creatorActions(creator) {
       />
     </section>
 
-    <el-dialog v-model="dialogVisible" title="开通创作者账号" width="520px" class="account-dialog">
+    <el-drawer v-model="dialogVisible" title="开通创作者账号" size="min(520px, 94vw)" class="form-drawer account-dialog">
       <form id="creator-form" class="dialog-form" @submit.prevent="createCreator">
         <label>手机号<el-input v-model="form.mobile" maxlength="11" inputmode="numeric" required /></label>
         <label>初始密码<el-input v-model="form.initialPassword" type="password" minlength="8" maxlength="72" show-password required /></label>
@@ -276,9 +267,9 @@ function creatorActions(creator) {
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="creator-form" :loading="saving" :disabled="form.professionalRoleIds.length === 0">确认开通</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
-    <el-dialog v-model="roleDialogVisible" title="调整职业角色" width="520px" class="account-dialog">
+    <el-drawer v-model="roleDialogVisible" title="调整职业角色" size="min(520px, 94vw)" class="form-drawer account-dialog">
       <form id="creator-role-form" class="dialog-form" @submit.prevent="saveRoles">
         <p>{{ roleForm.name }}</p>
         <fieldset>
@@ -292,6 +283,6 @@ function creatorActions(creator) {
         <el-button @click="roleDialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="creator-role-form" :loading="saving" :disabled="roleForm.professionalRoleIds.length === 0">保存角色</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </main>
 </template>
