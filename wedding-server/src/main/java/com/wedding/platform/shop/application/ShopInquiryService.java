@@ -41,8 +41,8 @@ import java.util.stream.Collectors;
 public class ShopInquiryService {
     private static final Logger log = LoggerFactory.getLogger(ShopInquiryService.class);
     private static final long CONFIG_ID = 1L;
-    private static final DateTimeFormatter TIME_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("Asia/Shanghai"));
+    private static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm").withZone(ZoneId.of("Asia/Shanghai"));
 
     private final ShopCartInquiryRepository inquiries;
     private final ShopProductRepository products;
@@ -225,10 +225,10 @@ public class ShopInquiryService {
             SystemUser customer = users.findById(inquiry.getUserId()).orElse(null);
             String name = customerName(inquiry.getUserId(), customer);
             Map<String, String> data = new LinkedHashMap<>();
-            data.put("thing1", truncate(name, 20));
-            data.put("number2", String.valueOf(inquiry.getItemCount()));
-            data.put("number3", String.valueOf(inquiry.getTotalPoints()));
-            data.put("time4", TIME_FORMAT.format(inquiry.getCreatedAt()));
+            data.put("thing6", truncate(name, 20));
+            data.put("number8", String.valueOf(inquiry.getItemCount()));
+            data.put("number7", String.valueOf(inquiry.getTotalPoints()));
+            data.put("date2", DATE_FORMAT.format(inquiry.getCreatedAt()));
             String page = "pages/cart-inquiry/index?id=" + inquiry.getId();
             boolean anySent = false;
             for (WechatNotifyReceiver target : targets) {
