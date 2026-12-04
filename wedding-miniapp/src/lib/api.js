@@ -79,6 +79,19 @@ export async function uploadAvatar(filePath) {
 }
 export function notify(error) { uni.showToast({ title: typeof error === 'string' ? error : error?.message || '操作失败，请重试', icon: 'none', duration: 2600 }) }
 export function viewOrder(no, pay = false) { uni.navigateTo({ url: `/pages/order/index?no=${encodeURIComponent(no)}${pay ? '&pay=1' : ''}` }) }
+export async function payShopOrder(id) {
+  const generation = session.generation
+  const params = await request(`/customer/shop/orders/${id}/pay`, 'POST', {}, true)
+  if (generation !== session.generation) throw new Error('登录状态已变化，请重新查看订单后付款')
+  // #ifdef MP-WEIXIN
+  await new Promise((resolve, reject) => uni.requestPayment({ ...params, success: resolve, fail: error => reject(new Error(error.errMsg?.includes('cancel') ? '已取消付款，可在订单详情继续支付' : '支付结果待确认，请刷新订单')) }))
+  if (generation !== session.generation) throw new Error('登录状态已变化，请在原账号查看付款结果')
+  return request(`/customer/shop/orders/${id}/sync`, 'POST', {}, true)
+  // #endif
+  // #ifndef MP-WEIXIN
+  throw new Error('请在微信小程序中完成付款')
+  // #endif
+}
 export async function payOrder(no) {
   // #ifdef MP-WEIXIN
   const generation = session.generation

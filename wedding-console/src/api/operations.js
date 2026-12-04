@@ -153,6 +153,30 @@ export const shopApi = {
   removeNotifyReceiver(id) {
     return http.delete(`/admin/shop/notify-receivers/${id}`)
   },
+  orders() {
+    return http.get('/admin/shop/orders')
+  },
+  updateOrderStatus(id, status) {
+    return http.put(`/admin/shop/orders/${id}/status`, { status })
+  },
+  markOrderPaid(id) {
+    return http.post(`/admin/shop/orders/${id}/mark-paid`)
+  },
+  payConfig() {
+    return http.get('/admin/shop/pay-config')
+  },
+  updatePayConfig(body) {
+    return http.put('/admin/shop/pay-config', body)
+  },
+  updatePointsRule(body) {
+    return http.put('/admin/shop/points-rule', body)
+  },
+  uploadPayKey(kind, file) {
+    const formData = new FormData()
+    formData.append('kind', kind)
+    formData.append('file', file)
+    return http.post('/admin/shop/pay-config/key', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+  },
 }
 
 export const customerAdminApi = {

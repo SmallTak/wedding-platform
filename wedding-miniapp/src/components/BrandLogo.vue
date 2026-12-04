@@ -3,8 +3,8 @@ defineProps({ compact: Boolean })
 </script>
 <template>
   <view class="zhixi-brand" :class="{ compact }" aria-label="糖诗·美学">
-    <image v-if="compact" class="zhixi-brand-image" src="/static/brand/tangshi-seal-transparent.png" mode="aspectFit" aria-label="糖诗·美学" />
-    <image v-else class="zhixi-brand-image" src="/static/brand/tangshi-lockup-light-transparent.png" mode="aspectFit" aria-label="糖诗·美学" />
+    <image v-if="compact" class="zhixi-brand-image" src="/static/brand/tangshi-mark-2026-light.png" mode="aspectFit" aria-label="糖诗·美学" />
+    <image v-else class="zhixi-brand-image" src="/static/brand/tangshi-lockup-2026-light.png" mode="aspectFit" aria-label="糖诗·美学" />
   </view>
 </template>
 <style scoped>

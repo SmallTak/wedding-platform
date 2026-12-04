@@ -1,7 +1,7 @@
 <script setup>
-import lockupLightBg from '../assets/brand/tangshi-lockup-light-transparent.png'
-import lockupDarkBg from '../assets/brand/tangshi-lockup-dark-horizontal.png'
-import sealMark from '../assets/brand/tangshi-seal-transparent.png'
+import lockupLightBg from '../assets/brand/tangshi-lockup-2026-light.png'
+import lockupDarkBg from '../assets/brand/tangshi-lockup-2026-dark.png'
+import sealMark from '../assets/brand/tangshi-mark-2026-light.png'
 
 defineProps({
   light: {

@@ -1,0 +1,61 @@
+package com.wedding.platform.shop.persistence;
+
+import com.wedding.platform.platform.persistence.BaseBusinessEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@Entity
+@Table(name = "shop_order")
+public class ShopOrder extends BaseBusinessEntity {
+
+    public enum Status { UNPAID, PAID, COMPLETED, CANCELLED }
+
+    public enum NotifyStatus { SKIPPED, SENT, FAILED }
+
+    @Column(name = "order_no", nullable = false, unique = true, length = 32)
+    private String orderNo;
+
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+
+    @Column(name = "items_json", nullable = false, columnDefinition = "LONGTEXT")
+    private String itemsJson;
+
+    @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalAmount;
+
+    @Column(name = "item_count", nullable = false)
+    private Integer itemCount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private Status status;
+
+    @Column(name = "transaction_id", length = 64)
+    private String transactionId;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
+    @Column(name = "points_awarded", nullable = false)
+    private Integer pointsAwarded = 0;
+
+    @Column(name = "points_awarded_at")
+    private Instant pointsAwardedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "notify_status", nullable = false, length = 32)
+    private NotifyStatus notifyStatus = NotifyStatus.SKIPPED;
+}

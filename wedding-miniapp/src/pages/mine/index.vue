@@ -184,14 +184,14 @@ onShow(refresh)
       <view class="row" @tap="open('cart')">
         <view class="row-copy">
           <text class="row-title">购物车</text>
-          <text class="row-note">{{ cartCount() ? `${cartCount()} 件待提交` : '把喜欢的彩妆先放进来' }}</text>
+          <text class="row-note">{{ cartCount() ? `${cartCount()} 件待结算` : '把喜欢的彩妆先放进来' }}</text>
         </view>
         <text class="chevron">›</text>
       </view>
-      <view class="row" @tap="open('cart-inquiries')">
+      <view class="row" @tap="open('shop-orders')">
         <view class="row-copy">
-          <text class="row-title">我的咨询</text>
-          <text class="row-note">顾问会主动联系你</text>
+          <text class="row-title">我的订单</text>
+          <text class="row-note">支付成功赠积分</text>
         </view>
         <text class="chevron">›</text>
       </view>
@@ -225,7 +225,7 @@ onShow(refresh)
     <view class="list quiet">
       <view class="row" @tap="open('admin-notify')">
         <view class="row-copy">
-          <text class="row-title signout">咨询通知（管理员）</text>
+          <text class="row-title signout">订单通知（管理员）</text>
         </view>
         <text class="chevron">›</text>
       </view>

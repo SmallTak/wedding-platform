@@ -42,7 +42,7 @@ async function subscribe() {
         tmplIds: [templateId.value],
         success: (result) => {
           if (result[templateId.value] === 'accept') resolve()
-          else reject(new Error('需要点「允许」才能收到咨询通知'))
+          else reject(new Error('需要点「允许」才能收到订单通知'))
         },
         fail: () => reject(new Error('订阅未完成，请重试')),
       }))
@@ -51,7 +51,7 @@ async function subscribe() {
     await request('/customer/shop/notify/subscribe', 'POST', { bindCode: bindCode.value }, true)
     subscribed.value = true
     done.value = true
-    notify('已订阅，新的购物车咨询会发到你的微信')
+    notify('已订阅，客户支付成功后会发到你的微信')
   } catch (e) { notify(e) }
   finally { busy.value = false }
 }
@@ -66,20 +66,20 @@ onLoad((options) => {
 <template>
   <view class="page">
     <text class="eyebrow">ADMIN</text>
-    <text class="title">咨询通知订阅</text>
-    <text class="muted">管理员专用：扫码进来后点一次订阅，客户提交购物车咨询时会发一条微信消息提醒你。</text>
+    <text class="title">订单通知订阅</text>
+    <text class="muted">管理员专用：扫码进来后点一次订阅，客户支付成功时会发一条微信消息提醒你。</text>
 
     <view v-if="loading" class="empty">正在读取配置…</view>
-    <view v-else-if="!templateId" class="notice">后台还没有配置订阅消息模板 ID，先在公众平台申请模板，再到后台咨询单页填写。</view>
-    <view v-else-if="!bindCode" class="notice">请在后台「购物车咨询」页扫小程序码进入本页订阅，这里不用输入绑定码。</view>
+    <view v-else-if="!templateId" class="notice">后台还没有配置订阅消息模板 ID，请联系管理员处理。</view>
+    <view v-else-if="!bindCode" class="notice">请在后台「甄选订单」页扫小程序码进入本页订阅，这里不用输入绑定码。</view>
 
-    <view v-if="subscribed" class="notice">你已订阅咨询通知。微信订阅消息是一次性的，收到提醒后记得再进来点一次订阅。</view>
+    <view v-if="subscribed" class="notice">你已订阅订单通知。微信订阅消息是一次性的，收到提醒后记得再进来点一次订阅。</view>
     <button
       class="primary"
       :disabled="busy || !bindCode || !templateId"
       :loading="busy"
       @tap="subscribe"
-    >{{ subscribed ? '再次订阅' : '订阅咨询通知' }}</button>
+    >{{ subscribed ? '再次订阅' : '订阅订单通知' }}</button>
     <text v-if="done" class="muted section">订阅完成。微信订阅消息是一次性的，收到提醒后记得再进来点一次订阅。</text>
     <text v-if="!session.token" class="muted section">订阅前会先微信登录。</text>
   </view>

@@ -1,0 +1,446 @@
+package com.wedding.platform.shop.application;
+
+import com.wedding.platform.booking.application.WechatSubscribeClient;
+import com.wedding.platform.booking.payment.PaymentGateway;
+import com.wedding.platform.booking.payment.WechatProperties;
+import com.wedding.platform.booking.persistence.WechatIdentityRepository;
+import com.wedding.platform.platform.audit.AuditLogService;
+import com.wedding.platform.platform.web.ApiException;
+import com.wedding.platform.shop.persistence.PointAccount;
+import com.wedding.platform.shop.persistence.PointAccountRepository;
+import com.wedding.platform.shop.persistence.PointLedger;
+import com.wedding.platform.shop.persistence.PointLedgerRepository;
+import com.wedding.platform.shop.persistence.ShopOrder;
+import com.wedding.platform.shop.persistence.ShopOrderRepository;
+import com.wedding.platform.shop.persistence.ShopProduct;
+import com.wedding.platform.shop.persistence.ShopProductRepository;
+import com.wedding.platform.shop.persistence.WechatNotifyConfig;
+import com.wedding.platform.shop.persistence.WechatNotifyConfigRepository;
+import com.wedding.platform.shop.persistence.WechatNotifyReceiver;
+import com.wedding.platform.shop.persistence.WechatNotifyReceiverRepository;
+import com.wedding.platform.shop.web.ShopInquiryDtos;
+import com.wedding.platform.shop.web.ShopOrderDtos;
+import com.wedding.platform.system.account.persistence.entity.CustomerProfile;
+import com.wedding.platform.system.account.persistence.entity.SystemUser;
+import com.wedding.platform.system.account.persistence.repository.CustomerProfileRepository;
+import com.wedding.platform.system.account.persistence.repository.SystemUserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * 糖诗甄选订单：购物车结算建单 → 微信支付 JSAPI 下单 → 回调/查单确认 → 按金额赠积分 → 订阅消息通知买家与管理员。
+ * 赠积分幂等：只在订单从待支付变为已支付时执行一次，流水带订单号。
+ */
+@Service
+public class ShopOrderService {
+    private static final Logger log = LoggerFactory.getLogger(ShopOrderService.class);
+    private static final long NOTIFY_CONFIG_ID = 1L;
+    private static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm").withZone(ZoneId.of("Asia/Shanghai"));
+
+    private final ShopOrderRepository orders;
+    private final ShopProductRepository products;
+    private final SystemUserRepository users;
+    private final CustomerProfileRepository profiles;
+    private final WechatIdentityRepository identities;
+    private final WechatNotifyConfigRepository notifyConfigs;
+    private final WechatNotifyReceiverRepository receivers;
+    private final PointAccountRepository accounts;
+    private final PointLedgerRepository ledger;
+    private final WechatSubscribeClient subscribeClient;
+    private final PaymentGateway gateway;
+    private final WechatProperties wechatProperties;
+    private final ShopPayConfigService payConfig;
+    private final ObjectMapper mapper;
+    private final AuditLogService audit;
+
+    public ShopOrderService(ShopOrderRepository orders, ShopProductRepository products,
+                            SystemUserRepository users, CustomerProfileRepository profiles,
+                            WechatIdentityRepository identities, WechatNotifyConfigRepository notifyConfigs,
+                            WechatNotifyReceiverRepository receivers, PointAccountRepository accounts,
+                            PointLedgerRepository ledger, WechatSubscribeClient subscribeClient,
+                            PaymentGateway gateway, WechatProperties wechatProperties,
+                            ShopPayConfigService payConfig, ObjectMapper mapper, AuditLogService audit) {
+        this.orders = orders;
+        this.products = products;
+        this.users = users;
+        this.profiles = profiles;
+        this.identities = identities;
+        this.notifyConfigs = notifyConfigs;
+        this.receivers = receivers;
+        this.accounts = accounts;
+        this.ledger = ledger;
+        this.subscribeClient = subscribeClient;
+        this.gateway = gateway;
+        this.wechatProperties = wechatProperties;
+        this.payConfig = payConfig;
+        this.mapper = mapper;
+        this.audit = audit;
+    }
+
+    @Transactional
+    public ShopOrderDtos.OrderResponse create(long userId, ShopOrderDtos.CreateOrderRequest request) {
+        customer(userId);
+        Map<Long, Integer> merged = new LinkedHashMap<>();
+        for (ShopInquiryDtos.CartItemRequest item : request.items()) {
+            merged.merge(item.productId(), item.quantity(), Integer::sum);
+        }
+        if (merged.isEmpty()) throw invalid("CART_EMPTY", "购物车是空的");
+        List<ShopInquiryDtos.ItemSnapshot> snapshots = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        int count = 0;
+        for (Map.Entry<Long, Integer> entry : merged.entrySet()) {
+            int quantity = entry.getValue();
+            if (quantity < 1 || quantity > 99) throw invalid("CART_QUANTITY_INVALID", "单件商品数量需在 1 到 99 之间");
+            ShopProduct product = products.findById(entry.getKey())
+                    .filter(item -> !Boolean.TRUE.equals(item.getDeleted()) && "ACTIVE".equals(item.getStatus()))
+                    .orElseThrow(() -> invalid("PRODUCT_UNAVAILABLE", "有商品已下架，请刷新购物车"));
+            BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(quantity));
+            total = total.add(subtotal);
+            count += quantity;
+            snapshots.add(new ShopInquiryDtos.ItemSnapshot(
+                    product.getId(), product.getName(), product.getImagePath(),
+                    product.getPrice(), quantity, subtotal));
+        }
+        if (total.compareTo(BigDecimal.ZERO) <= 0) throw invalid("ORDER_AMOUNT_INVALID", "订单金额不正确");
+        ShopOrder order = new ShopOrder();
+        order.setOrderNo(orderNo());
+        order.setUserId(userId);
+        order.setItemsJson(writeJson(snapshots));
+        order.setTotalAmount(total);
+        order.setItemCount(count);
+        order.setStatus(ShopOrder.Status.UNPAID);
+        order.setPointsAwarded(0);
+        order.setNotifyStatus(ShopOrder.NotifyStatus.SKIPPED);
+        order.setCreatedBy(userId);
+        order.setUpdatedBy(userId);
+        order = orders.saveAndFlush(order);
+        audit.record(userId, "CUSTOMER", "SHOP", "CREATE_ORDER", "SHOP_ORDER", order.getId(), order.getOrderNo(), null);
+        return present(order);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShopOrderDtos.OrderResponse> listMine(long userId) {
+        return orders.findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(userId).stream().map(this::present).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ShopOrderDtos.OrderResponse detail(long requesterId, long id) {
+        ShopOrder order = orders.findById(id)
+                .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("ORDER_NOT_FOUND", "订单不存在"));
+        boolean owner = order.getUserId().equals(requesterId);
+        boolean receiver = receivers.existsByUserId(requesterId);
+        if (!owner && !receiver) throw missing("ORDER_NOT_FOUND", "订单不存在");
+        return present(order);
+    }
+
+    /** 发起微信支付：返回小程序 wx.requestPayment 参数。未配商户号时明确报「支付未配置」。 */
+    @Transactional
+    public Map<String, String> pay(long userId, long id) {
+        ShopOrder order = lockOwned(userId, id);
+        if (order.getStatus() != ShopOrder.Status.UNPAID) {
+            throw invalid("ORDER_NOT_PAYABLE", "这张订单当前状态不能支付");
+        }
+        if (!gateway.ready()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_NOT_CONFIGURED",
+                    "支付未配置，请联系管理员开通微信支付");
+        }
+        String openId = identities.findByAppIdAndUserId(wechatProperties.getAppId(), userId)
+                .map(identity -> identity.getOpenId())
+                .orElseThrow(() -> invalid("WECHAT_IDENTITY_MISSING", "请先在微信小程序里登录后再支付"));
+        int amountFen = amountFen(order);
+        Instant expiresAt = Instant.now().plus(30, ChronoUnit.MINUTES);
+        return gateway.prepay(order.getOrderNo(), "糖诗甄选订单" + order.getOrderNo(), amountFen, openId, expiresAt);
+    }
+
+    /** 主动查单兜底：用户回到订单页时查一次微信侧状态，已支付则走同一套确认逻辑。 */
+    @Transactional
+    public ShopOrderDtos.OrderResponse sync(long userId, long id) {
+        ShopOrder order = lockOwned(userId, id);
+        if (order.getStatus() == ShopOrder.Status.UNPAID && gateway.ready()) {
+            PaymentGateway.Payment payment = gateway.query(order.getOrderNo());
+            if ("SUCCESS".equals(payment.state())) {
+                applyPayment(order, payment);
+            }
+        }
+        return present(order);
+    }
+
+    @Transactional
+    public ShopOrderDtos.OrderResponse cancel(long userId, long id) {
+        ShopOrder order = lockOwned(userId, id);
+        if (order.getStatus() != ShopOrder.Status.UNPAID) {
+            throw invalid("ORDER_NOT_CANCELLABLE", "这张订单当前状态不能取消");
+        }
+        order.setStatus(ShopOrder.Status.CANCELLED);
+        order.setUpdatedBy(userId);
+        orders.saveAndFlush(order);
+        if (gateway.ready()) {
+            try {
+                gateway.close(order.getOrderNo());
+            } catch (Exception e) {
+                log.warn("close wechat order {} failed", order.getOrderNo(), e);
+            }
+        }
+        audit.record(userId, "CUSTOMER", "SHOP", "CANCEL_ORDER", "SHOP_ORDER", order.getId(), order.getOrderNo(), null);
+        return present(order);
+    }
+
+    /** 微信支付回调（已由网关验签解密）：校验金额与商户信息后确认到账，重复通知不重复赠积分。 */
+    @Transactional
+    public void receivePayment(PaymentGateway.Payment payment) {
+        if (!"SUCCESS".equals(payment.state())) {
+            throw invalid("INVALID_PAYMENT_STATE", "支付通知状态无效");
+        }
+        ShopOrder order = orders.lockByOrderNo(payment.orderNo())
+                .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("ORDER_NOT_FOUND", "订单不存在"));
+        applyPayment(order, payment);
+    }
+
+    /** 管理员手动确认收款（线下已收款时用）：走与支付回调相同的确认与赠积分逻辑。 */
+    @Transactional
+    public ShopOrderDtos.OrderResponse adminMarkPaid(long operatorId, long id, String ip) {
+        ShopOrder order = orders.lockById(id)
+                .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("ORDER_NOT_FOUND", "订单不存在"));
+        if (order.getStatus() != ShopOrder.Status.UNPAID) {
+            throw invalid("ORDER_NOT_PAYABLE", "这张订单当前状态不能确认收款");
+        }
+        markPaid(order, "MANUAL-" + order.getOrderNo(), Instant.now());
+        order.setUpdatedBy(operatorId);
+        orders.saveAndFlush(order);
+        audit.record(operatorId, "ADMIN", "SHOP", "MARK_ORDER_PAID", "SHOP_ORDER", id, order.getOrderNo(), ip);
+        return present(order);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShopOrderDtos.OrderResponse> listAll() {
+        return orders.findAllByDeletedFalseOrderByCreatedAtDesc().stream().map(this::present).toList();
+    }
+
+    @Transactional
+    public ShopOrderDtos.OrderResponse updateStatus(long operatorId, long id, String status, String ip) {
+        ShopOrder order = orders.lockById(id)
+                .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("ORDER_NOT_FOUND", "订单不存在"));
+        ShopOrder.Status target = ShopOrder.Status.valueOf(status);
+        boolean allowed = (target == ShopOrder.Status.COMPLETED && order.getStatus() == ShopOrder.Status.PAID)
+                || (target == ShopOrder.Status.CANCELLED
+                    && (order.getStatus() == ShopOrder.Status.UNPAID || order.getStatus() == ShopOrder.Status.PAID));
+        if (!allowed) {
+            throw invalid("ORDER_STATUS_INVALID", "当前状态不能这样修改");
+        }
+        order.setStatus(target);
+        order.setUpdatedBy(operatorId);
+        orders.saveAndFlush(order);
+        audit.record(operatorId, "ADMIN", "SHOP", "UPDATE_ORDER_STATUS", "SHOP_ORDER", id, status, ip);
+        return present(order);
+    }
+
+    private void applyPayment(ShopOrder order, PaymentGateway.Payment payment) {
+        if (!Objects.equals(order.getOrderNo(), payment.orderNo())
+                || amountFen(order) != payment.amountFen()
+                || !"CNY".equals(payment.currency())
+                || !wechatProperties.getAppId().equals(payment.appId())
+                || !wechatProperties.getMerchantId().equals(payment.merchantId())
+                || payment.transactionId() == null || payment.paidAt() == null) {
+            throw invalid("PAYMENT_MISMATCH", "支付通知与订单不匹配");
+        }
+        if (order.getTransactionId() != null) {
+            if (!order.getTransactionId().equals(payment.transactionId())) {
+                throw conflict("PAYMENT_MISMATCH", "支付交易号不匹配");
+            }
+            return;
+        }
+        if (order.getStatus() == ShopOrder.Status.CANCELLED) {
+            throw conflict("ORDER_CANCELLED", "订单已取消，支付通知无法处理");
+        }
+        markPaid(order, payment.transactionId(), payment.paidAt());
+        orders.saveAndFlush(order);
+    }
+
+    private void markPaid(ShopOrder order, String transactionId, Instant paidAt) {
+        order.setTransactionId(transactionId);
+        order.setPaidAt(paidAt);
+        order.setStatus(ShopOrder.Status.PAID);
+        awardPoints(order);
+        audit.record(null, "SYSTEM", "SHOP", "ORDER_PAID", "SHOP_ORDER", order.getId(), order.getOrderNo(), null);
+        notifyPaid(order);
+    }
+
+    /** 按后台规则赠积分：每消费 1 元赠 N 积分（N 可小数），向下取整；同一订单只赠一次。 */
+    private void awardPoints(ShopOrder order) {
+        if (order.getPointsAwardedAt() != null) {
+            return;
+        }
+        BigDecimal perYuan = payConfig.pointsPerYuan();
+        int points = order.getTotalAmount().multiply(perYuan).setScale(0, RoundingMode.FLOOR).intValue();
+        order.setPointsAwarded(points);
+        order.setPointsAwardedAt(Instant.now());
+        if (points <= 0) {
+            return;
+        }
+        PointAccount account = accounts.lock(order.getUserId()).orElseGet(() -> {
+            PointAccount created = new PointAccount();
+            created.setUserId(order.getUserId());
+            created.setBalance(0);
+            created.setUpdatedAt(Instant.now());
+            return accounts.saveAndFlush(created);
+        });
+        int balanceAfter = account.getBalance() + points;
+        account.setBalance(balanceAfter);
+        account.setUpdatedAt(Instant.now());
+        accounts.saveAndFlush(account);
+        PointLedger entry = new PointLedger();
+        entry.setUserId(order.getUserId());
+        entry.setDelta(points);
+        entry.setBalanceAfter(balanceAfter);
+        entry.setReason("订单 " + order.getOrderNo() + " 支付赠送积分");
+        entry.setOperatorId(order.getUserId());
+        entry.setCreatedAt(Instant.now());
+        ledger.save(entry);
+    }
+
+    /** 支付成功通知：买家（下单时已请求订阅授权）+ 已登记的管理员接收人；失败只记状态不阻塞订单。 */
+    private void notifyPaid(ShopOrder order) {
+        try {
+            String templateId = notifyConfigs.findById(NOTIFY_CONFIG_ID)
+                    .map(WechatNotifyConfig::getTemplateId).orElse(null);
+            if (!StringUtils.hasText(templateId)) {
+                order.setNotifyStatus(ShopOrder.NotifyStatus.SKIPPED);
+                return;
+            }
+            SystemUser customer = users.findById(order.getUserId()).orElse(null);
+            Map<String, String> data = new LinkedHashMap<>();
+            data.put("thing6", truncate(customerName(order.getUserId(), customer), 20));
+            data.put("number8", String.valueOf(order.getItemCount()));
+            data.put("number7", String.valueOf(order.getPointsAwarded()));
+            data.put("date2", DATE_FORMAT.format(order.getPaidAt() == null ? Instant.now() : order.getPaidAt()));
+            String page = "pages/shop-order/index?id=" + order.getId();
+            boolean anySent = false;
+            String buyerOpenId = identities.findByAppIdAndUserId(wechatProperties.getAppId(), order.getUserId())
+                    .map(identity -> identity.getOpenId()).orElse(null);
+            if (StringUtils.hasText(buyerOpenId) && subscribeClient.send(buyerOpenId, templateId, page, data)) {
+                anySent = true;
+            }
+            for (WechatNotifyReceiver receiver : receivers.findAllByOrderByCreatedAtAsc()) {
+                if (subscribeClient.send(receiver.getOpenId(), templateId, page, data)) {
+                    anySent = true;
+                }
+            }
+            order.setNotifyStatus(anySent ? ShopOrder.NotifyStatus.SENT : ShopOrder.NotifyStatus.FAILED);
+        } catch (Exception e) {
+            log.warn("notify paid order {} failed", order.getId(), e);
+            order.setNotifyStatus(ShopOrder.NotifyStatus.FAILED);
+        }
+    }
+
+    private ShopOrder lockOwned(long userId, long id) {
+        ShopOrder order = orders.lockById(id)
+                .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("ORDER_NOT_FOUND", "订单不存在"));
+        if (!order.getUserId().equals(userId)) {
+            throw missing("ORDER_NOT_FOUND", "订单不存在");
+        }
+        return order;
+    }
+
+    private int amountFen(ShopOrder order) {
+        return order.getTotalAmount().movePointRight(2).setScale(0, RoundingMode.HALF_UP).intValueExact();
+    }
+
+    private ShopOrderDtos.OrderResponse present(ShopOrder order) {
+        SystemUser user = users.findById(order.getUserId()).orElse(null);
+        CustomerProfile profile = profiles.findById(order.getUserId()).orElse(null);
+        String mobile = user == null || user.getMobile() == null ? "" : user.getMobile();
+        String contactPhone = profile == null || profile.getContactPhone() == null ? "" : profile.getContactPhone();
+        return new ShopOrderDtos.OrderResponse(
+                order.getId(), order.getOrderNo(), order.getUserId(),
+                customerName(order.getUserId(), user), mobile, contactPhone,
+                readItems(order.getItemsJson()), order.getTotalAmount(), order.getItemCount(),
+                order.getStatus().name(), order.getTransactionId(), order.getPaidAt(),
+                order.getPointsAwarded() == null ? 0 : order.getPointsAwarded(),
+                order.getNotifyStatus().name(), order.getCreatedAt());
+    }
+
+    private String customerName(long userId, SystemUser user) {
+        CustomerProfile profile = profiles.findById(userId).orElse(null);
+        if (profile != null && StringUtils.hasText(profile.getNickname())) return profile.getNickname().trim();
+        if (user != null && StringUtils.hasText(user.getDisplayName())) return user.getDisplayName().trim();
+        return "微信客户";
+    }
+
+    private SystemUser customer(long userId) {
+        SystemUser user = users.findById(userId).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("CUSTOMER_NOT_FOUND", "用户不存在"));
+        if (!"CUSTOMER".equals(user.getAccountType()) || !"ACTIVE".equals(user.getAccountStatus())) {
+            throw invalid("CUSTOMER_UNAVAILABLE", "当前账号暂时不能下单");
+        }
+        return user;
+    }
+
+    private String orderNo() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int attempt = 0; attempt < 8; attempt++) {
+            StringBuilder value = new StringBuilder("TS");
+            for (int i = 0; i < 10; i++) value.append(random.nextInt(10));
+            String candidate = value.toString();
+            if (!orders.existsByOrderNo(candidate)) return candidate;
+        }
+        throw conflict("CODE_EXHAUSTED", "暂时无法生成订单号，请重试");
+    }
+
+    private String writeJson(List<ShopInquiryDtos.ItemSnapshot> snapshots) {
+        try {
+            return mapper.writeValueAsString(snapshots);
+        } catch (Exception e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "ORDER_SNAPSHOT_FAILED", "订单保存失败，请重试");
+        }
+    }
+
+    private List<ShopInquiryDtos.ItemSnapshot> readItems(String json) {
+        try {
+            return mapper.readValue(json, new TypeReference<List<ShopInquiryDtos.ItemSnapshot>>() {});
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private String truncate(String value, int max) {
+        if (value == null) return "";
+        return value.length() <= max ? value : value.substring(0, max);
+    }
+
+    private ApiException invalid(String code, String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, code, message);
+    }
+
+    private ApiException conflict(String code, String message) {
+        return new ApiException(HttpStatus.CONFLICT, code, message);
+    }
+
+    private ApiException missing(String code, String message) {
+        return new ApiException(HttpStatus.NOT_FOUND, code, message);
+    }
+}

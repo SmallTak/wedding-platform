@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { cart, cartTotalAmount, money, setCartQuantity, removeFromCart, clearCart } from '../../lib/cart'
-import { request, ensureLogin, notify, media } from '../../lib/api'
+import { request, ensureLogin, notify, media, payShopOrder } from '../../lib/api'
 
 const busy = ref(false)
 const totalAmount = computed(() => cartTotalAmount())
@@ -13,30 +13,49 @@ function change(item, delta) {
 
 function openShop() { uni.switchTab({ url: '/pages/shop/index' }) }
 
-function submit() {
+// 支付前请求一次订阅授权，支付成功后才能收到订单通知；拒绝也不影响支付。
+async function requestSubscribeAuth() {
+  // #ifdef MP-WEIXIN
+  try {
+    const subscription = await request('/customer/shop/notify/subscription', 'GET', null, true)
+    if (subscription?.templateId) {
+      await new Promise((resolve) => uni.requestSubscribeMessage({
+        tmplIds: [subscription.templateId],
+        complete: resolve,
+      }))
+    }
+  } catch (e) { /* 授权失败不阻塞下单 */ }
+  // #endif
+}
+
+async function submit() {
   if (busy.value || !cart.items.length) return
-  uni.showModal({
-    title: '提交咨询',
-    content: `把购物车 ${totalCount.value} 件商品（共 ¥${money(totalAmount.value)}）发给糖诗顾问？提交不付款，顾问会主动联系你确认，确认后线下支付。`,
-    success: async (result) => {
-      if (!result.confirm) return
-      busy.value = true
-      try {
-        await ensureLogin()
-        const inquiry = await request('/customer/shop/inquiries', 'POST', {
-          items: cart.items.map(item => ({ productId: item.productId, quantity: item.quantity })),
-        }, true)
-        clearCart()
-        uni.showModal({
-          title: '已提交',
-          content: `咨询单 ${inquiry.orderNo} 已收到，糖诗顾问会尽快联系你。`,
-          showCancel: false,
-          success: () => uni.redirectTo({ url: `/pages/cart-inquiry/index?id=${inquiry.id}` }),
-        })
-      } catch (e) { notify(e) }
-      finally { busy.value = false }
-    },
-  })
+  busy.value = true
+  try {
+    await ensureLogin()
+    await requestSubscribeAuth()
+    const order = await request('/customer/shop/orders', 'POST', {
+      items: cart.items.map(item => ({ productId: item.productId, quantity: item.quantity })),
+    }, true)
+    clearCart()
+    try {
+      await payShopOrder(order.id)
+      uni.showModal({
+        title: '支付成功',
+        content: `订单 ${order.orderNo} 已支付，赠送积分已到账。`,
+        showCancel: false,
+        success: () => uni.redirectTo({ url: `/pages/shop-order/index?id=${order.id}` }),
+      })
+    } catch (e) {
+      uni.showModal({
+        title: '订单已生成',
+        content: `${e?.message || '支付未完成'}。订单 ${order.orderNo} 已保存，可在订单详情继续支付。`,
+        showCancel: false,
+        success: () => uni.redirectTo({ url: `/pages/shop-order/index?id=${order.id}` }),
+      })
+    }
+  } catch (e) { notify(e) }
+  finally { busy.value = false }
 }
 </script>
 
@@ -44,7 +63,7 @@ function submit() {
   <view class="page cart-page">
     <text class="eyebrow">CART</text>
     <text class="title">购物车</text>
-    <text class="muted">提交不付款，糖诗顾问会主动联系你确认，确认后线下支付。</text>
+    <text class="muted">结算后微信支付，支付成功按金额赠送积分。</text>
 
     <view v-if="!cart.items.length" class="empty">
       购物车还是空的。去糖诗甄选看看喜欢的彩妆。
@@ -76,9 +95,9 @@ function submit() {
     <view v-if="cart.items.length" class="buybar">
       <view>
         <text class="buy-points">¥{{ money(totalAmount) }}</text>
-        <text class="muted small">提交不付款</text>
+        <text class="muted small">支付成功赠积分</text>
       </view>
-      <button class="primary buy" :disabled="busy" :loading="busy" @tap="submit">提交咨询</button>
+      <button class="primary buy" :disabled="busy" :loading="busy" @tap="submit">去结算</button>
     </view>
   </view>
 </template>

@@ -57,7 +57,7 @@ onShareAppMessage(() => ({
         <text class="amount">¥{{ money(product.price) }}</text>
         <text class="muted stock">库存 {{ product.stock }}</text>
       </view>
-      <text class="muted">加入购物车提交咨询，顾问确认后线下支付。</text>
+      <text class="muted">加入购物车结算，微信支付成功后按金额赠送积分。</text>
 
       <view v-if="product.specification" class="detail-line"><text>规格</text><text>{{ product.specification }}</text></view>
       <view v-if="product.summary" class="block">

@@ -20,6 +20,8 @@ public class WechatPaymentGateway implements PaymentGateway {
     private final WechatProperties properties;
     private volatile Clients clients;
     public WechatPaymentGateway(WechatProperties properties) { this.properties = properties; }
+    /** 配置变更后调用：丢弃已建客户端，下次使用时按新配置重建。 */
+    public synchronized void reload() { clients = null; }
     public boolean ready() {
         if (!properties.isPayEnabled()) return false;
         return List.of(properties.getAppId(), properties.getMerchantId(), properties.getMerchantSerialNumber(),
