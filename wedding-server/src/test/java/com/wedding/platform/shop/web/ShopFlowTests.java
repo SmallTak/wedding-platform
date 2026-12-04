@@ -1,6 +1,8 @@
 package com.wedding.platform.shop.web;
 
+import com.wedding.platform.system.account.persistence.entity.CustomerProfile;
 import com.wedding.platform.system.account.persistence.entity.SystemUser;
+import com.wedding.platform.system.account.persistence.repository.CustomerProfileRepository;
 import com.wedding.platform.system.account.persistence.repository.SystemRoleRepository;
 import com.wedding.platform.system.account.persistence.repository.SystemUserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,7 @@ class ShopFlowTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired SystemUserRepository users;
+    @Autowired CustomerProfileRepository profiles;
     @Autowired SystemRoleRepository roles;
     @Autowired PasswordEncoder passwords;
     String adminToken;
@@ -242,6 +245,53 @@ class ShopFlowTests {
         mvc.perform(delete("/api/admin/shop/categories/" + categoryId + "?version=" + categoryVersion)
                 .header("Authorization", adminToken)).andExpect(status().isNoContent());
         assertNotEquals(categoryId, findProduct(productId).path("categoryId").asLong());
+    }
+
+    @Test void birthdayBlessingNeedsTemplateAndWechatIdentity() throws Exception {
+        var config = mapper.readTree(mvc.perform(get("/api/admin/customers/birthday-config").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(config.path("blessing").asText().contains("生日快乐"));
+
+        var profile = profiles.findById(customerId).orElseGet(() -> {
+            var created = new CustomerProfile();
+            created.setUserId(customerId);
+            return created;
+        });
+        profile.setNickname("生日客户");
+        profile.setBirthDate(java.time.LocalDate.now());
+        profiles.saveAndFlush(profile);
+
+        // 未配模板：明确提示，不报错崩溃
+        mvc.perform(post("/api/admin/customers/" + customerId + "/birthday-blessing").header("Authorization", adminToken))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("BIRTHDAY_TEMPLATE_NOT_CONFIGURED"));
+
+        // 配了模板但客户没有微信身份：明确提示
+        mvc.perform(put("/api/admin/customers/birthday-config").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("templateId", "test-birthday-template", "blessing", "生日快乐！"))))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/customers/" + customerId + "/birthday-blessing").header("Authorization", adminToken))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("BIRTHDAY_NO_WECHAT"));
+
+        // 不是今天生日：拦截
+        var shifted = profiles.findById(customerId).orElseThrow();
+        shifted.setBirthDate(java.time.LocalDate.now().plusDays(1));
+        profiles.saveAndFlush(shifted);
+        mvc.perform(post("/api/admin/customers/" + customerId + "/birthday-blessing").header("Authorization", adminToken))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("BIRTHDAY_NOT_TODAY"));
+
+        // 小程序可读到模板 ID 用于授权
+        var pub = mapper.readTree(mvc.perform(get("/api/public/shop/birthday-template"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("test-birthday-template", pub.path("templateId").asText());
+
+        // 清理配置，避免影响其他用例
+        var clear = new LinkedHashMap<String, Object>();
+        clear.put("templateId", null);
+        clear.put("blessing", null);
+        mvc.perform(put("/api/admin/customers/birthday-config").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(clear)))
+                .andExpect(status().isOk());
     }
 
     private String image(String id) {

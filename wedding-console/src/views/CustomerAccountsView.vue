@@ -22,6 +22,10 @@ const points = ref({})
 const pointDialog = ref(false)
 const savingPoints = ref(false)
 const pointForm = reactive({ customerId: null, name: '', delta: 0, reason: '', voucherPath: '' })
+const birthdayDialog = ref(false)
+const savingBirthday = ref(false)
+const birthdayForm = reactive({ templateId: '', blessing: '' })
+const sendingBlessingId = ref(null)
 const uploadingVoucher = ref(false)
 const query = ref('')
 const ledger = ref([])
@@ -165,6 +169,46 @@ function ledgerInitial(entry) {
 function formatDelta(delta) {
   return delta > 0 ? `+${delta}` : String(delta)
 }
+async function openBirthdaySettings() {
+  try {
+    const { data } = await customerAdminApi.birthdayConfig()
+    birthdayForm.templateId = data.templateId || ''
+    birthdayForm.blessing = data.blessing || ''
+    birthdayDialog.value = true
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '生日祝福设置加载失败'))
+  }
+}
+
+async function saveBirthdaySettings() {
+  savingBirthday.value = true
+  try {
+    await customerAdminApi.updateBirthdayConfig({
+      templateId: birthdayForm.templateId.trim(),
+      blessing: birthdayForm.blessing.trim(),
+    })
+    birthdayDialog.value = false
+    ElMessage.success('生日祝福设置已保存')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '生日祝福设置保存失败'))
+  } finally {
+    savingBirthday.value = false
+  }
+}
+
+async function sendBlessing(customer) {
+  if (sendingBlessingId.value) return
+  sendingBlessingId.value = customer.id
+  try {
+    const { data } = await customerAdminApi.sendBirthdayBlessing(customer.id)
+    ElMessage.success(data.message || '生日祝福已发送')
+  } catch (error) {
+    ElMessage.warning(apiErrorMessage(error, '生日祝福发送失败'))
+  } finally {
+    sendingBlessingId.value = null
+  }
+}
+
 function openPoints(customer) {
   pointForm.customerId = customer.id
   pointForm.name = customer.nickname || customer.displayName || customer.mobile
@@ -242,6 +286,7 @@ function customerActions(customer) {
         <el-tab-pane label="客户账号" name="accounts">
           <div class="management-toolbar">
             <TableSearch v-model="query" placeholder="搜索昵称或手机号" aria-label="搜索客户账号" />
+            <button class="secondary-command compact-command" type="button" @click="openBirthdaySettings">生日祝福设置</button>
             <button class="icon-command" type="button" aria-label="刷新客户账号" title="刷新" @click="refresh">
               <RefreshCw :size="17" />
             </button>
@@ -259,6 +304,7 @@ function customerActions(customer) {
                   <span class="customer-name-line">
                     <strong :title="customer.nickname || customer.displayName || ''">{{ customer.nickname || customer.displayName || '未填写昵称' }}</strong>
                     <span v-if="isBirthdayToday(customer.birthDate)" class="status-tag warning birthday-tag">今日生日</span>
+                    <button v-if="isBirthdayToday(customer.birthDate)" type="button" class="blessing-button" :disabled="sendingBlessingId === customer.id" @click="sendBlessing(customer)">{{ sendingBlessingId === customer.id ? '发送中…' : '发生日祝福' }}</button>
                   </span>
                   <small>{{ customer.mobile }} · 积分 {{ points[customer.id] ?? 0 }}</small>
                 </div>
@@ -359,6 +405,23 @@ function customerActions(customer) {
       <template #footer>
         <el-button @click="pointDialog = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="point-form" :loading="savingPoints">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="birthdayDialog" title="生日祝福设置" width="460px" class="management-dialog">
+      <form id="birthday-form" class="dialog-form" @submit.prevent="saveBirthdaySettings">
+        <label>订阅消息模板 ID
+          <el-input v-model="birthdayForm.templateId" maxlength="64" placeholder="在微信公众平台申请生日祝福模板后填入" />
+          <small>模板需包含字段：name1 姓名、thing1 祝福语、date1 日期。客户需先在小程序「我的」里开启生日祝福提醒（授权订阅）才能收到。</small>
+        </label>
+        <label>祝福语
+          <el-input v-model="birthdayForm.blessing" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="生日快乐，貌美如花，万事顺遂！" />
+          <small>发送时按模板字段上限截取前 20 字，建议写短句。</small>
+        </label>
+      </form>
+      <template #footer>
+        <el-button @click="birthdayDialog = false">取消</el-button>
+        <el-button type="primary" native-type="submit" form="birthday-form" :loading="savingBirthday">保存</el-button>
       </template>
     </el-dialog>
   </main>

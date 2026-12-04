@@ -28,6 +28,12 @@ public class WechatNotifyConfig {
     @Column(name = "bind_code", length = 32)
     private String bindCode;
 
+    @Column(name = "birthday_template_id", length = 64)
+    private String birthdayTemplateId;
+
+    @Column(name = "birthday_blessing", length = 200)
+    private String birthdayBlessing;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 

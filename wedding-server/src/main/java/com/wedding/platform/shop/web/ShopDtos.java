@@ -76,6 +76,15 @@ public final class ShopDtos {
 
     public record ImageResponse(String path) {}
 
+    public record BirthdayConfigRequest(
+            @Size(max = 64) String templateId,
+            @Size(max = 200) String blessing
+    ) {}
+
+    public record BirthdayConfigResponse(String templateId, String blessing) {}
+
+    public record BirthdaySendResponse(boolean sent, String message) {}
+
     public record AdjustRequest(
             @NotNull Integer delta,
             @NotBlank @Size(max = 200) String reason,

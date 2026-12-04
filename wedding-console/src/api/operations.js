@@ -198,6 +198,15 @@ export const customerAdminApi = {
   list() {
     return http.get('/admin/customers')
   },
+  birthdayConfig() {
+    return http.get('/admin/customers/birthday-config')
+  },
+  updateBirthdayConfig(body) {
+    return http.put('/admin/customers/birthday-config', body)
+  },
+  sendBirthdayBlessing(customerId) {
+    return http.post(`/admin/customers/${customerId}/birthday-blessing`)
+  },
   updateStatus(customerId, status) {
     return http.patch(`/admin/customers/${customerId}/status`, { status })
   },

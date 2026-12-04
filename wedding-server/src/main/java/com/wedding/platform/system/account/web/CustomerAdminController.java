@@ -1,5 +1,7 @@
 package com.wedding.platform.system.account.web;
 
+import com.wedding.platform.shop.application.BirthdayNotifyService;
+import com.wedding.platform.shop.web.ShopDtos;
 import com.wedding.platform.system.account.application.AccountService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -22,14 +24,39 @@ import java.util.List;
 public class CustomerAdminController {
 
     private final AccountService accountService;
+    private final BirthdayNotifyService birthdayNotify;
 
-    public CustomerAdminController(AccountService accountService) {
+    public CustomerAdminController(AccountService accountService, BirthdayNotifyService birthdayNotify) {
         this.accountService = accountService;
+        this.birthdayNotify = birthdayNotify;
     }
 
     @GetMapping
     public List<AccountDtos.AccountResponse> customers() {
         return accountService.listCustomers();
+    }
+
+    @GetMapping("/birthday-config")
+    public ShopDtos.BirthdayConfigResponse birthdayConfig() {
+        return birthdayNotify.config();
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/birthday-config")
+    public ShopDtos.BirthdayConfigResponse updateBirthdayConfig(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ShopDtos.BirthdayConfigRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return birthdayNotify.updateConfig(AuthController.userId(jwt), request, clientIp(servletRequest));
+    }
+
+    @PostMapping("/{customerId}/birthday-blessing")
+    public ShopDtos.BirthdaySendResponse sendBirthdayBlessing(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long customerId,
+            HttpServletRequest servletRequest
+    ) {
+        return birthdayNotify.sendBlessing(AuthController.userId(jwt), customerId, clientIp(servletRequest));
     }
 
     @PatchMapping("/{customerId}/status")

@@ -118,6 +118,30 @@ async function open(page) {
   } catch (e) { notify(e) }
 }
 
+async function enableBirthdayBlessing() {
+  try {
+    await ensureLogin()
+    const result = await request('/public/shop/birthday-template', 'GET', null, false)
+    const templateId = result?.templateId
+    if (!templateId) {
+      notify('商家还没配置生日祝福，敬请期待')
+      return
+    }
+    // #ifdef MP-WEIXIN
+    uni.requestSubscribeMessage({
+      tmplIds: [templateId],
+      success: (res) => {
+        notify(res[templateId] === 'accept' ? '已开启，生日当天会收到祝福' : '未开启授权，生日当天收不到祝福')
+      },
+      fail: () => notify('开启失败，请稍后再试'),
+    })
+    // #endif
+    // #ifndef MP-WEIXIN
+    notify('请在微信小程序中开启生日祝福提醒')
+    // #endif
+  } catch (e) { notify(e) }
+}
+
 function openWork(id) {
   uni.navigateTo({ url: `/pages/detail/index?id=${id}` })
 }
@@ -199,6 +223,13 @@ onShow(refresh)
         <view class="row-copy">
           <text class="row-title">我的兑换</text>
           <text class="row-note">{{ redemptionSide }}</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
+      <view class="row" @tap="enableBirthdayBlessing">
+        <view class="row-copy">
+          <text class="row-title">生日祝福提醒</text>
+          <text class="row-note">开启后，生日当天收到微信祝福</text>
         </view>
         <text class="chevron">›</text>
       </view>

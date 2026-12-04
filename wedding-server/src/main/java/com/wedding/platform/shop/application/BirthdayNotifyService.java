@@ -1,0 +1,145 @@
+package com.wedding.platform.shop.application;
+
+import com.wedding.platform.booking.application.WechatSubscribeClient;
+import com.wedding.platform.booking.payment.WechatProperties;
+import com.wedding.platform.booking.persistence.WechatIdentityRepository;
+import com.wedding.platform.platform.audit.AuditLogService;
+import com.wedding.platform.platform.web.ApiException;
+import com.wedding.platform.shop.persistence.WechatNotifyConfig;
+import com.wedding.platform.shop.persistence.WechatNotifyConfigRepository;
+import com.wedding.platform.shop.web.ShopDtos;
+import com.wedding.platform.system.account.persistence.entity.CustomerProfile;
+import com.wedding.platform.system.account.persistence.entity.SystemUser;
+import com.wedding.platform.system.account.persistence.repository.CustomerProfileRepository;
+import com.wedding.platform.system.account.persistence.repository.SystemUserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * 生日祝福：后台客户列表对「今日生日」客户一键发微信订阅消息。
+ * 模板 ID 与祝福语后台可配；模板需在微信公众平台申请（字段：name1 姓名 / thing1 祝福语 / date1 日期），
+ * 且客户需先在小程序里授权订阅该模板。未配置、未授权、无微信身份时都给明确提示，不报错崩溃。
+ */
+@Service
+public class BirthdayNotifyService {
+    private static final long CONFIG_ID = 1L;
+    private static final String DEFAULT_BLESSING = "生日快乐，貌美如花，万事顺遂！";
+    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy年M月d日");
+
+    private final WechatNotifyConfigRepository configs;
+    private final SystemUserRepository users;
+    private final CustomerProfileRepository profiles;
+    private final WechatIdentityRepository identities;
+    private final WechatSubscribeClient subscribeClient;
+    private final WechatProperties wechatProperties;
+    private final AuditLogService audit;
+
+    public BirthdayNotifyService(WechatNotifyConfigRepository configs, SystemUserRepository users,
+                                 CustomerProfileRepository profiles, WechatIdentityRepository identities,
+                                 WechatSubscribeClient subscribeClient, WechatProperties wechatProperties,
+                                 AuditLogService audit) {
+        this.configs = configs;
+        this.users = users;
+        this.profiles = profiles;
+        this.identities = identities;
+        this.subscribeClient = subscribeClient;
+        this.wechatProperties = wechatProperties;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public ShopDtos.BirthdayConfigResponse config() {
+        WechatNotifyConfig config = configs.findById(CONFIG_ID).orElse(null);
+        String blessing = config == null ? null : config.getBirthdayBlessing();
+        return new ShopDtos.BirthdayConfigResponse(
+                config == null ? null : config.getBirthdayTemplateId(),
+                StringUtils.hasText(blessing) ? blessing : DEFAULT_BLESSING);
+    }
+
+    @Transactional(readOnly = true)
+    public String birthdayTemplateId() {
+        return configs.findById(CONFIG_ID).map(WechatNotifyConfig::getBirthdayTemplateId).orElse(null);
+    }
+
+    @Transactional
+    public ShopDtos.BirthdayConfigResponse updateConfig(long operatorId, ShopDtos.BirthdayConfigRequest request, String ip) {
+        WechatNotifyConfig config = configs.findById(CONFIG_ID).orElseGet(() -> {
+            WechatNotifyConfig created = new WechatNotifyConfig();
+            created.setId(CONFIG_ID);
+            return created;
+        });
+        config.setBirthdayTemplateId(blankToNull(request.templateId()));
+        config.setBirthdayBlessing(blankToNull(request.blessing()));
+        configs.saveAndFlush(config);
+        audit.record(operatorId, "ADMIN", "SHOP", "UPDATE_BIRTHDAY_CONFIG", "WECHAT_NOTIFY_CONFIG", CONFIG_ID, "生日祝福设置", ip);
+        return config();
+    }
+
+    @Transactional
+    public ShopDtos.BirthdaySendResponse sendBlessing(long operatorId, long customerId, String ip) {
+        SystemUser customer = users.findById(customerId).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("CUSTOMER_NOT_FOUND", "客户不存在"));
+        if (!"CUSTOMER".equals(customer.getAccountType()) || !"ACTIVE".equals(customer.getAccountStatus())) {
+            throw invalid("CUSTOMER_UNAVAILABLE", "只能给正常使用的小程序客户发生日祝福");
+        }
+        CustomerProfile profile = profiles.findById(customerId).orElse(null);
+        LocalDate birthDate = profile == null ? null : profile.getBirthDate();
+        LocalDate today = LocalDate.now(ZONE);
+        if (birthDate == null || birthDate.getMonth() != today.getMonth() || birthDate.getDayOfMonth() != today.getDayOfMonth()) {
+            throw invalid("BIRTHDAY_NOT_TODAY", "该客户今天不是生日");
+        }
+        WechatNotifyConfig config = configs.findById(CONFIG_ID).orElse(null);
+        String templateId = config == null ? null : config.getBirthdayTemplateId();
+        if (!StringUtils.hasText(templateId)) {
+            throw invalid("BIRTHDAY_TEMPLATE_NOT_CONFIGURED",
+                    "生日祝福模板未配置：请先在微信公众平台申请生日祝福订阅模板，再到「生日祝福设置」里填写模板 ID");
+        }
+        String openId = identities.findByAppIdAndUserId(wechatProperties.getAppId(), customerId)
+                .map(identity -> identity.getOpenId()).orElse(null);
+        if (!StringUtils.hasText(openId)) {
+            throw invalid("BIRTHDAY_NO_WECHAT", "该客户还没有微信身份，需先在小程序里登录后才能推送");
+        }
+        String blessing = config.getBirthdayBlessing();
+        if (!StringUtils.hasText(blessing)) blessing = DEFAULT_BLESSING;
+        String name = profile != null && StringUtils.hasText(profile.getNickname())
+                ? profile.getNickname().trim()
+                : (StringUtils.hasText(customer.getDisplayName()) ? customer.getDisplayName().trim() : "糖诗客户");
+        Map<String, String> data = new LinkedHashMap<>();
+        data.put("name1", truncate(name, 20));
+        data.put("thing1", truncate(blessing.trim(), 20));
+        data.put("date1", DATE_FORMAT.format(today));
+        boolean sent = subscribeClient.send(openId, templateId.trim(), "pages/mine/index", data);
+        if (!sent) {
+            throw invalid("BIRTHDAY_SEND_FAILED",
+                    "发送失败：客户未授权订阅生日祝福，或模板字段不匹配。让客户在小程序「我的」里开启生日祝福提醒后再试");
+        }
+        audit.record(operatorId, "ADMIN", "SHOP", "SEND_BIRTHDAY_BLESSING", "USER", customerId, name, ip);
+        return new ShopDtos.BirthdaySendResponse(true, "生日祝福已发送");
+    }
+
+    private String truncate(String value, int max) {
+        if (value == null) return "";
+        return value.length() <= max ? value : value.substring(0, max);
+    }
+
+    private String blankToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    private ApiException invalid(String code, String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, code, message);
+    }
+
+    private ApiException missing(String code, String message) {
+        return new ApiException(HttpStatus.NOT_FOUND, code, message);
+    }
+}

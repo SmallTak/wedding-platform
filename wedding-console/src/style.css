@@ -1855,6 +1855,23 @@ textarea {
   white-space: nowrap;
 }
 
+.blessing-button {
+  flex: 0 0 auto;
+  border: 1px solid #d8c690;
+  background: #fbf4dd;
+  color: #8a6d1f;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.blessing-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .creator-identity small,
 .creator-row time {
   color: var(--muted);
