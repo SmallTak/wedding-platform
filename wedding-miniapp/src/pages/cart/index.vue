@@ -1,10 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { cart, cartTotalPoints, setCartQuantity, removeFromCart, clearCart } from '../../lib/cart'
+import { cart, cartTotalAmount, money, setCartQuantity, removeFromCart, clearCart } from '../../lib/cart'
 import { request, ensureLogin, notify, media } from '../../lib/api'
 
 const busy = ref(false)
-const totalPoints = computed(() => cartTotalPoints())
+const totalAmount = computed(() => cartTotalAmount())
 const totalCount = computed(() => cart.items.reduce((sum, item) => sum + item.quantity, 0))
 
 function change(item, delta) {
@@ -17,7 +17,7 @@ function submit() {
   if (busy.value || !cart.items.length) return
   uni.showModal({
     title: '提交咨询',
-    content: `把购物车 ${totalCount.value} 件商品（共 ${totalPoints.value} 积分）发给糖诗顾问？提交不会扣积分，顾问会主动联系你确认。`,
+    content: `把购物车 ${totalCount.value} 件商品（共 ¥${money(totalAmount.value)}）发给糖诗顾问？提交不付款，顾问会主动联系你确认，确认后线下支付。`,
     success: async (result) => {
       if (!result.confirm) return
       busy.value = true
@@ -44,7 +44,7 @@ function submit() {
   <view class="page cart-page">
     <text class="eyebrow">CART</text>
     <text class="title">购物车</text>
-    <text class="muted">提交后不会扣积分，糖诗顾问会主动联系你确认。</text>
+    <text class="muted">提交不付款，糖诗顾问会主动联系你确认，确认后线下支付。</text>
 
     <view v-if="!cart.items.length" class="empty">
       购物车还是空的。去糖诗甄选看看喜欢的彩妆。
@@ -57,7 +57,7 @@ function submit() {
         <view v-else class="cart-image cart-image-empty">糖</view>
         <view class="cart-copy">
           <text class="subtitle cart-name">{{ item.name }}</text>
-          <text class="muted">{{ item.pointsPrice }} 积分 · 小计 {{ item.pointsPrice * item.quantity }} 积分</text>
+          <text class="muted">¥{{ money(item.price) }} · 小计 ¥{{ money(item.price * item.quantity) }}</text>
           <view class="qty-row">
             <button class="qty-btn" @tap="change(item, -1)">−</button>
             <text class="qty-value">{{ item.quantity }}</text>
@@ -69,14 +69,14 @@ function submit() {
 
       <view class="panel section total-row">
         <text class="muted">共 {{ totalCount }} 件</text>
-        <text class="amount">{{ totalPoints }} 积分</text>
+        <text class="amount">¥{{ money(totalAmount) }}</text>
       </view>
     </template>
 
     <view v-if="cart.items.length" class="buybar">
       <view>
-        <text class="buy-points">{{ totalPoints }} 积分</text>
-        <text class="muted small">提交不扣积分</text>
+        <text class="buy-points">¥{{ money(totalAmount) }}</text>
+        <text class="muted small">提交不付款</text>
       </view>
       <button class="primary buy" :disabled="busy" :loading="busy" @tap="submit">提交咨询</button>
     </view>

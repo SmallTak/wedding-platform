@@ -8,6 +8,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -36,8 +38,8 @@ public class ShopProduct extends BaseBusinessEntity {
     @Column(name = "image_path", length = 300)
     private String imagePath;
 
-    @Column(name = "points_price", nullable = false)
-    private Integer pointsPrice;
+    @Column(name = "price", nullable = false, precision = 10, scale = 2)
+    private BigDecimal price;
 
     @Column(nullable = false)
     private Integer stock;

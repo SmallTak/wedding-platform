@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { session, request, ensureLogin, notify, media } from '../../lib/api'
+import { money } from '../../lib/cart'
 
 const inquiry = ref(null)
 const loading = ref(false)
@@ -50,7 +51,7 @@ onLoad((query) => { inquiryId = query.id || ''; load() })
           <text class="subtitle">{{ inquiry.orderNo }}</text>
           <text class="badge">{{ labels[inquiry.status] || inquiry.status }}</text>
         </view>
-        <text class="muted">{{ formatTime(inquiry.createdAt) }} 提交 · 共 {{ inquiry.itemCount }} 件 · {{ inquiry.totalPoints }} 积分</text>
+        <text class="muted">{{ formatTime(inquiry.createdAt) }} 提交 · 共 {{ inquiry.itemCount }} 件 · ¥{{ money(inquiry.totalAmount) }}</text>
         <view class="detail-line"><text>客户</text><text>{{ inquiry.customerName }}</text></view>
         <view v-if="inquiry.contactPhone || inquiry.mobile" class="detail-line">
           <text>联系电话</text>
@@ -64,11 +65,11 @@ onLoad((query) => { inquiryId = query.id || ''; load() })
         <view v-else class="cart-image cart-image-empty">糖</view>
         <view class="cart-copy">
           <text class="subtitle cart-name">{{ item.productName }}</text>
-          <text class="muted">{{ item.pointsPrice }} 积分 × {{ item.quantity }} · 小计 {{ item.subtotal }} 积分</text>
+          <text class="muted">¥{{ money(item.price) }} × {{ item.quantity }} · 小计 ¥{{ money(item.subtotal) }}</text>
         </view>
       </view>
 
-      <text class="muted">提交咨询不会扣积分。糖诗顾问确认后，会再和你约兑换或到店。</text>
+      <text class="muted">提交咨询不付款。糖诗顾问确认后线下支付。</text>
     </template>
   </view>
 </template>

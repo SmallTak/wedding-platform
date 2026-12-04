@@ -24,7 +24,7 @@ const emptyForm = () => ({
   specification: '',
   usageNote: '',
   imagePaths: [],
-  pointsPrice: 1,
+  price: 1,
   stock: 0,
   sortOrder: 0,
   status: 'ACTIVE',
@@ -68,7 +68,7 @@ async function load() {
     products.value = productResult.data
     redemptions.value = redemptionResult.data
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '积分商品加载失败'))
+    ElMessage.error(apiErrorMessage(error, '商品加载失败'))
   } finally {
     loading.value = false
   }
@@ -97,7 +97,7 @@ function openEdit(product) {
     description: product.description || '',
     specification: product.specification || '',
     usageNote: product.usageNote || '',
-    pointsPrice: product.pointsPrice,
+    price: product.price,
     stock: product.stock,
     sortOrder: product.sortOrder,
     status: product.status,
@@ -153,7 +153,7 @@ async function saveProduct() {
     usageNote: form.usageNote.trim(),
     imagePath: form.imagePaths[0] || '',
     imagePaths: [...form.imagePaths],
-    pointsPrice: form.pointsPrice,
+    price: form.price,
     stock: form.stock,
     sortOrder: form.sortOrder,
     status: form.status,
@@ -228,8 +228,8 @@ function redemptionActions(order) {
   <main class="dashboard-content management-content" v-loading="loading">
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
-        <h2 class="category-heading">积分商品</h2>
-        <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索积分商品" @input="productPage = 1" @clear="productPage = 1" />
+        <h2 class="category-heading">糖诗甄选商品</h2>
+        <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索商品" @input="productPage = 1" @clear="productPage = 1" />
         <TableSearch v-else v-model="redemptionQuery" placeholder="搜索商品、客户或取货码" aria-label="搜索兑换单" @input="redemptionPage = 1" @clear="redemptionPage = 1" />
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" @click="load"><RefreshCw :size="17" /></button>
@@ -238,9 +238,9 @@ function redemptionActions(order) {
       </div>
       <el-tabs v-model="tab">
         <el-tab-pane label="商品" name="products">
-          <div class="management-table shop-management-table" role="table" aria-label="积分商品">
+          <div class="management-table shop-management-table" role="table" aria-label="糖诗甄选商品">
             <div class="management-row management-table-head" role="row">
-              <span>商品</span><span>积分</span><span>库存</span><span>排序</span><span>状态</span><span>操作</span>
+              <span>商品</span><span>价格</span><span>库存</span><span>排序</span><span>状态</span><span>操作</span>
             </div>
             <article v-for="product in pagedProducts" :key="product.id" class="management-row" role="row">
               <div class="primary-cell collection-title-cell" data-label="商品">
@@ -251,7 +251,7 @@ function redemptionActions(order) {
                   <small>{{ product.subtitle || product.summary || '未写简介' }} · {{ galleryOf(product).length }} 张图片</small>
                 </div>
               </div>
-              <span data-label="积分">{{ product.pointsPrice }}</span>
+              <span data-label="价格">¥{{ Number(product.price || 0).toFixed(2) }}</span>
               <span data-label="库存">{{ product.stock }}</span>
               <span data-label="排序">{{ product.sortOrder }}</span>
               <span data-label="状态">{{ product.status === 'ACTIVE' ? '上架' : '下架' }}</span>
@@ -329,7 +329,7 @@ function redemptionActions(order) {
             </div>
           </div>
         </div>
-        <label>积分价格<el-input-number v-model="form.pointsPrice" :min="1" :max="1000000" controls-position="right" /></label>
+        <label>价格（元）<el-input-number v-model="form.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" /></label>
         <label>库存<el-input-number v-model="form.stock" :min="0" :max="1000000" controls-position="right" /></label>
         <label>排序<el-input-number v-model="form.sortOrder" :min="0" :max="999999" controls-position="right" /></label>
         <fieldset>

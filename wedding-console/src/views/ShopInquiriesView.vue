@@ -143,7 +143,7 @@ async function removeReceiver(receiver) {
 
       <div class="management-table inquiry-management-table" role="table" aria-label="购物车咨询单">
         <div class="management-row management-table-head" role="row">
-          <span>咨询单</span><span>客户</span><span>电话</span><span>商品</span><span>总积分</span><span>通知</span><span>状态</span><span>操作</span>
+          <span>咨询单</span><span>客户</span><span>电话</span><span>商品</span><span>总金额</span><span>通知</span><span>状态</span><span>操作</span>
         </div>
         <article v-for="item in paged" :key="item.id" class="management-row" role="row">
           <div class="primary-cell" data-label="咨询单">
@@ -153,7 +153,7 @@ async function removeReceiver(receiver) {
           <span data-label="客户">{{ item.customerName }}</span>
           <span data-label="电话">{{ phoneOf(item) }}</span>
           <span data-label="商品" class="items-cell">{{ itemsText(item) }}</span>
-          <span data-label="总积分">{{ item.totalPoints }}（{{ item.itemCount }} 件）</span>
+          <span data-label="总金额">¥{{ Number(item.totalAmount || 0).toFixed(2) }}（{{ item.itemCount }} 件）</span>
           <span data-label="通知">{{ notifyLabels[item.notifyStatus] || item.notifyStatus }}</span>
           <span data-label="状态">
             <el-select :model-value="item.status" size="small" style="width: 104px" @change="changeStatus(item, $event)">
@@ -218,11 +218,11 @@ async function removeReceiver(receiver) {
             <img v-if="entry.imagePath" :src="entry.imagePath" alt="" class="detail-thumb" loading="lazy" />
             <div class="detail-item-copy">
               <strong>{{ entry.productName }}</strong>
-              <small>{{ entry.pointsPrice }} 积分 × {{ entry.quantity }} · 小计 {{ entry.subtotal }} 积分</small>
+              <small>¥{{ Number(entry.price || 0).toFixed(2) }} × {{ entry.quantity }} · 小计 ¥{{ Number(entry.subtotal || 0).toFixed(2) }}</small>
             </div>
           </div>
         </div>
-        <p class="detail-total">共 {{ detail.itemCount }} 件 · {{ detail.totalPoints }} 积分（提交未扣积分，联系客户确认后再走兑换）</p>
+        <p class="detail-total">共 {{ detail.itemCount }} 件 · ¥{{ Number(detail.totalAmount || 0).toFixed(2) }}（提交未付款，联系客户确认后线下支付）</p>
       </template>
     </el-dialog>
   </main>

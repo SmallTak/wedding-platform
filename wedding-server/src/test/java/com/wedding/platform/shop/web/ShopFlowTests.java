@@ -45,50 +45,26 @@ class ShopFlowTests {
         customerId = customer.path("user").path("id").asLong();
     }
 
-    @Test void redeemConsumesPointsAndStockUntilPickupOrCancel() throws Exception {
+    @Test void redeemIsOfflineOnlyAndPointsStayUntouched() throws Exception {
         var product = createProduct("花卡", 10, 2);
         assertEquals(25, adjust(25, "开业赠送").path("balance").asInt());
-        var first = redeem(product.path("id").asLong());
-        var second = redeem(product.path("id").asLong());
-        assertTrue(first.path("orderNo").asText().startsWith("ZX"));
-        assertEquals(8, first.path("pickupCode").asText().length());
-        assertEquals("PENDING_PICKUP", first.path("status").asText());
-        assertEquals(5, points().path("balance").asInt());
         mvc.perform(post("/api/customer/shop/redemptions").header("Authorization", customerToken)
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("productId", product.path("id").asLong()))))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OUT_OF_STOCK"));
-        assertEquals(5, points().path("balance").asInt());
-
-        var cancelled = mvc.perform(post("/api/customer/shop/redemptions/" + first.path("id").asLong() + "/cancel")
-                .header("Authorization", customerToken)).andExpect(status().isOk()).andReturn();
-        assertEquals("CANCELLED", mapper.readTree(cancelled.getResponse().getContentAsString()).path("status").asText());
-        assertEquals(15, points().path("balance").asInt());
-        assertEquals(1, findProduct(product.path("id").asLong()).path("stock").asInt());
-
-        mvc.perform(post("/api/admin/shop/redemptions/" + second.path("id").asLong() + "/redeem").header("Authorization", adminToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REDEEMED"));
-        mvc.perform(post("/api/admin/shop/redemptions/" + second.path("id").asLong() + "/cancel").header("Authorization", adminToken))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REDEMPTION_CLOSED"));
-        assertEquals(15, points().path("balance").asInt());
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REDEEM_OFFLINE"));
+        assertEquals(25, points().path("balance").asInt());
+        assertEquals(2, findProduct(product.path("id").asLong()).path("stock").asInt());
 
         mvc.perform(post("/api/admin/customers/" + customerId + "/points").header("Authorization", adminToken)
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("delta", -100, "reason", "减过头"))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("POINT_BALANCE_INVALID"));
-        assertEquals(15, points().path("balance").asInt());
+        assertEquals(25, points().path("balance").asInt());
 
         var ledger = mapper.readTree(mvc.perform(get("/api/customer/points/ledger").header("Authorization", customerToken))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertEquals(4, ledger.size());
-        assertEquals(10, ledger.get(0).path("delta").asInt());
-        assertEquals(15, ledger.get(0).path("balanceAfter").asInt());
-        assertEquals("取消兑换 花卡", ledger.get(0).path("reason").asText());
-        assertFalse(ledger.get(0).has("operatorId"));
-        assertEquals(-10, ledger.get(1).path("delta").asInt());
-        assertEquals(5, ledger.get(1).path("balanceAfter").asInt());
-        assertEquals("兑换 花卡", ledger.get(1).path("reason").asText());
-        assertEquals("开业赠送", ledger.get(3).path("reason").asText());
-        assertEquals(25, ledger.get(3).path("delta").asInt());
-        assertEquals(25, ledger.get(3).path("balanceAfter").asInt());
+        assertEquals(1, ledger.size());
+        assertEquals("开业赠送", ledger.get(0).path("reason").asText());
+        assertEquals(25, ledger.get(0).path("delta").asInt());
+        assertEquals(25, ledger.get(0).path("balanceAfter").asInt());
         mvc.perform(get("/api/customer/points/ledger").header("Authorization", adminToken)).andExpect(status().isForbidden());
 
         var adminLedger = mapper.readTree(mvc.perform(get("/api/admin/shop/ledger").header("Authorization", adminToken))
@@ -111,7 +87,7 @@ class ShopFlowTests {
         var product = createProduct("下架花卡", 3, 1);
         var disabled = mapper.readTree(mvc.perform(put("/api/admin/shop/products/" + product.path("id").asLong())
                 .header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(Map.of("name", "下架花卡", "pointsPrice", 3, "stock", 1, "sortOrder", 1,
+                .content(mapper.writeValueAsString(Map.of("name", "下架花卡", "price", 3, "stock", 1, "sortOrder", 1,
                         "status", "DISABLED", "version", product.path("version").asLong()))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertEquals("DISABLED", disabled.path("status").asText());
@@ -134,7 +110,7 @@ class ShopFlowTests {
         body.put("specification", "3.5 g");
         body.put("usageNote", "点在唇中。");
         body.put("imagePaths", List.of(cover, second));
-        body.put("pointsPrice", 880);
+        body.put("price", 880);
         body.put("stock", 4);
         body.put("sortOrder", 2);
         body.put("status", "ACTIVE");
@@ -155,7 +131,7 @@ class ShopFlowTests {
 
         var kept = mapper.readTree(mvc.perform(put("/api/admin/shop/products/" + created.path("id").asLong())
                 .header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(Map.of("name", "柔雾唇釉", "pointsPrice", 880, "stock", 4,
+                .content(mapper.writeValueAsString(Map.of("name", "柔雾唇釉", "price", 880, "stock", 4,
                         "sortOrder", 2, "status", "ACTIVE", "version", created.path("version").asLong()))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertEquals(2, kept.path("imagePaths").size());
@@ -163,7 +139,7 @@ class ShopFlowTests {
 
         mvc.perform(put("/api/admin/shop/products/" + created.path("id").asLong())
                 .header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(Map.of("name", "柔雾唇釉", "pointsPrice", 880, "stock", 4,
+                .content(mapper.writeValueAsString(Map.of("name", "柔雾唇釉", "price", 880, "stock", 4,
                         "sortOrder", 2, "status", "DISABLED", "version", kept.path("version").asLong()))))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/public/shop/products/" + created.path("id").asLong()))
@@ -192,7 +168,7 @@ class ShopFlowTests {
     private JsonNode createProduct(String name, int price, int stock) throws Exception {
         return mapper.readTree(mvc.perform(post("/api/admin/shop/products").header("Authorization", adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(Map.of("name", name, "pointsPrice", price, "stock", stock, "sortOrder", 1, "status", "ACTIVE"))))
+                .content(mapper.writeValueAsString(Map.of("name", name, "price", price, "stock", stock, "sortOrder", 1, "status", "ACTIVE"))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
     }
 

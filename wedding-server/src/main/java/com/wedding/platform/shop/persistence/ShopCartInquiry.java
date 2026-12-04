@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -30,8 +32,8 @@ public class ShopCartInquiry extends BaseBusinessEntity {
     @Column(name = "items_json", nullable = false, columnDefinition = "LONGTEXT")
     private String itemsJson;
 
-    @Column(name = "total_points", nullable = false)
-    private Integer totalPoints;
+    @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalAmount;
 
     @Column(name = "item_count", nullable = false)
     private Integer itemCount;

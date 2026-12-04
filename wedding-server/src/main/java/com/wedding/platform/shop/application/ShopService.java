@@ -199,27 +199,7 @@ public class ShopService {
         ShopProduct product = products.lock(productId).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
                 .orElseThrow(() -> missing("PRODUCT_NOT_FOUND", "商品不存在"));
         if (!"ACTIVE".equals(product.getStatus())) throw invalid("PRODUCT_UNAVAILABLE", "商品已下架");
-        if (product.getStock() < 1) throw conflict("OUT_OF_STOCK", "商品库存不足");
-        PointAccount account = lockAccount(userId);
-        if (account.getBalance() < product.getPointsPrice()) throw conflict("INSUFFICIENT_POINTS", "积分不足");
-        product.setStock(product.getStock() - 1);
-        product.setUpdatedBy(userId);
-        account.setBalance(account.getBalance() - product.getPointsPrice());
-        account.setUpdatedAt(Instant.now());
-        products.saveAndFlush(product);
-        accounts.saveAndFlush(account);
-        writeLedger(userId, -product.getPointsPrice(), account.getBalance(), "兑换 " + product.getName(), userId);
-        ShopRedemption redemption = new ShopRedemption();
-        redemption.setOrderNo(code("ZX", 10));
-        redemption.setPickupCode(code("", 8));
-        redemption.setUserId(userId);
-        redemption.setProductId(product.getId());
-        redemption.setProductName(product.getName());
-        redemption.setPointsCost(product.getPointsPrice());
-        redemption.setStatus(ShopRedemption.Status.PENDING_PICKUP);
-        redemption.setCreatedBy(userId);
-        redemption.setUpdatedBy(userId);
-        return redemption(redemptions.saveAndFlush(redemption));
+        throw conflict("REDEEM_OFFLINE", "积分兑换已改为线下办理，请到店咨询");
     }
 
     @Transactional(readOnly = true)
@@ -336,7 +316,7 @@ public class ShopService {
         product.setDescription(text(request.description(), product.getDescription()));
         product.setSpecification(text(request.specification(), product.getSpecification()));
         product.setUsageNote(text(request.usageNote(), product.getUsageNote()));
-        product.setPointsPrice(request.pointsPrice());
+        product.setPrice(request.price());
         product.setStock(request.stock());
         product.setSortOrder(request.sortOrder());
         product.setStatus(request.status() == null ? "ACTIVE" : request.status());
@@ -406,7 +386,7 @@ public class ShopService {
                 product.getId(), product.getName(), product.getSubtitle(), product.getSummary(),
                 product.getDescription(), product.getSpecification(), product.getUsageNote(),
                 paths.isEmpty() ? null : paths.get(0), paths,
-                product.getPointsPrice(), product.getStock(), product.getStatus(), product.getSortOrder(),
+                product.getPrice(), product.getStock(), product.getStatus(), product.getSortOrder(),
                 product.getVersion() == null ? 0L : product.getVersion());
     }
 

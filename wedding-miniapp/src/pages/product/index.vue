@@ -1,13 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
-import { request, ensureLogin, notify, media } from '../../lib/api'
-import { addToCart } from '../../lib/cart'
+import { request, media } from '../../lib/api'
+import { addToCart, money } from '../../lib/cart'
 
 const product = ref(null)
 const loading = ref(false)
 const error = ref('')
-const busy = ref(false)
 let productId = ''
 
 const images = computed(() => {
@@ -30,31 +29,6 @@ function preview(index) {
   const urls = images.value.map(path => media(path)).filter(Boolean)
   if (!urls.length) return
   uni.previewImage({ current: urls[index] || urls[0], urls })
-}
-
-function redeem() {
-  const item = product.value
-  if (!item || busy.value || item.stock < 1) return
-  uni.showModal({
-    title: '确认兑换',
-    content: `使用 ${item.pointsPrice} 积分兑换「${item.name}」。每件限兑 1 份，到店自取。`,
-    success: async (result) => {
-      if (!result.confirm) return
-      busy.value = true
-      try {
-        await ensureLogin()
-        const order = await request('/customer/shop/redemptions', 'POST', { productId: item.id }, true)
-        await load()
-        uni.showModal({
-          title: '兑换成功',
-          content: `取货码 ${order.pickupCode}。到店出示即可，未取货前可以取消。`,
-          showCancel: false,
-          success: () => uni.navigateTo({ url: '/pages/redemptions/index' }),
-        })
-      } catch (e) { notify(e) }
-      finally { busy.value = false }
-    },
-  })
 }
 
 onLoad((query) => { productId = query.id || ''; load() })
@@ -80,11 +54,10 @@ onShareAppMessage(() => ({
       <text v-if="product.subtitle" class="eyebrow">{{ product.subtitle }}</text>
       <text class="title">{{ product.name }}</text>
       <view class="price-row">
-        <text class="amount">{{ product.pointsPrice }}</text>
-        <text class="price-unit">积分</text>
+        <text class="amount">¥{{ money(product.price) }}</text>
         <text class="muted stock">库存 {{ product.stock }}</text>
       </view>
-      <text class="muted">每件限兑 1 份，到店自取。</text>
+      <text class="muted">加入购物车提交咨询，顾问确认后线下支付。</text>
 
       <view v-if="product.specification" class="detail-line"><text>规格</text><text>{{ product.specification }}</text></view>
       <view v-if="product.summary" class="block">
@@ -103,12 +76,11 @@ onShareAppMessage(() => ({
 
     <view v-if="product" class="buybar">
       <view>
-        <text class="buy-points">{{ product.pointsPrice }} 积分</text>
-        <text class="muted small">到店自取</text>
+        <text class="buy-points">¥{{ money(product.price) }}</text>
+        <text class="muted small">线下支付</text>
       </view>
       <view class="buy-actions">
-        <button class="secondary add-cart" @tap="addToCart(product)">加购物车</button>
-        <button class="primary buy" :disabled="busy || product.stock < 1" @tap="redeem">{{ product.stock < 1 ? '暂无库存' : '兑换 1 件' }}</button>
+        <button class="primary add-cart" :disabled="product.stock < 1" @tap="addToCart(product)">{{ product.stock < 1 ? '暂无库存' : '加购物车' }}</button>
       </view>
     </view>
   </view>

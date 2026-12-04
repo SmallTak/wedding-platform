@@ -27,6 +27,7 @@ import org.springframework.util.StringUtils;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -83,7 +84,7 @@ public class ShopInquiryService {
         }
         if (merged.isEmpty()) throw invalid("CART_EMPTY", "购物车是空的");
         List<ShopInquiryDtos.ItemSnapshot> snapshots = new ArrayList<>();
-        int total = 0;
+        BigDecimal total = BigDecimal.ZERO;
         int count = 0;
         for (Map.Entry<Long, Integer> entry : merged.entrySet()) {
             int quantity = entry.getValue();
@@ -91,18 +92,18 @@ public class ShopInquiryService {
             ShopProduct product = products.findById(entry.getKey())
                     .filter(item -> !Boolean.TRUE.equals(item.getDeleted()) && "ACTIVE".equals(item.getStatus()))
                     .orElseThrow(() -> invalid("PRODUCT_UNAVAILABLE", "有商品已下架，请刷新购物车"));
-            int subtotal = Math.multiplyExact(product.getPointsPrice(), quantity);
-            total = Math.addExact(total, subtotal);
+            BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(quantity));
+            total = total.add(subtotal);
             count += quantity;
             snapshots.add(new ShopInquiryDtos.ItemSnapshot(
                     product.getId(), product.getName(), product.getImagePath(),
-                    product.getPointsPrice(), quantity, subtotal));
+                    product.getPrice(), quantity, subtotal));
         }
         ShopCartInquiry inquiry = new ShopCartInquiry();
         inquiry.setOrderNo(orderNo());
         inquiry.setUserId(userId);
         inquiry.setItemsJson(writeJson(snapshots));
-        inquiry.setTotalPoints(total);
+        inquiry.setTotalAmount(total);
         inquiry.setItemCount(count);
         inquiry.setStatus(ShopCartInquiry.Status.PENDING);
         inquiry.setNotifyStatus(ShopCartInquiry.NotifyStatus.SKIPPED);
@@ -261,7 +262,7 @@ public class ShopInquiryService {
             Map<String, String> data = new LinkedHashMap<>();
             data.put("thing6", truncate(name, 20));
             data.put("number8", String.valueOf(inquiry.getItemCount()));
-            data.put("number7", String.valueOf(inquiry.getTotalPoints()));
+            data.put("number7", inquiry.getTotalAmount().stripTrailingZeros().toPlainString());
             data.put("date2", DATE_FORMAT.format(inquiry.getCreatedAt()));
             String page = "pages/cart-inquiry/index?id=" + inquiry.getId();
             boolean anySent = false;
@@ -288,7 +289,7 @@ public class ShopInquiryService {
         return new ShopInquiryDtos.InquiryResponse(
                 inquiry.getId(), inquiry.getOrderNo(), inquiry.getUserId(),
                 customerName(inquiry.getUserId(), user), mobile, contactPhone,
-                readItems(inquiry.getItemsJson()), inquiry.getTotalPoints(), inquiry.getItemCount(),
+                readItems(inquiry.getItemsJson()), inquiry.getTotalAmount(), inquiry.getItemCount(),
                 inquiry.getStatus().name(), inquiry.getNotifyStatus().name(), inquiry.getCreatedAt());
     }
 

@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { session, request, ensureLogin, notify } from '../../lib/api'
+import { money } from '../../lib/cart'
 
 const orders = ref([]), loading = ref(false), error = ref('')
 const labels = { PENDING: '待联系', CONTACTED: '已联系', DONE: '已完成', CANCELLED: '已取消' }
@@ -45,7 +46,7 @@ onShow(load)
         <text class="subtitle">{{ order.orderNo }}</text>
         <text class="badge">{{ labels[order.status] || order.status }}</text>
       </view>
-      <text class="muted">{{ order.itemCount }} 件 · {{ order.totalPoints }} 积分 · {{ formatTime(order.createdAt) }}</text>
+      <text class="muted">{{ order.itemCount }} 件 · ¥{{ money(order.totalAmount) }} · {{ formatTime(order.createdAt) }}</text>
       <text class="muted names">{{ order.items.map(item => `${item.productName} ×${item.quantity}`).join('、') }}</text>
     </view>
   </view>

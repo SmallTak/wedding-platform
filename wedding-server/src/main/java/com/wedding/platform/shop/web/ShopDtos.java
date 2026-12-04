@@ -1,6 +1,8 @@
 package com.wedding.platform.shop.web;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -9,6 +11,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -24,7 +27,7 @@ public final class ShopDtos {
             @Size(max = 500) String usageNote,
             @Size(max = 300) String imagePath,
             @Valid List<@Size(max = 300) String> imagePaths,
-            @NotNull @Positive @Max(1_000_000) Integer pointsPrice,
+            @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal price,
             @NotNull @PositiveOrZero @Max(1_000_000) Integer stock,
             @NotNull @PositiveOrZero @Max(999_999) Integer sortOrder,
             @Pattern(regexp = "ACTIVE|DISABLED") String status,
@@ -34,7 +37,7 @@ public final class ShopDtos {
     public record ProductResponse(
             Long id, String name, String subtitle, String summary, String description,
             String specification, String usageNote, String imagePath, List<String> imagePaths,
-            int pointsPrice, int stock, String status, int sortOrder, long version
+            BigDecimal price, int stock, String status, int sortOrder, long version
     ) {}
 
     public record ImageResponse(String path) {}

@@ -11,7 +11,9 @@ function storageKey() {
 function loadCart() {
   try {
     const saved = uni.getStorageSync(storageKey())
-    cart.items = Array.isArray(saved) ? saved.filter(item => item && item.productId) : []
+    cart.items = Array.isArray(saved)
+      ? saved.filter(item => item && item.productId).map(item => ({ ...item, price: item.price ?? item.pointsPrice ?? 0 }))
+      : []
   } catch {
     cart.items = []
   }
@@ -28,8 +30,13 @@ export function cartCount() {
   return cart.items.reduce((sum, item) => sum + item.quantity, 0)
 }
 
-export function cartTotalPoints() {
-  return cart.items.reduce((sum, item) => sum + item.pointsPrice * item.quantity, 0)
+export function cartTotalAmount() {
+  const total = cart.items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0)
+  return Math.round(total * 100) / 100
+}
+
+export function money(value) {
+  return (Number(value) || 0).toFixed(2)
 }
 
 export function addToCart(product, quantity = 1) {
@@ -37,7 +44,7 @@ export function addToCart(product, quantity = 1) {
   const existing = cart.items.find(item => item.productId === product.id)
   if (existing) {
     existing.quantity = Math.min(99, existing.quantity + quantity)
-    existing.pointsPrice = product.pointsPrice
+    existing.price = product.price
     existing.name = product.name
     existing.imagePath = product.imagePath || existing.imagePath
   } else {
@@ -45,7 +52,7 @@ export function addToCart(product, quantity = 1) {
       productId: product.id,
       name: product.name,
       imagePath: product.imagePath || (product.imagePaths?.[0] || ''),
-      pointsPrice: product.pointsPrice,
+      price: product.price,
       quantity: Math.min(99, Math.max(1, quantity)),
     })
   }

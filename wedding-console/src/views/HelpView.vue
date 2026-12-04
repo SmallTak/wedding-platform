@@ -45,12 +45,12 @@ const videos = ref([
   {
     id: 'points',
     episode: '第四集',
-    title: '积分商品与积分下发',
+    title: '糖诗甄选商品与积分下发',
     subtitle: '商品上下架 · 下发凭证',
     icon: Coins,
     color: '#7a4a5c',
     src: `${base}videos/04-jifen-shangpin-xiafa.mp4`,
-    desc: '积分商品的新建、编辑和上下架；给客户下发积分必须上传凭证图片，流水在积分记录里可查。',
+    desc: '商品的新建、编辑和上下架（按金额定价）；给客户下发积分必须上传凭证图片，流水在积分记录里可查。',
   },
   {
     id: 'homepage',

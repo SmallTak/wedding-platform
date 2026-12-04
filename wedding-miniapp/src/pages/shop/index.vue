@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { request, media } from '../../lib/api'
-import { cartCount, addToCart, openCart } from '../../lib/cart'
+import { cartCount, addToCart, openCart, money } from '../../lib/cart'
 const products = ref([]), loading = ref(false), error = ref('')
 async function load() {
   loading.value = true; error.value = ''
@@ -29,7 +29,7 @@ onShow(load)
       <text class="subtitle">{{ product.name }}</text>
       <text v-if="product.subtitle || product.summary" class="muted product-intro">{{ product.subtitle || product.summary }}</text>
       <view class="product-meta">
-        <text>{{ product.pointsPrice }} 积分 · 库存 {{ product.stock }}</text>
+        <text>¥{{ money(product.price) }} · 库存 {{ product.stock }}</text>
         <view class="product-actions">
           <button class="secondary add-cart" @tap.stop="addToCart(product)">加购物车</button>
           <text class="product-more">查看</text>

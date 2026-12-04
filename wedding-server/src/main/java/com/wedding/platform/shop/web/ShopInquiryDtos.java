@@ -1,5 +1,6 @@
 package com.wedding.platform.shop.web;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -24,12 +26,12 @@ public final class ShopInquiryDtos {
     ) {}
 
     public record ItemSnapshot(
-            Long productId, String productName, String imagePath, int pointsPrice, int quantity, int subtotal
+            Long productId, String productName, String imagePath, @JsonAlias("pointsPrice") BigDecimal price, int quantity, BigDecimal subtotal
     ) {}
 
     public record InquiryResponse(
             Long id, String orderNo, Long userId, String customerName, String mobile, String contactPhone,
-            List<ItemSnapshot> items, int totalPoints, int itemCount, String status, String notifyStatus,
+            List<ItemSnapshot> items, BigDecimal totalAmount, int itemCount, String status, String notifyStatus,
             Instant createdAt
     ) {}
 
