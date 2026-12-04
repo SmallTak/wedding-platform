@@ -1,12 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
-import { request, media } from '../../lib/api'
+import { request, media, ensureLogin, notify, payShopOrder } from '../../lib/api'
 import { addToCart, money } from '../../lib/cart'
 
 const product = ref(null)
 const loading = ref(false)
 const error = ref('')
+const busy = ref(false)
 let productId = ''
 
 const images = computed(() => {
@@ -29,6 +30,51 @@ function preview(index) {
   const urls = images.value.map(path => media(path)).filter(Boolean)
   if (!urls.length) return
   uni.previewImage({ current: urls[index] || urls[0], urls })
+}
+
+// 支付前请求一次订阅授权，支付成功后才能收到订单通知；拒绝也不影响支付。
+async function requestSubscribeAuth() {
+  // #ifdef MP-WEIXIN
+  try {
+    const subscription = await request('/customer/shop/notify/subscription', 'GET', null, true)
+    if (subscription?.templateId) {
+      await new Promise((resolve) => uni.requestSubscribeMessage({
+        tmplIds: [subscription.templateId],
+        complete: resolve,
+      }))
+    }
+  } catch (e) { /* 授权失败不阻塞下单 */ }
+  // #endif
+}
+
+async function buyNow() {
+  if (busy.value || !product.value || product.value.stock < 1) return
+  busy.value = true
+  let order = null
+  try {
+    await ensureLogin()
+    await requestSubscribeAuth()
+    order = await request('/customer/shop/orders', 'POST', {
+      items: [{ productId: product.value.id, quantity: 1 }],
+    }, true)
+    await payShopOrder(order.id)
+    uni.showModal({
+      title: '支付成功',
+      content: `订单 ${order.orderNo} 已支付，赠送积分已到账。`,
+      showCancel: false,
+      success: () => uni.redirectTo({ url: `/pages/shop-order/index?id=${order.id}` }),
+    })
+  } catch (e) {
+    if (order) {
+      uni.showModal({
+        title: '订单已生成',
+        content: `${e?.message || '支付未完成'}。订单 ${order.orderNo} 已保存，可在「我的订单」继续支付。`,
+        showCancel: false,
+      })
+    } else {
+      notify(e)
+    }
+  } finally { busy.value = false }
 }
 
 onLoad((query) => { productId = query.id || ''; load() })
@@ -57,7 +103,7 @@ onShareAppMessage(() => ({
         <text class="amount">¥{{ money(product.price) }}</text>
         <text class="muted stock">库存 {{ product.stock }}</text>
       </view>
-      <text class="muted">加入购物车结算，微信支付成功后按金额赠送积分。</text>
+      <text class="muted">可加入购物车或立即支付，微信支付成功后按金额赠送积分。</text>
 
       <view v-if="product.specification" class="detail-line"><text>规格</text><text>{{ product.specification }}</text></view>
       <view v-if="product.summary" class="block">
@@ -77,10 +123,11 @@ onShareAppMessage(() => ({
     <view v-if="product" class="buybar">
       <view>
         <text class="buy-points">¥{{ money(product.price) }}</text>
-        <text class="muted small">线下支付</text>
+        <text class="muted small">微信支付</text>
       </view>
       <view class="buy-actions">
-        <button class="primary add-cart" :disabled="product.stock < 1" @tap="addToCart(product)">{{ product.stock < 1 ? '暂无库存' : '加购物车' }}</button>
+        <button class="secondary add-cart" :disabled="busy || product.stock < 1" @tap="addToCart(product)">{{ product.stock < 1 ? '暂无库存' : '加购物车' }}</button>
+        <button class="primary buy-now" :disabled="busy || product.stock < 1" :loading="busy" @tap="buyNow">立即支付</button>
       </view>
     </view>
   </view>
@@ -104,6 +151,6 @@ onShareAppMessage(() => ({
 }
 .buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: #294e43; }
 .buy { flex: 0 0 auto; min-width: 200rpx; }
-.buy-actions { display: flex; gap: 16rpx; flex-shrink: 0; }
-.add-cart { min-width: 170rpx; }
+.buy-actions { display: flex; gap: 12rpx; flex-shrink: 0; }
+.add-cart, .buy-now { min-width: 154rpx; padding-left: 18rpx; padding-right: 18rpx; }
 </style>

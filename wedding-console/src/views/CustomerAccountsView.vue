@@ -152,6 +152,13 @@ function formatDate(value) {
 function initial(customer) {
   return (customer.nickname || customer.displayName || customer.mobile || '客').slice(0, 1)
 }
+function isBirthdayToday(birthDate) {
+  if (!birthDate) return false
+  const parts = String(birthDate).slice(0, 10).split('-').map(Number)
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return false
+  const today = new Date()
+  return parts[1] === today.getMonth() + 1 && parts[2] === today.getDate()
+}
 function ledgerInitial(entry) {
   return (entry.customerName || entry.mobile || '客').slice(0, 1)
 }
@@ -249,7 +256,10 @@ function customerActions(customer) {
                 <img v-if="customer.avatarPath" :src="customer.avatarPath" alt="" />
                 <span v-else>{{ initial(customer) }}</span>
                 <div>
-                  <strong :title="customer.nickname || customer.displayName || ''">{{ customer.nickname || customer.displayName || '未填写昵称' }}</strong>
+                  <span class="customer-name-line">
+                    <strong :title="customer.nickname || customer.displayName || ''">{{ customer.nickname || customer.displayName || '未填写昵称' }}</strong>
+                    <span v-if="isBirthdayToday(customer.birthDate)" class="status-tag warning birthday-tag">今日生日</span>
+                  </span>
                   <small>{{ customer.mobile }} · 积分 {{ points[customer.id] ?? 0 }}</small>
                 </div>
               </div>

@@ -1839,6 +1839,22 @@ textarea {
   white-space: nowrap;
 }
 
+.customer-name-line {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.customer-name-line strong {
+  min-width: 0;
+}
+
+.birthday-tag {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .creator-identity small,
 .creator-row time {
   color: var(--muted);
