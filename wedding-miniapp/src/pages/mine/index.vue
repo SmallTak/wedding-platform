@@ -69,7 +69,7 @@ async function refreshShelf() {
     ])
     if (current !== shelfGeneration) return
     favoriteTotal.value = fav.totalElements
-    savedWorks.value = (fav.content || []).filter((item) => item.available && item.collection).slice(0, 3)
+    savedWorks.value = (fav.content || []).filter((item) => item.available && item.collection).slice(0, 2)
     const waiting = (Array.isArray(orders) ? orders : []).filter((order) => order.status === 'PENDING_PICKUP')
     pendingCount.value = waiting.length
     pending.value = waiting.slice(0, 2)
@@ -220,12 +220,10 @@ onShow(refresh)
         </view>
         <text class="chevron">›</text>
       </view>
-    </view>
-
-    <view class="list quiet">
-      <view class="row" @tap="open('admin-notify')">
+      <view class="row" @tap="open('favorites')">
         <view class="row-copy">
-          <text class="row-title signout">订单通知（管理员）</text>
+          <text class="row-title">查看全部收藏</text>
+          <text class="row-note">{{ favoriteCount ? `${favoriteCount} 份喜欢` : '喜欢的妆造会留在这里' }}</text>
         </view>
         <text class="chevron">›</text>
       </view>
