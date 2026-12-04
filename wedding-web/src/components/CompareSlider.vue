@@ -46,6 +46,7 @@ onUnmounted(() => {
   if (hintFrame) cancelAnimationFrame(hintFrame)
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', onPointerUp)
 })
 
 function updateFromClientX(clientX) {
@@ -55,22 +56,46 @@ function updateFromClientX(clientX) {
   position.value = Math.min(98, Math.max(2, next))
 }
 
+// 手势方向锁定：横向才拖对比线，竖向交给页面滚动（touch-action: pan-y 配合）
+let startX = 0
+let startY = 0
+let lockAxis = ''
+
 function onPointerDown(event) {
-  dragging.value = true
   hinted.value = true
-  updateFromClientX(event.clientX)
+  startX = event.clientX
+  startY = event.clientY
+  lockAxis = ''
+  // 鼠标没有滚动冲突，直接进入拖动；触摸/笔先判方向
+  if (event.pointerType === 'mouse') {
+    dragging.value = true
+    lockAxis = 'x'
+    updateFromClientX(event.clientX)
+  }
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
 }
 
 function onPointerMove(event) {
-  if (dragging.value) updateFromClientX(event.clientX)
+  if (!lockAxis) {
+    const dx = event.clientX - startX
+    const dy = event.clientY - startY
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return
+    lockAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
+    if (lockAxis === 'x') dragging.value = true
+  }
+  if (lockAxis === 'x' && dragging.value) updateFromClientX(event.clientX)
 }
 
-function onPointerUp() {
+function onPointerUp(event) {
+  // 没滑动过的点按：抬手时把对比线移到点按位置
+  if (!lockAxis && event && typeof event.clientX === 'number') updateFromClientX(event.clientX)
   dragging.value = false
+  lockAxis = ''
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', onPointerUp)
 }
 
 function onKeydown(event) {

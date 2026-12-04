@@ -10,27 +10,29 @@ const ratio = ref(0.5)
 const widthPx = ref(0)
 const instance = getCurrentInstance()
 let wiggleTimer = null
+// 手势状态：先判方向，横向才拖对比线，竖向放行给页面滚动
+let rectCache = null
+let startX = 0
+let startY = 0
+let lastX = 0
+let lockAxis = '' // '' 未定 / 'x' 横向拖动 / 'y' 竖向滚动
 
-function measure() {
+function measure(callback) {
   uni.createSelectorQuery().in(instance)
     .select('.compare-slider')
     .boundingClientRect((rect) => {
-      if (rect) widthPx.value = rect.width
+      if (rect && rect.width) {
+        rectCache = rect
+        widthPx.value = rect.width
+      }
+      if (callback) callback(rectCache)
     })
     .exec()
 }
 
-function updateFromTouch(event) {
-  const touch = event.touches?.[0] || event.changedTouches?.[0]
-  if (!touch) return
-  uni.createSelectorQuery().in(instance)
-    .select('.compare-slider')
-    .boundingClientRect((rect) => {
-      if (!rect || !rect.width) return
-      widthPx.value = rect.width
-      ratio.value = Math.min(1, Math.max(0, (touch.clientX - rect.left) / rect.width))
-    })
-    .exec()
+function applyRatio(clientX) {
+  if (!rectCache || !rectCache.width) return
+  ratio.value = Math.min(1, Math.max(0, (clientX - rectCache.left) / rectCache.width))
 }
 
 function stopWiggle() {
@@ -42,7 +44,33 @@ function stopWiggle() {
 
 function onTouchStart(event) {
   stopWiggle()
-  updateFromTouch(event)
+  const touch = event.touches?.[0]
+  if (!touch) return
+  startX = touch.clientX
+  startY = touch.clientY
+  lastX = touch.clientX
+  lockAxis = ''
+  measure()
+}
+
+function onTouchMove(event) {
+  const touch = event.touches?.[0]
+  if (!touch) return
+  lastX = touch.clientX
+  if (!lockAxis) {
+    const dx = touch.clientX - startX
+    const dy = touch.clientY - startY
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return
+    lockAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
+  }
+  if (lockAxis === 'x') applyRatio(touch.clientX)
+  // lockAxis === 'y' 时什么都不做，页面正常下滑
+}
+
+function onTouchEnd() {
+  // 没滑动过的点按：抬手时把对比线移到点按位置
+  if (!lockAxis) applyRatio(lastX)
+  lockAxis = ''
 }
 
 onMounted(() => {
@@ -64,7 +92,7 @@ onUnmounted(stopWiggle)
 </script>
 
 <template>
-  <view class="compare-slider" @touchstart="onTouchStart" @touchmove.stop="updateFromTouch">
+  <view class="compare-slider" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
     <image class="compare-img" :src="afterUrl" mode="aspectFill" />
     <view class="compare-before-layer" :style="{ width: `${ratio * 100}%` }">
       <image class="compare-img compare-before-img" :src="beforeUrl" mode="aspectFill" :style="{ width: widthPx ? `${widthPx}px` : '100%' }" />
@@ -82,9 +110,9 @@ onUnmounted(stopWiggle)
 .compare-img{position:absolute;left:0;top:0;width:100%;height:100%}
 .compare-before-layer{position:absolute;left:0;top:0;bottom:0;overflow:hidden}
 .compare-before-img{position:absolute;left:0;top:0;height:100%}
-.compare-tag{position:absolute;top:20rpx;z-index:3;padding:6rpx 18rpx;border-radius:999rpx;background:rgba(28,33,29,.55);color:#fffdf8;font-size:22rpx}
+.compare-tag{position:absolute;top:20rpx;z-index:3;padding:6rpx 18rpx;border-radius:999rpx;background:rgba(28,33,29,.55);color:#fffdf8;font-size:22rpx;pointer-events:none}
 .compare-tag-before{left:20rpx}
 .compare-tag-after{right:20rpx}
-.compare-handle{position:absolute;top:0;bottom:0;width:4rpx;margin-left:-2rpx;background:rgba(255,253,248,.95);z-index:4}
-.compare-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:64rpx;height:64rpx;border-radius:50%;background:#fffdf8;color:#254b39;display:flex;align-items:center;justify-content:center;font-size:26rpx;box-shadow:0 4rpx 16rpx rgba(28,33,29,.25)}
+.compare-handle{position:absolute;top:0;bottom:0;width:4rpx;margin-left:-2rpx;background:rgba(255,253,248,.95);z-index:4;pointer-events:none}
+.compare-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:76rpx;height:76rpx;border-radius:50%;background:#fffdf8;color:#254b39;display:flex;align-items:center;justify-content:center;font-size:28rpx;box-shadow:0 4rpx 16rpx rgba(28,33,29,.25)}
 </style>
