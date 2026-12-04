@@ -97,8 +97,8 @@ export const homepageApi = {
 }
 
 export const shopApi = {
-  products() {
-    return http.get('/admin/shop/products')
+  products(params) {
+    return http.get('/admin/shop/products', { params })
   },
   create(body) {
     return http.post('/admin/shop/products', body)
@@ -129,8 +129,8 @@ export const shopApi = {
     body.append('file', file)
     return http.post('/admin/shop/products/image', body)
   },
-  redemptions() {
-    return http.get('/admin/shop/redemptions')
+  redemptions(params) {
+    return http.get('/admin/shop/redemptions', { params })
   },
   verify(id) {
     return http.post(`/admin/shop/redemptions/${id}/redeem`)
@@ -141,8 +141,8 @@ export const shopApi = {
   balances() {
     return http.get('/admin/shop/balances')
   },
-  ledger() {
-    return http.get('/admin/shop/ledger')
+  ledger(params) {
+    return http.get('/admin/shop/ledger', { params })
   },
   adjust(userId, body) {
     return http.post(`/admin/customers/${userId}/points`, body)
@@ -168,8 +168,8 @@ export const shopApi = {
   removeNotifyReceiver(id) {
     return http.delete(`/admin/shop/notify-receivers/${id}`)
   },
-  orders() {
-    return http.get('/admin/shop/orders')
+  orders(params) {
+    return http.get('/admin/shop/orders', { params })
   },
   updateOrderStatus(id, status) {
     return http.put(`/admin/shop/orders/${id}/status`, { status })
@@ -195,8 +195,8 @@ export const shopApi = {
 }
 
 export const customerAdminApi = {
-  list() {
-    return http.get('/admin/customers')
+  list(params) {
+    return http.get('/admin/customers', { params })
   },
   birthdayConfig() {
     return http.get('/admin/customers/birthday-config')

@@ -30,8 +30,14 @@ public class AdminShopOrderController {
     }
 
     @GetMapping("/api/admin/shop/orders")
-    public List<ShopOrderDtos.OrderResponse> list() {
-        return orders.listAll();
+    public Object list(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
+        if (page == null) return orders.listAll();
+        return orders.listPaged(keyword, status, page, size == null ? 20 : size);
     }
 
     @PutMapping("/api/admin/shop/orders/{id}/status")

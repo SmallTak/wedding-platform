@@ -2,7 +2,7 @@
 import RowActions from '../components/RowActions.vue'
 import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Coins,
@@ -31,47 +31,71 @@ const query = ref('')
 const ledger = ref([])
 const ledgerQuery = ref('')
 const loadingLedger = ref(false)
-const PAGE_SIZE = 20
 const custPage = ref(1)
+const custPageSize = ref(20)
+const custTotal = ref(0)
 const ledgerPage = ref(1)
+const ledgerPageSize = ref(20)
+const ledgerTotal = ref(0)
+const statsCustomers = ref([])
+const statsLedgerTotal = ref(0)
 
-const filteredCustomers = computed(() => {
-  const keyword = query.value.trim().toLowerCase()
-  if (!keyword) return customers.value
-  return customers.value.filter((customer) =>
-    [customer.nickname, customer.displayName, customer.mobile]
-      .filter(Boolean)
-      .some((value) => value.toLowerCase().includes(keyword)),
-  )
-})
 const activeCount = computed(() =>
-  customers.value.filter((customer) => customer.accountStatus === 'ACTIVE').length,
+  statsCustomers.value.filter((customer) => customer.accountStatus === 'ACTIVE').length,
 )
 const resetRequiredCount = computed(() =>
-  customers.value.filter((customer) => customer.mustChangePassword).length,
+  statsCustomers.value.filter((customer) => customer.mustChangePassword).length,
 )
-const filteredLedger = computed(() => {
-  const keyword = ledgerQuery.value.trim().toLowerCase()
-  if (!keyword) return ledger.value
-  return ledger.value.filter((entry) =>
-    [entry.customerName, entry.mobile, entry.reason]
-      .filter(Boolean)
-      .some((value) => value.toLowerCase().includes(keyword)),
-  )
+
+let custSearchTimer = null
+watch(query, () => {
+  clearTimeout(custSearchTimer)
+  custSearchTimer = setTimeout(() => { custPage.value = 1; loadCustomers() }, 300)
 })
-const pagedCustomers = computed(() =>
-  filteredCustomers.value.slice((custPage.value - 1) * PAGE_SIZE, custPage.value * PAGE_SIZE),
-)
-const pagedLedger = computed(() =>
-  filteredLedger.value.slice((ledgerPage.value - 1) * PAGE_SIZE, ledgerPage.value * PAGE_SIZE),
-)
+let ledgerSearchTimer = null
+watch(ledgerQuery, () => {
+  clearTimeout(ledgerSearchTimer)
+  ledgerSearchTimer = setTimeout(() => { ledgerPage.value = 1; loadLedger() }, 300)
+})
+
+function onCustPageChange(next) {
+  custPage.value = next
+  loadCustomers()
+}
+function onCustSizeChange(next) {
+  custPageSize.value = next
+  custPage.value = 1
+  loadCustomers()
+}
+function onLedgerPageChange(next) {
+  ledgerPage.value = next
+  loadLedger()
+}
+function onLedgerSizeChange(next) {
+  ledgerPageSize.value = next
+  ledgerPage.value = 1
+  loadLedger()
+}
 
 onMounted(async () => {
   await refresh()
 })
 
 async function refresh() {
-  await Promise.all([loadCustomers(), loadBalances(), loadLedger()])
+  await Promise.all([loadCustomers(), loadBalances(), loadLedger(), loadStats()])
+}
+
+async function loadStats() {
+  try {
+    const [allCustomers, ledgerHead] = await Promise.all([
+      customerAdminApi.list(),
+      shopApi.ledger({ page: 0, size: 1 }),
+    ])
+    statsCustomers.value = allCustomers.data
+    statsLedgerTotal.value = ledgerHead.data.totalElements || 0
+  } catch {
+    // 概览数字加载失败不阻塞列表
+  }
 }
 
 async function loadBalances() {
@@ -85,8 +109,13 @@ async function loadBalances() {
 async function loadLedger() {
   loadingLedger.value = true
   try {
-    const { data } = await shopApi.ledger()
-    ledger.value = data
+    const { data } = await shopApi.ledger({
+      page: ledgerPage.value - 1,
+      size: ledgerPageSize.value,
+      keyword: ledgerQuery.value.trim() || undefined,
+    })
+    ledger.value = data.content || []
+    ledgerTotal.value = data.totalElements || 0
   } catch (error) {
     if (error.response?.status !== 403) ElMessage.error(apiErrorMessage(error, '积分记录加载失败'))
   } finally {
@@ -96,8 +125,13 @@ async function loadLedger() {
 async function loadCustomers() {
   loadingAccounts.value = true
   try {
-    const { data } = await customerAdminApi.list()
-    customers.value = data
+    const { data } = await customerAdminApi.list({
+      page: custPage.value - 1,
+      size: custPageSize.value,
+      keyword: query.value.trim() || undefined,
+    })
+    customers.value = data.content || []
+    custTotal.value = data.totalElements || 0
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '客户账号加载失败'))
   } finally {
@@ -275,10 +309,10 @@ function customerActions(customer) {
 <template>
   <main class="dashboard-content management-content customer-admin-content">
     <section class="management-summary customer-admin-summary" aria-label="客户账号概览">
-      <div><span>客户账号</span><strong>{{ customers.length }}</strong></div>
+      <div><span>客户账号</span><strong>{{ statsCustomers.length }}</strong></div>
       <div><span>正常使用</span><strong>{{ activeCount }}</strong></div>
       <div><span>待强制改密</span><strong>{{ resetRequiredCount }}</strong></div>
-      <div><span>积分记录</span><strong>{{ ledger.length }}</strong></div>
+      <div><span>积分记录</span><strong>{{ statsLedgerTotal }}</strong></div>
     </section>
 
     <section class="dashboard-section management-panel">
@@ -296,7 +330,7 @@ function customerActions(customer) {
             <div class="management-row management-table-head" role="row">
               <span>客户</span><span>账号状态</span><span>密码状态</span><span>出生日期</span><span>最近登录</span><span>注册时间</span><span>操作</span>
             </div>
-            <article v-for="customer in pagedCustomers" :key="customer.id" class="management-row" role="row">
+            <article v-for="customer in customers" :key="customer.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
                 <img v-if="customer.avatarPath" :src="customer.avatarPath" alt="" />
                 <span v-else>{{ initial(customer) }}</span>
@@ -320,18 +354,20 @@ function customerActions(customer) {
               <time data-label="注册时间">{{ formatDate(customer.createdAt) }}</time>
               <RowActions :label="customer.nickname || customer.mobile" :actions="customerActions(customer)" />
             </article>
-            <EmptyState v-if="!loadingAccounts && filteredCustomers.length === 0" text="暂无匹配的客户账号" />
+            <EmptyState v-if="!loadingAccounts && customers.length === 0" text="暂无匹配的客户账号" />
           </div>
           <el-pagination
-            v-if="filteredCustomers.length > PAGE_SIZE"
+            v-if="custTotal > 0"
             class="management-pagination"
             background
-            layout="prev, pager, next"
+            layout="total, sizes, prev, pager, next"
             :pager-count="5"
+            :page-sizes="[10, 20, 50]"
             :current-page="custPage"
-            :page-size="PAGE_SIZE"
-            :total="filteredCustomers.length"
-            @current-change="custPage = $event"
+            :page-size="custPageSize"
+            :total="custTotal"
+            @current-change="onCustPageChange"
+            @size-change="onCustSizeChange"
           />
         </el-tab-pane>
         <el-tab-pane label="积分记录" name="ledger">
@@ -346,7 +382,7 @@ function customerActions(customer) {
             <div class="management-row management-table-head" role="row">
               <span>客户</span><span>变动</span><span>变动后</span><span>原因</span><span>凭证</span><span>时间</span>
             </div>
-            <article v-for="entry in pagedLedger" :key="entry.id" class="management-row" role="row">
+            <article v-for="entry in ledger" :key="entry.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
                 <img v-if="entry.avatarPath" :src="entry.avatarPath" alt="" />
                 <span v-else>{{ ledgerInitial(entry) }}</span>
@@ -366,18 +402,20 @@ function customerActions(customer) {
               </span>
               <time data-label="时间">{{ formatDateTime(entry.createdAt) }}</time>
             </article>
-            <EmptyState v-if="!loadingLedger && filteredLedger.length === 0" text="还没有积分记录" />
+            <EmptyState v-if="!loadingLedger && ledger.length === 0" text="还没有积分记录" />
           </div>
           <el-pagination
-            v-if="filteredLedger.length > PAGE_SIZE"
+            v-if="ledgerTotal > 0"
             class="management-pagination"
             background
-            layout="prev, pager, next"
+            layout="total, sizes, prev, pager, next"
             :pager-count="5"
+            :page-sizes="[10, 20, 50]"
             :current-page="ledgerPage"
-            :page-size="PAGE_SIZE"
-            :total="filteredLedger.length"
-            @current-change="ledgerPage = $event"
+            :page-size="ledgerPageSize"
+            :total="ledgerTotal"
+            @current-change="onLedgerPageChange"
+            @size-change="onLedgerSizeChange"
           />
         </el-tab-pane>
       </el-tabs>

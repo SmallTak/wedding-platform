@@ -2,6 +2,7 @@ package com.wedding.platform.shop.application;
 
 import com.wedding.platform.platform.audit.AuditLogService;
 import com.wedding.platform.platform.web.ApiException;
+import com.wedding.platform.platform.web.PageResponse;
 import com.wedding.platform.shop.persistence.PointAccount;
 import com.wedding.platform.shop.persistence.PointAccountRepository;
 import com.wedding.platform.shop.persistence.PointLedger;
@@ -168,6 +169,17 @@ public class ShopService {
     }
 
     @Transactional(readOnly = true)
+    public PageResponse<ShopDtos.ProductResponse> listAdminPaged(String keyword, Long categoryId, String status, int page, int size) {
+        List<ShopDtos.ProductResponse> filtered = listAdmin().stream()
+                .filter(product -> categoryId == null || categoryId.equals(product.categoryId()))
+                .filter(product -> status == null || status.isBlank() || status.equals(product.status()))
+                .filter(product -> PageResponse.matches(keyword, product.name(), product.subtitle(),
+                        product.summary(), product.categoryName()))
+                .toList();
+        return PageResponse.of(filtered, page, size);
+    }
+
+    @Transactional(readOnly = true)
     public ShopDtos.ProductResponse publicProduct(long id) {
         ShopProduct product = products.findById(id)
                 .filter(item -> !Boolean.TRUE.equals(item.getDeleted()) && "ACTIVE".equals(item.getStatus()))
@@ -268,6 +280,14 @@ public class ShopService {
         return entries.stream().map(entry -> toAdminLedger(entry, people.get(entry.getUserId()))).toList();
     }
 
+    @Transactional(readOnly = true)
+    public PageResponse<ShopDtos.AdminLedgerEntry> adminLedgerPaged(String keyword, int page, int size) {
+        List<ShopDtos.AdminLedgerEntry> filtered = adminLedger().stream()
+                .filter(entry -> PageResponse.matches(keyword, entry.customerName(), entry.mobile(), entry.reason()))
+                .toList();
+        return PageResponse.of(filtered, page, size);
+    }
+
     @Transactional
     public ShopDtos.BalanceResponse adjust(long operatorId, long userId, int delta, String reason, String voucherPath, String ip) {
         if (delta == 0) throw invalid("POINT_DELTA_INVALID", "积分变动不能为 0");
@@ -327,6 +347,15 @@ public class ShopService {
     @Transactional(readOnly = true)
     public List<ShopDtos.RedemptionResponse> listAll() {
         return redemptions.findAllByDeletedFalseOrderByCreatedAtDesc().stream().map(this::redemption).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ShopDtos.RedemptionResponse> listRedemptionsPaged(String keyword, int page, int size) {
+        List<ShopDtos.RedemptionResponse> filtered = listAll().stream()
+                .filter(item -> PageResponse.matches(keyword, item.productName(), item.customerName(),
+                        item.orderNo(), item.pickupCode()))
+                .toList();
+        return PageResponse.of(filtered, page, size);
     }
 
     @Transactional

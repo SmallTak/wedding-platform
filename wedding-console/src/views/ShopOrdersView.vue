@@ -1,63 +1,44 @@
 <script setup>
 import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { RefreshCw, Trash2 } from '@lucide/vue'
+import { RefreshCw } from '@lucide/vue'
 import { shopApi } from '../api/operations'
 import { apiErrorMessage, formatDateTime } from '../utils/content'
 
 const loading = ref(false)
 const orders = ref([])
-const receivers = ref([])
+const total = ref(0)
 const query = ref('')
-const PAGE_SIZE = 20
+const statusFilter = ref('')
 const page = ref(1)
+const pageSize = ref(20)
 const detail = ref(null)
 const detailVisible = ref(false)
-const notifyForm = reactive({ bindCode: '' })
-const qrUrl = ref('')
-const qrLoading = ref(false)
-const qrError = ref('')
-
-const payForm = reactive({
-  merchantId: '', merchantSerial: '', apiV3Key: '', publicKeyId: '', notifyBaseUrl: '',
-})
-const payState = reactive({
-  apiV3KeySet: false, privateKeyConfigured: false, publicKeyConfigured: false, paymentReady: false,
-})
-const pointsForm = reactive({ pointsPerYuan: 1 })
-const savingPay = ref(false)
-const savingPoints = ref(false)
 
 const statusLabels = { UNPAID: '待支付', PAID: '已支付', COMPLETED: '已完成', CANCELLED: '已取消' }
 const notifyLabels = { SKIPPED: '未通知', SENT: '已通知', FAILED: '通知失败' }
 
-const filtered = computed(() => {
-  const keyword = query.value.trim().toLowerCase()
-  if (!keyword) return orders.value
-  return orders.value.filter((item) =>
-    [item.orderNo, item.customerName, item.mobile, item.contactPhone,
-      ...(item.items || []).map((entry) => entry.productName)]
-      .filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(keyword)),
-  )
+let searchTimer = null
+watch(query, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => { page.value = 1; load() }, 300)
 })
-const paged = computed(() => filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
 
 onMounted(load)
 
 async function load() {
   loading.value = true
   try {
-    const [orderResult, configResult, receiverResult, payResult] = await Promise.all([
-      shopApi.orders(), shopApi.notifyConfig(), shopApi.notifyReceivers(), shopApi.payConfig(),
-    ])
-    orders.value = orderResult.data
-    notifyForm.bindCode = configResult.data.bindCode || ''
-    receivers.value = receiverResult.data
-    applyPayConfig(payResult.data)
-    await loadQr()
+    const { data } = await shopApi.orders({
+      page: page.value - 1,
+      size: pageSize.value,
+      keyword: query.value.trim() || undefined,
+      status: statusFilter.value || undefined,
+    })
+    orders.value = data.content || []
+    total.value = data.totalElements || 0
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '订单加载失败'))
   } finally {
@@ -65,56 +46,20 @@ async function load() {
   }
 }
 
-function applyPayConfig(data) {
-  payForm.merchantId = data.merchantId || ''
-  payForm.merchantSerial = data.merchantSerial || ''
-  payForm.apiV3Key = data.apiV3KeySet ? data.apiV3KeyMasked : ''
-  payForm.publicKeyId = data.publicKeyId || ''
-  payForm.notifyBaseUrl = data.notifyBaseUrl || ''
-  payState.apiV3KeySet = !!data.apiV3KeySet
-  payState.privateKeyConfigured = !!data.privateKeyConfigured
-  payState.publicKeyConfigured = !!data.publicKeyConfigured
-  payState.paymentReady = !!data.paymentReady
-  pointsForm.pointsPerYuan = data.pointsPerYuan == null ? 1 : Number(data.pointsPerYuan)
+function onStatusChange() {
+  page.value = 1
+  load()
 }
 
-async function savePayConfig() {
-  savingPay.value = true
-  try {
-    const result = await shopApi.updatePayConfig({ ...payForm })
-    applyPayConfig(result.data)
-    ElMessage.success(payState.paymentReady ? '支付配置已保存，微信支付已开通' : '支付配置已保存（配置齐全后自动开通）')
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '支付配置保存失败'))
-  } finally {
-    savingPay.value = false
-  }
+function onPageChange(next) {
+  page.value = next
+  load()
 }
 
-async function savePointsRule() {
-  savingPoints.value = true
-  try {
-    const result = await shopApi.updatePointsRule({ pointsPerYuan: pointsForm.pointsPerYuan })
-    applyPayConfig(result.data)
-    ElMessage.success('赠积分规则已保存')
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '赠积分规则保存失败'))
-  } finally {
-    savingPoints.value = false
-  }
-}
-
-async function uploadKey(kind, event) {
-  const file = event.target.files?.[0]
-  event.target.value = ''
-  if (!file) return
-  try {
-    const result = await shopApi.uploadPayKey(kind, file)
-    applyPayConfig(result.data)
-    ElMessage.success(kind === 'private' ? '商户私钥已上传' : '微信支付公钥已上传')
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '密钥上传失败'))
-  }
+function onSizeChange(next) {
+  pageSize.value = next
+  page.value = 1
+  load()
 }
 
 function phoneOf(item) {
@@ -168,56 +113,6 @@ function replaceOrder(updated) {
   if (index >= 0) orders.value[index] = updated
   if (detail.value?.id === updated.id) detail.value = updated
 }
-
-async function loadQr() {
-  if (qrUrl.value) {
-    URL.revokeObjectURL(qrUrl.value)
-    qrUrl.value = ''
-  }
-  qrError.value = ''
-  if (!notifyForm.bindCode.trim()) return
-  qrLoading.value = true
-  try {
-    const result = await shopApi.notifyQrCode()
-    qrUrl.value = URL.createObjectURL(result.data)
-  } catch (error) {
-    qrError.value = await blobErrorMessage(error, '小程序码生成失败，请稍后重试')
-  } finally {
-    qrLoading.value = false
-  }
-}
-
-async function blobErrorMessage(error, fallback) {
-  try {
-    const data = error?.response?.data
-    if (data instanceof Blob) {
-      const parsed = JSON.parse(await data.text())
-      return parsed.message || fallback
-    }
-  } catch {
-    // fall through to the generic message
-  }
-  return apiErrorMessage(error, fallback)
-}
-
-onBeforeUnmount(() => {
-  if (qrUrl.value) URL.revokeObjectURL(qrUrl.value)
-})
-
-async function removeReceiver(receiver) {
-  try {
-    await ElMessageBox.confirm(`移除接收人「${receiver.displayName || receiver.userId}」后将不再收到订单通知。`, '移除接收人', { type: 'warning' })
-  } catch {
-    return
-  }
-  try {
-    await shopApi.removeNotifyReceiver(receiver.id)
-    ElMessage.success('已移除')
-    await load()
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '移除失败'))
-  }
-}
 </script>
 
 <template>
@@ -225,7 +120,10 @@ async function removeReceiver(receiver) {
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
         <h2 class="category-heading">甄选订单</h2>
-        <TableSearch v-model="query" placeholder="搜索单号、客户、电话或商品" aria-label="搜索订单" @input="page = 1" @clear="page = 1" />
+        <TableSearch v-model="query" placeholder="搜索单号、客户、电话或商品" aria-label="搜索订单" />
+        <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 130px" @change="onStatusChange">
+          <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
+        </el-select>
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" @click="load"><RefreshCw :size="17" /></button>
         </div>
@@ -235,7 +133,7 @@ async function removeReceiver(receiver) {
         <div class="management-row management-table-head" role="row">
           <span>订单</span><span>客户</span><span>电话</span><span>商品</span><span>总金额</span><span>赠送积分</span><span>支付时间</span><span>状态</span><span>操作</span>
         </div>
-        <article v-for="item in paged" :key="item.id" class="management-row" role="row">
+        <article v-for="item in orders" :key="item.id" class="management-row" role="row">
           <div class="primary-cell" data-label="订单">
             <strong>{{ item.orderNo }}</strong>
             <small>{{ formatDateTime(item.createdAt) }}</small>
@@ -256,92 +154,21 @@ async function removeReceiver(receiver) {
             <button v-if="item.status === 'UNPAID'" class="link-command" type="button" @click="markPaid(item)">确认收款</button>
           </span>
         </article>
-        <EmptyState v-if="!loading && !filtered.length" text="暂无订单" />
+        <EmptyState v-if="!loading && !orders.length" text="暂无订单" />
       </div>
       <el-pagination
-        v-if="filtered.length > PAGE_SIZE"
+        v-if="total > 0"
         class="management-pagination"
         background
-        layout="prev, pager, next"
+        layout="total, sizes, prev, pager, next"
         :pager-count="5"
+        :page-sizes="[10, 20, 50]"
         :current-page="page"
-        :page-size="PAGE_SIZE"
-        :total="filtered.length"
-        @current-change="page = $event"
+        :page-size="pageSize"
+        :total="total"
+        @current-change="onPageChange"
+        @size-change="onSizeChange"
       />
-    </section>
-
-    <section class="dashboard-section management-panel config-panel">
-      <h2 class="category-heading">微信支付配置</h2>
-      <p class="config-note">
-        当前状态：<strong>{{ payState.paymentReady ? '微信支付已开通' : '支付未配置（客户下单时将提示支付未配置）' }}</strong>。
-        在微信支付商户平台开通商户号后，把商户号、证书序列号、APIv3 密钥填在这里，并上传商户私钥（apiclient_key.pem）与微信支付公钥（pub_key.pem）和公钥 ID，保存后立即生效。
-      </p>
-      <el-form label-width="130px" class="pay-form">
-        <el-form-item label="商户号">
-          <el-input v-model="payForm.merchantId" placeholder="微信支付商户号" />
-        </el-form-item>
-        <el-form-item label="证书序列号">
-          <el-input v-model="payForm.merchantSerial" placeholder="商户 API 证书序列号" />
-        </el-form-item>
-        <el-form-item label="APIv3 密钥">
-          <el-input v-model="payForm.apiV3Key" type="password" show-password :placeholder="payState.apiV3KeySet ? '已设置，重新输入可更换' : '32 位 APIv3 密钥'" />
-        </el-form-item>
-        <el-form-item label="公钥 ID">
-          <el-input v-model="payForm.publicKeyId" placeholder="微信支付公钥 ID（PUB_KEY_ID_…）" />
-        </el-form-item>
-        <el-form-item label="回调域名">
-          <el-input v-model="payForm.notifyBaseUrl" placeholder="https://vlinkbox.cn" />
-        </el-form-item>
-        <el-form-item label="商户私钥">
-          <span class="key-state">{{ payState.privateKeyConfigured ? '已上传' : '未上传' }}</span>
-          <label class="upload-label">上传 apiclient_key.pem<input type="file" accept=".pem" hidden @change="uploadKey('private', $event)" /></label>
-        </el-form-item>
-        <el-form-item label="微信支付公钥">
-          <span class="key-state">{{ payState.publicKeyConfigured ? '已上传' : '未上传' }}</span>
-          <label class="upload-label">上传 pub_key.pem<input type="file" accept=".pem" hidden @change="uploadKey('public', $event)" /></label>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="savingPay" @click="savePayConfig">保存支付配置</el-button>
-        </el-form-item>
-      </el-form>
-    </section>
-
-    <section class="dashboard-section management-panel config-panel">
-      <h2 class="category-heading">赠积分规则</h2>
-      <p class="config-note">客户支付成功后，按订单金额赠送积分：每消费 1 元赠送下方设置的积分（可填小数，如 0.5），计算结果向下取整，同一订单只赠一次。</p>
-      <el-form label-width="130px" class="pay-form">
-        <el-form-item label="每元赠积分">
-          <el-input-number v-model="pointsForm.pointsPerYuan" :min="0" :max="100" :step="0.5" :precision="2" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="savingPoints" @click="savePointsRule">保存规则</el-button>
-        </el-form-item>
-      </el-form>
-    </section>
-
-    <section class="dashboard-section management-panel config-panel">
-      <h2 class="category-heading">微信订阅通知</h2>
-      <p class="config-note">客户支付成功后，系统会给买家和已订阅的接收人发一条微信订阅消息。让接收人用微信扫下方小程序码，直达订阅页点一次订阅即可登记。</p>
-      <div class="qr-block">
-        <div v-if="!notifyForm.bindCode.trim()" class="config-note">订阅小程序码暂未生成，请稍后刷新重试。</div>
-        <div v-else-if="qrLoading" class="config-note">正在生成小程序码…</div>
-        <div v-else-if="qrError" class="config-note qr-error">{{ qrError }} <el-button size="small" @click="loadQr">重试</el-button></div>
-        <div v-else-if="qrUrl" class="qr-content">
-          <el-image :src="qrUrl" class="qr-image" fit="contain" :preview-src-list="[qrUrl]" alt="订阅小程序码" />
-          <div class="qr-side">
-            <p class="config-note">让接收人用微信扫这个码，直达小程序订阅页点「订阅订单通知」即可。点图片可放大。</p>
-            <a class="qr-download" :href="qrUrl" download="订单通知订阅小程序码.png">下载小程序码</a>
-          </div>
-        </div>
-      </div>
-      <div v-if="receivers.length" class="receiver-list">
-        <div v-for="receiver in receivers" :key="receiver.id" class="receiver-row">
-          <span>{{ receiver.displayName || `用户 ${receiver.userId}` }} · {{ formatDateTime(receiver.createdAt) }} 登记</span>
-          <button class="icon-command danger-command" type="button" aria-label="移除接收人" @click="removeReceiver(receiver)"><Trash2 :size="16" /></button>
-        </div>
-      </div>
-      <p v-else class="config-note">还没有接收人。让管理员用微信扫上方小程序码，在订阅页点一次订阅即可。</p>
     </section>
 
     <el-dialog v-model="detailVisible" title="订单详情" width="640px" class="management-dialog">
@@ -381,13 +208,6 @@ async function removeReceiver(receiver) {
 }
 .items-cell { overflow-wrap: anywhere; }
 .row-actions { display: flex; gap: 10px; }
-.config-panel { margin-top: 20px; }
-.config-note { color: #817d70; font-size: 13px; line-height: 1.7; margin: 8px 0 16px; }
-.pay-form { max-width: 560px; }
-.key-state { margin-right: 14px; font-size: 14px; color: #294e43; }
-.upload-label { color: #294e43; font-size: 14px; cursor: pointer; text-decoration: underline; }
-.receiver-list { margin-top: 8px; }
-.receiver-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee9dd; font-size: 14px; }
 .detail-lines { display: grid; gap: 8px; margin-bottom: 16px; }
 .detail-lines > div { display: flex; gap: 16px; }
 .detail-lines span { color: #817d70; width: 90px; flex-shrink: 0; }
@@ -396,10 +216,4 @@ async function removeReceiver(receiver) {
 .detail-item-copy { display: flex; flex-direction: column; }
 .detail-item-copy small { color: #817d70; }
 .detail-total { margin-top: 14px; color: #294e43; }
-.qr-block { margin-top: 8px; }
-.qr-content { display: flex; gap: 20px; align-items: flex-start; }
-.qr-image { width: 180px; height: 180px; border: 1px solid #eee9dd; border-radius: 8px; background: #fff; }
-.qr-side { max-width: 420px; }
-.qr-download { color: #294e43; font-size: 14px; }
-.qr-error { color: #b3261e; }
 </style>

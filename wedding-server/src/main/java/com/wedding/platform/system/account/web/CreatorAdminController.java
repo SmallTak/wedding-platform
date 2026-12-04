@@ -33,8 +33,13 @@ public class CreatorAdminController {
     }
 
     @GetMapping("/creators")
-    public List<AccountDtos.AccountResponse> creators() {
-        return accountService.listCreators();
+    public Object creators(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
+        if (page == null) return accountService.listCreators();
+        return accountService.listCreatorsPaged(keyword, page, size == null ? 20 : size);
     }
 
     @PostMapping("/creators")

@@ -27,6 +27,7 @@ const saving = ref(false)
 const feedback = ref([])
 const options = reactive({ collections: [], creators: [] })
 const page = ref(0)
+const pageSize = ref(20)
 const totalPages = ref(0)
 const totalElements = ref(0)
 const filters = reactive({
@@ -109,7 +110,7 @@ async function loadFeedback() {
   try {
     const { data } = await feedbackApi.list({
       page: page.value,
-      size: 20,
+      size: pageSize.value,
       reviewStatus: filters.reviewStatus || undefined,
       publishStatus: filters.publishStatus || undefined,
       collectionId: filters.collectionId || undefined,
@@ -383,6 +384,12 @@ function changePage(nextPage) {
   loadFeedback()
 }
 
+function onSizeChange(next) {
+  pageSize.value = next
+  page.value = 0
+  loadFeedback()
+}
+
 function canEdit(item) {
   const canChange = isAdmin.value || item.submittedBy === auth.user?.id
   return canChange
@@ -513,11 +520,19 @@ function feedbackActions(item) {
         <EmptyState v-if="!loading && feedback.length === 0" text="暂无符合条件的客户评价" />
       </div>
 
-      <div v-if="totalPages > 1" class="management-pagination">
-        <el-button :disabled="page === 0" @click="changePage(page - 1)">上一页</el-button>
-        <span>{{ page + 1 }} / {{ totalPages }}</span>
-        <el-button :disabled="page + 1 >= totalPages" @click="changePage(page + 1)">下一页</el-button>
-      </div>
+      <el-pagination
+        v-if="totalElements > 0"
+        class="management-pagination"
+        background
+        layout="total, sizes, prev, pager, next"
+        :pager-count="5"
+        :page-sizes="[10, 20, 50]"
+        :current-page="page + 1"
+        :page-size="pageSize"
+        :total="totalElements"
+        @current-change="(next) => changePage(next - 1)"
+        @size-change="onSizeChange"
+      />
     </section>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑客户评价' : '代提交客户评价'" width="620px" class="management-dialog">

@@ -296,6 +296,31 @@ class ShopFlowTests {
                 .andExpect(status().isOk());
     }
 
+    @Test void adminListsSupportPagingAndKeyword() throws Exception {
+        var paged = mapper.readTree(mvc.perform(get("/api/admin/shop/orders?page=0&size=1").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(paged.has("content") && paged.has("totalElements") && paged.has("totalPages"));
+        assertTrue(paged.path("content").size() <= 1);
+        assertEquals(1, paged.path("size").asInt());
+
+        var noMatch = mapper.readTree(mvc.perform(get("/api/admin/shop/orders?page=0&size=10&keyword=不存在的关键词xyz").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(0, noMatch.path("totalElements").asLong());
+
+        var products = mapper.readTree(mvc.perform(get("/api/admin/shop/products?page=0&size=2").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(products.path("content").size() <= 2);
+
+        var customers = mapper.readTree(mvc.perform(get("/api/admin/customers?page=0&size=2").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(customers.has("totalElements"));
+
+        // 不传 page 时保持全量数组，兼容旧调用
+        var legacy = mapper.readTree(mvc.perform(get("/api/admin/shop/orders").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(legacy.isArray());
+    }
+
     private String image(String id) {
         return "/api/public/media/assets/2026/12/" + id + ".jpg";
     }

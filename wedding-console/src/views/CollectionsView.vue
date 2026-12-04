@@ -236,6 +236,12 @@ function changePage(value) {
   loadCollections()
 }
 
+function onSizeChange(value) {
+  size.value = value
+  page.value = 0
+  loadCollections()
+}
+
 function resetForm() {
   Object.assign(form, {
     version: null,
@@ -574,15 +580,17 @@ function collectionActions(collection) {
       </div>
 
       <el-pagination
-        v-if="totalElements > size"
+        v-if="totalElements > 0"
         class="management-pagination"
         background
-        layout="prev, pager, next"
+        layout="total, sizes, prev, pager, next"
         :pager-count="5"
+        :page-sizes="[10, 20, 50]"
         :current-page="page + 1"
         :page-size="size"
         :total="totalElements"
         @current-change="changePage"
+        @size-change="onSizeChange"
       />
     </section>
 

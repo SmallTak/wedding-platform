@@ -3,6 +3,7 @@ package com.wedding.platform.system.account.application;
 import com.wedding.platform.platform.audit.AuditLogService;
 import com.wedding.platform.platform.security.JwtService;
 import com.wedding.platform.platform.web.ApiException;
+import com.wedding.platform.platform.web.PageResponse;
 import com.wedding.platform.operations.site.application.HomepageCache;
 import com.wedding.platform.system.account.persistence.entity.CreatorProfile;
 import com.wedding.platform.system.account.persistence.entity.CustomerProfile;
@@ -241,10 +242,33 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
+    public PageResponse<AccountDtos.AccountResponse> listCreatorsPaged(String keyword, int page, int size) {
+        List<AccountDtos.AccountResponse> filtered = listCreators().stream()
+                .filter(creator -> {
+                    java.util.List<String> fields = new java.util.ArrayList<>(java.util.Arrays.asList(
+                            creator.displayName(), creator.mobile()));
+                    if (creator.professionalRoles() != null) {
+                        creator.professionalRoles().forEach(role -> fields.add(role.name()));
+                    }
+                    return PageResponse.matches(keyword, fields);
+                })
+                .toList();
+        return PageResponse.of(filtered, page, size);
+    }
+
+    @Transactional(readOnly = true)
     public List<AccountDtos.AccountResponse> listCustomers() {
         return userRepository.findAllByAccountTypeAndDeletedFalseOrderByCreatedAtDesc("CUSTOMER").stream()
                 .map(user -> toResponse(user, permissions(user.getId())))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AccountDtos.AccountResponse> listCustomersPaged(String keyword, int page, int size) {
+        List<AccountDtos.AccountResponse> filtered = listCustomers().stream()
+                .filter(customer -> PageResponse.matches(keyword, customer.nickname(), customer.displayName(), customer.mobile()))
+                .toList();
+        return PageResponse.of(filtered, page, size);
     }
 
     @Transactional

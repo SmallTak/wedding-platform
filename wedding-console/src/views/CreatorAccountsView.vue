@@ -2,7 +2,7 @@
 import RowActions from '../components/RowActions.vue'
 import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { KeyRound, Pencil, Power, Search, Trash2, UserPlus } from '@lucide/vue'
 import http from '../api/http'
@@ -18,40 +18,59 @@ const professionalRoles = ref([])
 const form = reactive({ mobile: '', initialPassword: '', displayName: '', professionalRoleIds: [] })
 const roleForm = reactive({ id: null, version: null, name: '', professionalRoleIds: [] })
 
-const filteredCreators = computed(() => {
-  const keyword = query.value.trim().toLowerCase()
-  if (!keyword) return creators.value
-  return creators.value.filter((creator) =>
-    [creator.displayName, creator.mobile, ...creator.professionalRoles.map((role) => role.name)]
-      .filter(Boolean)
-      .some((value) => value.toLowerCase().includes(keyword)),
-  )
-})
-const PAGE_SIZE = 20
 const page = ref(1)
-const pagedCreators = computed(() =>
-  filteredCreators.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
-)
+const pageSize = ref(20)
+const total = ref(0)
+const statsCreators = ref([])
 
-const activeCount = computed(() => creators.value.filter((creator) => creator.accountStatus === 'ACTIVE').length)
-const pendingSetupCount = computed(() => creators.value.filter((creator) => creator.setupRequired).length)
+const activeCount = computed(() => statsCreators.value.filter((creator) => creator.accountStatus === 'ACTIVE').length)
+const pendingSetupCount = computed(() => statsCreators.value.filter((creator) => creator.setupRequired).length)
+
+let searchTimer = null
+watch(query, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => { page.value = 1; loadCreators() }, 300)
+})
+
+function onPageChange(next) {
+  page.value = next
+  loadCreators()
+}
+function onSizeChange(next) {
+  pageSize.value = next
+  page.value = 1
+  loadCreators()
+}
 
 onMounted(loadData)
 
 async function loadData() {
   loading.value = true
   try {
-    const [creatorResponse, roleResponse] = await Promise.all([
-      http.get('/admin/creators'),
+    const [, roleResponse, statsResponse] = await Promise.all([
+      loadCreators(),
       http.get('/admin/professional-roles'),
+      http.get('/admin/creators'),
     ])
-    creators.value = creatorResponse.data
     professionalRoles.value = roleResponse.data
+    statsCreators.value = statsResponse.data
   } catch {
     ElMessage.error('创作者账号加载失败')
   } finally {
     loading.value = false
   }
+}
+
+async function loadCreators() {
+  const { data } = await http.get('/admin/creators', {
+    params: {
+      page: page.value - 1,
+      size: pageSize.value,
+      keyword: query.value.trim() || undefined,
+    },
+  })
+  creators.value = data.content || []
+  total.value = data.totalElements || 0
 }
 
 function openCreateDialog() {
@@ -189,7 +208,7 @@ function creatorActions(creator) {
 <template>
   <main class="dashboard-content account-content" v-loading="loading">
     <section class="account-summary" aria-label="创作者账号概览">
-      <div><span>账号总数</span><strong>{{ creators.length }}</strong></div>
+      <div><span>账号总数</span><strong>{{ statsCreators.length }}</strong></div>
       <div><span>正常使用</span><strong>{{ activeCount }}</strong></div>
       <div><span>待完成首次登录</span><strong>{{ pendingSetupCount }}</strong></div>
     </section>
@@ -206,7 +225,7 @@ function creatorActions(creator) {
         <div class="creator-row creator-table-head" role="row">
           <span>创作者</span><span>职业角色</span><span>首次登录</span><span>状态</span><span>开通时间</span><span>操作</span>
         </div>
-        <article v-for="creator in pagedCreators" :key="creator.id" class="creator-row" role="row">
+        <article v-for="creator in creators" :key="creator.id" class="creator-row" role="row">
           <div class="creator-identity" data-label="创作者">
             <img v-if="creator.avatarPath" :src="creator.avatarPath" alt="" />
             <span v-else>{{ (creator.displayName || creator.mobile).slice(0, 1) }}</span>
@@ -224,18 +243,20 @@ function creatorActions(creator) {
           <time data-label="开通时间">{{ formatDate(creator.createdAt) }}</time>
           <RowActions :label="creator.displayName || creator.mobile" :actions="creatorActions(creator)" :busy="deletingId === creator.id" />
         </article>
-        <EmptyState v-if="!loading && filteredCreators.length === 0" text="暂无匹配的创作者账号" />
+        <EmptyState v-if="!loading && creators.length === 0" text="暂无匹配的创作者账号" />
       </div>
       <el-pagination
-        v-if="filteredCreators.length > PAGE_SIZE"
+        v-if="total > 0"
         class="management-pagination"
         background
-        layout="prev, pager, next"
+        layout="total, sizes, prev, pager, next"
         :pager-count="5"
+        :page-sizes="[10, 20, 50]"
         :current-page="page"
-        :page-size="PAGE_SIZE"
-        :total="filteredCreators.length"
-        @current-change="page = $event"
+        :page-size="pageSize"
+        :total="total"
+        @current-change="onPageChange"
+        @size-change="onSizeChange"
       />
     </section>
 

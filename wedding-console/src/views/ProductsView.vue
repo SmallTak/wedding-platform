@@ -2,7 +2,7 @@
 import RowActions from '../components/RowActions.vue'
 import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, Images, Pencil, Plus, RefreshCw, Search, Trash2, X } from '@lucide/vue'
 import { shopApi } from '../api/operations'
@@ -42,48 +42,85 @@ const form = reactive(emptyForm())
 const statusLabels = { PENDING_PICKUP: '待自取', REDEEMED: '已取货', CANCELLED: '已取消' }
 const query = ref('')
 const redemptionQuery = ref('')
-const PAGE_SIZE = 20
 const productPage = ref(1)
+const productPageSize = ref(20)
+const productTotal = ref(0)
 const redemptionPage = ref(1)
-const filteredProducts = computed(() => {
-  const keyword = query.value.trim().toLowerCase()
-  return products.value.filter((product) => {
-    if (statusFilter.value && product.status !== statusFilter.value) return false
-    if (categoryFilter.value && product.categoryId !== categoryFilter.value) return false
-    if (!keyword) return true
-    return [product.name, product.subtitle, product.summary, product.categoryName].filter(Boolean)
-      .some((value) => value.toLowerCase().includes(keyword))
-  })
+const redemptionPageSize = ref(20)
+const redemptionTotal = ref(0)
+
+let productSearchTimer = null
+watch(query, () => {
+  clearTimeout(productSearchTimer)
+  productSearchTimer = setTimeout(() => { productPage.value = 1; loadProducts() }, 300)
 })
-const pagedProducts = computed(() =>
-  filteredProducts.value.slice((productPage.value - 1) * PAGE_SIZE, productPage.value * PAGE_SIZE),
-)
-const filteredRedemptions = computed(() => {
-  const keyword = redemptionQuery.value.trim().toLowerCase()
-  if (!keyword) return redemptions.value
-  return redemptions.value.filter((order) =>
-    [order.productName, order.customerName, order.orderNo, order.pickupCode].filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(keyword)),
-  )
+let redemptionSearchTimer = null
+watch(redemptionQuery, () => {
+  clearTimeout(redemptionSearchTimer)
+  redemptionSearchTimer = setTimeout(() => { redemptionPage.value = 1; loadRedemptions() }, 300)
 })
-const pagedRedemptions = computed(() =>
-  filteredRedemptions.value.slice((redemptionPage.value - 1) * PAGE_SIZE, redemptionPage.value * PAGE_SIZE),
-)
 
 onMounted(load)
 
 async function load() {
   loading.value = true
   try {
-    const [productResult, categoryResult, redemptionResult] = await Promise.all([shopApi.products(), shopApi.categories(), shopApi.redemptions()])
-    products.value = productResult.data
+    const [, categoryResult] = await Promise.all([loadProducts(), shopApi.categories(), loadRedemptions()])
     categories.value = categoryResult.data
-    redemptions.value = redemptionResult.data
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '商品加载失败'))
   } finally {
     loading.value = false
   }
+}
+
+async function loadProducts() {
+  const { data } = await shopApi.products({
+    page: productPage.value - 1,
+    size: productPageSize.value,
+    keyword: query.value.trim() || undefined,
+    categoryId: categoryFilter.value || undefined,
+    status: statusFilter.value || undefined,
+  })
+  products.value = data.content || []
+  productTotal.value = data.totalElements || 0
+}
+
+async function loadRedemptions() {
+  const { data } = await shopApi.redemptions({
+    page: redemptionPage.value - 1,
+    size: redemptionPageSize.value,
+    keyword: redemptionQuery.value.trim() || undefined,
+  })
+  redemptions.value = data.content || []
+  redemptionTotal.value = data.totalElements || 0
+}
+
+function onProductFilterChange() {
+  productPage.value = 1
+  loadProducts()
+}
+
+function onProductPageChange(next) {
+  productPage.value = next
+  loadProducts()
+}
+
+function onProductSizeChange(next) {
+  productPageSize.value = next
+  productPage.value = 1
+  loadProducts()
+}
+
+function onRedemptionPageChange(next) {
+  redemptionPage.value = next
+  loadRedemptions()
+}
+
+function onRedemptionSizeChange(next) {
+  redemptionPageSize.value = next
+  redemptionPage.value = 1
+  loadRedemptions()
 }
 
 function galleryOf(product) {
@@ -387,13 +424,13 @@ function redemptionActions(order) {
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
         <h2 class="category-heading">糖诗甄选</h2>
-        <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索商品" @input="productPage = 1" @clear="productPage = 1" />
-        <TableSearch v-else v-model="redemptionQuery" placeholder="搜索商品、客户或取货码" aria-label="搜索兑换单" @input="redemptionPage = 1" @clear="redemptionPage = 1" />
+        <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索商品" />
+        <TableSearch v-else v-model="redemptionQuery" placeholder="搜索商品、客户或取货码" aria-label="搜索兑换单" />
         <template v-if="tab === 'products'">
-          <el-select v-model="categoryFilter" class="filter-select" placeholder="全部分类" clearable @change="productPage = 1">
+          <el-select v-model="categoryFilter" class="filter-select" placeholder="全部分类" clearable @change="onProductFilterChange">
             <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
           </el-select>
-          <el-select v-model="statusFilter" class="filter-select" placeholder="全部状态" clearable @change="productPage = 1">
+          <el-select v-model="statusFilter" class="filter-select" placeholder="全部状态" clearable @change="onProductFilterChange">
             <el-option label="上架" value="ACTIVE" />
             <el-option label="下架" value="DISABLED" />
           </el-select>
@@ -410,7 +447,7 @@ function redemptionActions(order) {
             <div class="management-row management-table-head" role="row">
               <span>商品</span><span>价格</span><span>库存</span><span>排序</span><span>状态</span><span>操作</span>
             </div>
-            <article v-for="product in pagedProducts" :key="product.id" class="management-row" role="row">
+            <article v-for="product in products" :key="product.id" class="management-row" role="row">
               <div class="primary-cell collection-title-cell" data-label="商品">
                 <img v-if="galleryOf(product).length" class="collection-cover-thumb" :src="galleryOf(product)[0]" alt="" loading="lazy" />
                 <span v-else class="collection-cover-placeholder"><Images :size="19" /></span>
@@ -426,18 +463,20 @@ function redemptionActions(order) {
               <span data-label="状态">{{ product.status === 'ACTIVE' ? '上架' : '下架' }}</span>
               <RowActions :label="product.name" :actions="productActions(product)" />
             </article>
-            <EmptyState v-if="!loading && !filteredProducts.length" text="暂无商品" />
+            <EmptyState v-if="!loading && !products.length" text="暂无商品" />
           </div>
           <el-pagination
-            v-if="filteredProducts.length > PAGE_SIZE"
+            v-if="productTotal > 0"
             class="management-pagination"
             background
-            layout="prev, pager, next"
+            layout="total, sizes, prev, pager, next"
             :pager-count="5"
+            :page-sizes="[10, 20, 50]"
             :current-page="productPage"
-            :page-size="PAGE_SIZE"
-            :total="filteredProducts.length"
-            @current-change="productPage = $event"
+            :page-size="productPageSize"
+            :total="productTotal"
+            @current-change="onProductPageChange"
+            @size-change="onProductSizeChange"
           />
         </el-tab-pane>
         <el-tab-pane label="分类" name="categories">
@@ -460,7 +499,7 @@ function redemptionActions(order) {
             <div class="management-row management-table-head" role="row">
               <span>兑换</span><span>客户</span><span>积分</span><span>取货码</span><span>状态</span><span>操作</span>
             </div>
-            <article v-for="order in pagedRedemptions" :key="order.id" class="management-row" role="row">
+            <article v-for="order in redemptions" :key="order.id" class="management-row" role="row">
               <div class="primary-cell" data-label="兑换">
                 <strong>{{ order.productName }}</strong>
                 <small>{{ order.orderNo }} · {{ formatDateTime(order.createdAt) }}</small>
@@ -471,18 +510,20 @@ function redemptionActions(order) {
               <span data-label="状态">{{ statusLabels[order.status] || order.status }}</span>
               <RowActions :label="order.orderNo" :actions="redemptionActions(order)" />
             </article>
-            <EmptyState v-if="!loading && !filteredRedemptions.length" text="暂无兑换单" />
+            <EmptyState v-if="!loading && !redemptions.length" text="暂无兑换单" />
           </div>
           <el-pagination
-            v-if="filteredRedemptions.length > PAGE_SIZE"
+            v-if="redemptionTotal > 0"
             class="management-pagination"
             background
-            layout="prev, pager, next"
+            layout="total, sizes, prev, pager, next"
             :pager-count="5"
+            :page-sizes="[10, 20, 50]"
             :current-page="redemptionPage"
-            :page-size="PAGE_SIZE"
-            :total="filteredRedemptions.length"
-            @current-change="redemptionPage = $event"
+            :page-size="redemptionPageSize"
+            :total="redemptionTotal"
+            @current-change="onRedemptionPageChange"
+            @size-change="onRedemptionSizeChange"
           />
         </el-tab-pane>
       </el-tabs>

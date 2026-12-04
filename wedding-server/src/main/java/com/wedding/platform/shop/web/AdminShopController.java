@@ -45,8 +45,15 @@ public class AdminShopController {
     }
 
     @GetMapping("/api/admin/shop/products")
-    public List<ShopDtos.ProductResponse> products() {
-        return shop.listAdmin();
+    public Object products(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
+        if (page == null) return shop.listAdmin();
+        return shop.listAdminPaged(keyword, categoryId, status, page, size == null ? 20 : size);
     }
 
     @GetMapping("/api/admin/shop/categories")
@@ -167,8 +174,13 @@ public class AdminShopController {
     }
 
     @GetMapping("/api/admin/shop/ledger")
-    public List<ShopDtos.AdminLedgerEntry> ledger() {
-        return shop.adminLedger();
+    public Object ledger(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
+        if (page == null) return shop.adminLedger();
+        return shop.adminLedgerPaged(keyword, page, size == null ? 20 : size);
     }
 
     @GetMapping("/api/admin/customers/{id}/points")
@@ -187,8 +199,13 @@ public class AdminShopController {
     }
 
     @GetMapping("/api/admin/shop/redemptions")
-    public List<ShopDtos.RedemptionResponse> redemptions() {
-        return shop.listAll();
+    public Object redemptions(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
+        if (page == null) return shop.listAll();
+        return shop.listRedemptionsPaged(keyword, page, size == null ? 20 : size);
     }
 
     @PostMapping("/api/admin/shop/redemptions/{id}/redeem")

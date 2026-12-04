@@ -6,6 +6,7 @@ import com.wedding.platform.booking.payment.WechatProperties;
 import com.wedding.platform.booking.persistence.WechatIdentityRepository;
 import com.wedding.platform.platform.audit.AuditLogService;
 import com.wedding.platform.platform.web.ApiException;
+import com.wedding.platform.platform.web.PageResponse;
 import com.wedding.platform.shop.persistence.PointAccount;
 import com.wedding.platform.shop.persistence.PointAccountRepository;
 import com.wedding.platform.shop.persistence.PointLedger;
@@ -274,6 +275,20 @@ public class ShopOrderService {
     @Transactional(readOnly = true)
     public List<ShopOrderDtos.OrderResponse> listAll() {
         return orders.findAllByDeletedFalseOrderByCreatedAtDesc().stream().map(this::present).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ShopOrderDtos.OrderResponse> listPaged(String keyword, String status, int page, int size) {
+        List<ShopOrderDtos.OrderResponse> filtered = listAll().stream()
+                .filter(order -> status == null || status.isBlank() || status.equals(order.status()))
+                .filter(order -> {
+                    java.util.List<String> fields = new java.util.ArrayList<>(java.util.Arrays.asList(
+                            order.orderNo(), order.customerName(), order.mobile(), order.contactPhone()));
+                    if (order.items() != null) order.items().forEach(item -> fields.add(item.productName()));
+                    return PageResponse.matches(keyword, fields);
+                })
+                .toList();
+        return PageResponse.of(filtered, page, size);
     }
 
     @Transactional

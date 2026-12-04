@@ -31,7 +31,7 @@ onLoad(() => { if (!loaded.value) load() })
   <view class="page">
     <text class="eyebrow">TANGSHI SELECT</text>
     <text class="title">糖诗甄选</text>
-    <text class="muted">彩妆产品，到店自取。</text>
+    <text class="muted">彩妆产品，微信支付。</text>
     <scroll-view v-if="categories.length" class="category-bar" scroll-x :show-scrollbar="false">
       <view class="category-track">
         <text class="category-item" :class="{ active: activeCategory === null }" @tap="selectCategory(null)">全部</text>
