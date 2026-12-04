@@ -46,6 +46,7 @@ const collectionVersion = ref(null)
 const coverPhotoId = ref(null)
 const orderDirty = ref(false)
 const fileInput = ref(null)
+const dragOver = ref(false)
 const compareMarks = ref({})
 const savingCompare = ref(false)
 const reviewDialogVisible = ref(false)
@@ -295,6 +296,19 @@ function openFilePicker() {
 async function handleFileSelection(event) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
+  await processFiles(files)
+}
+
+function onDropFiles(event) {
+  dragOver.value = false
+  if (uploading.value || publishedLocked.value || orderDirty.value) {
+    openFilePicker()
+    return
+  }
+  processFiles(Array.from(event.dataTransfer?.files || []))
+}
+
+async function processFiles(files) {
   if (!files.length) return
   if (files.length > 50) {
     ElMessage.warning('单次最多上传 50 张图片')
@@ -559,6 +573,26 @@ function photoActions(photo, index) {
       尚未手动设置封面：提交审核时将自动使用第一张图作为封面，也可以点图片上的「设为封面」手动指定。
     </div>
 
+    <div
+      v-if="photos.length && !publishedLocked"
+      class="upload-dropzone compact collection-dropzone"
+      :class="{ 'is-dragover': dragOver, 'is-disabled': uploading }"
+      role="button"
+      tabindex="0"
+      aria-label="上传图片：点击选择或拖拽图片到这里"
+      @click="openFilePicker"
+      @keydown.enter.prevent="openFilePicker"
+      @dragover.prevent="dragOver = true"
+      @dragleave="dragOver = false"
+      @drop.prevent="onDropFiles"
+    >
+      <ImagePlus class="upload-dropzone-icon" :size="26" />
+      <span class="upload-dropzone-text">
+        <span class="upload-dropzone-title">{{ uploading ? '正在处理图片…' : '继续上传图片' }}</span>
+        <span class="upload-dropzone-hint">点击选择，或把 JPEG / PNG 图片拖到这里（单次最多 50 张，单张不超过 50 MB）</span>
+      </span>
+    </div>
+
     <section v-if="photos.length" class="photo-grid" aria-label="作品集图片">
       <article
         v-for="(photo, index) in photos"
@@ -669,14 +703,27 @@ function photoActions(photo, index) {
       <p v-if="incompleteCompareGroups.length" class="compare-hint">有 {{ incompleteCompareGroups.length }} 组还缺一张图，补齐或取消标记后才能保存。</p>
     </section>
 
-    <section v-else-if="!loading" class="photo-empty">
-      <ImagePlus :size="34" />
+    <section
+      v-else-if="!loading"
+      class="photo-empty upload-dropzone"
+      :class="{ 'is-dragover': dragOver, 'is-disabled': publishedLocked || uploading }"
+      role="button"
+      tabindex="0"
+      aria-label="上传图片：点击选择或拖拽图片到这里"
+      @click="openFilePicker"
+      @keydown.enter.prevent="openFilePicker"
+      @dragover.prevent="dragOver = true"
+      @dragleave="dragOver = false"
+      @drop.prevent="onDropFiles"
+    >
+      <ImagePlus class="upload-dropzone-icon" :size="38" />
       <h3>尚未上传作品图片</h3>
+      <span class="upload-dropzone-hint">点击选择，或把 JPEG / PNG 图片拖到这里上传（单次最多 50 张，单张不超过 50 MB）</span>
       <button
         class="primary-command compact-command"
         type="button"
         :disabled="publishedLocked || uploading"
-        @click="openFilePicker"
+        @click.stop="openFilePicker"
       >
         <Upload :size="16" />上传第一批图片
       </button>
@@ -756,9 +803,12 @@ function photoActions(photo, index) {
 .upload-queue-error { color: #aa4337; font-size: 13px; overflow-wrap: anywhere; }
 .upload-queue-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cover-hint { margin: 12px 0; padding: 10px 14px; border: 1px dashed var(--line, #dcded8); border-radius: 10px; color: var(--muted, #747972); font-size: 13px; background: #f7faf8; }
+.collection-dropzone { margin-top: 18px; }
 .compare-mark-row { display: flex; align-items: center; gap: 8px; padding: 8px 0 2px; flex-wrap: wrap; }
-.compare-mark-title { font-size: 12px; color: var(--muted, #747972); }
-.compare-role-btn { padding: 4px 12px; border: 1px solid var(--line, #dcded8); border-radius: 999px; background: #fff; color: var(--ink, #282b28); font-size: 12px; cursor: pointer; }
+.compare-mark-row .el-select { width: 100px; flex-shrink: 0; }
+.compare-mark-title { font-size: 12px; color: var(--muted, #747972); white-space: nowrap; }
+.compare-role-btn { padding: 4px 12px; border: 1px solid var(--line, #dcded8); border-radius: 999px; background: #fff; color: var(--ink, #282b28); font-size: 12px; cursor: pointer; white-space: nowrap; transition: border-color .15s ease, background .15s ease; }
+.compare-role-btn:hover:not(:disabled) { border-color: var(--green, #315f4b); }
 .compare-role-btn.active { background: var(--green, #315f4b); border-color: var(--green, #315f4b); color: #fff; }
 .compare-role-btn:disabled { opacity: .45; cursor: not-allowed; }
 .compare-cancel-btn { padding: 4px 10px; border: 1px solid #d8b4ac; border-radius: 999px; background: #fff; color: var(--red, #9b3b45); font-size: 12px; cursor: pointer; }

@@ -4,7 +4,7 @@ import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Check, Images, Pencil, Plus, RefreshCw, Search, Trash2, X } from '@lucide/vue'
+import { Check, ChevronLeft, ChevronRight, ImagePlus, Images, Pencil, Plus, RefreshCw, Search, Trash2, X } from '@lucide/vue'
 import { shopApi } from '../api/operations'
 import { apiErrorMessage, formatDateTime } from '../utils/content'
 
@@ -259,21 +259,21 @@ function moveImage(index, step) {
   form.imagePaths = paths
 }
 
-async function uploadImages(event) {
-  const files = [...(event.target.files || [])]
-  event.target.value = ''
-  const room = 8 - form.imagePaths.length
+const dragOver = ref('')
+
+async function uploadImageFiles(files, target, limit, limitMessage) {
+  const room = limit - target.length
   if (!files.length || room <= 0) {
-    if (room <= 0) ElMessage.warning('最多 8 张图片')
+    if (room <= 0) ElMessage.warning(limitMessage)
     return
   }
   const accepted = files.slice(0, room)
-  if (files.length > room) ElMessage.warning('最多 8 张图片，多出的没有上传')
+  if (files.length > room) ElMessage.warning(`${limitMessage}，多出的没有上传`)
   saving.value = true
   try {
     for (const file of accepted) {
       const { data } = await shopApi.upload(file)
-      if (data.path && !form.imagePaths.includes(data.path)) form.imagePaths.push(data.path)
+      if (data.path && !target.includes(data.path)) target.push(data.path)
     }
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '图片上传失败'))
@@ -282,27 +282,26 @@ async function uploadImages(event) {
   }
 }
 
-async function uploadDetailImages(event) {
+function uploadImages(event) {
   const files = [...(event.target.files || [])]
   event.target.value = ''
-  const room = 12 - form.detailImagePaths.length
-  if (!files.length || room <= 0) {
-    if (room <= 0) ElMessage.warning('详情图片最多 12 张')
-    return
-  }
-  const accepted = files.slice(0, room)
-  if (files.length > room) ElMessage.warning('详情图片最多 12 张，多出的没有上传')
-  saving.value = true
-  try {
-    for (const file of accepted) {
-      const { data } = await shopApi.upload(file)
-      if (data.path && !form.detailImagePaths.includes(data.path)) form.detailImagePaths.push(data.path)
-    }
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '图片上传失败'))
-  } finally {
-    saving.value = false
-  }
+  uploadImageFiles(files, form.imagePaths, 8, '最多 8 张图片')
+}
+
+function uploadDetailImages(event) {
+  const files = [...(event.target.files || [])]
+  event.target.value = ''
+  uploadImageFiles(files, form.detailImagePaths, 12, '详情图片最多 12 张')
+}
+
+function onDropImages(event) {
+  dragOver.value = ''
+  uploadImageFiles([...(event.dataTransfer?.files || [])], form.imagePaths, 8, '最多 8 张图片')
+}
+
+function onDropDetailImages(event) {
+  dragOver.value = ''
+  uploadImageFiles([...(event.dataTransfer?.files || [])], form.detailImagePaths, 12, '详情图片最多 12 张')
 }
 
 function moveDetailImage(index, step) {
@@ -542,37 +541,60 @@ function redemptionActions(order) {
             <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
           </el-select>
         </label>
-        <label>主图（轮播）
-          <input type="file" accept="image/jpeg,image/png" multiple :disabled="form.imagePaths.length >= 8" @change="uploadImages" />
-          <small>JPG 或 PNG，单张不超过 5 MB，最多 8 张。第一张是封面，可调整顺序。</small>
-        </label>
-        <div v-if="form.imagePaths.length" class="product-photos">
-          <div v-for="(path, index) in form.imagePaths" :key="path" class="product-photo">
-            <img :src="path" alt="" />
-            <div>
-              <strong>{{ index === 0 ? '封面' : `第 ${index + 1} 张` }}</strong>
-              <div class="product-photo-actions">
-                <button type="button" :disabled="index === 0" @click="moveImage(index, -1)">上移</button>
-                <button type="button" :disabled="index === form.imagePaths.length - 1" @click="moveImage(index, 1)">下移</button>
-                <button type="button" @click="form.imagePaths.splice(index, 1)">移除</button>
-              </div>
+        <div class="upload-field">
+          <span class="upload-field-label">主图（轮播）</span>
+          <label
+            class="upload-dropzone compact"
+            :class="{ 'is-disabled': form.imagePaths.length >= 8, 'is-dragover': dragOver === 'images' }"
+            @dragover.prevent="dragOver = 'images'"
+            @dragleave="dragOver = ''"
+            @drop.prevent="onDropImages"
+          >
+            <ImagePlus class="upload-dropzone-icon" :size="26" />
+            <span class="upload-dropzone-text">
+              <span class="upload-dropzone-title">{{ saving ? '正在上传…' : '点击或拖拽上传主图' }}</span>
+              <span class="upload-dropzone-hint">JPG 或 PNG，单张不超过 5 MB，最多 8 张（已选 {{ form.imagePaths.length }} / 8）</span>
+            </span>
+            <input type="file" accept="image/jpeg,image/png" multiple :disabled="form.imagePaths.length >= 8" @change="uploadImages" />
+          </label>
+          <div v-if="form.imagePaths.length" class="upload-thumb-grid">
+            <div v-for="(path, index) in form.imagePaths" :key="path" class="upload-thumb">
+              <img :src="path" alt="" />
+              <span class="upload-thumb-badge" :class="{ 'is-cover': index === 0 }">{{ index === 0 ? '封面' : `第 ${index + 1} 张` }}</span>
+              <span class="upload-thumb-actions">
+                <button type="button" title="前移" :disabled="index === 0" @click="moveImage(index, -1)"><ChevronLeft :size="15" /></button>
+                <button type="button" title="后移" :disabled="index === form.imagePaths.length - 1" @click="moveImage(index, 1)"><ChevronRight :size="15" /></button>
+                <button type="button" class="danger" title="移除" @click="form.imagePaths.splice(index, 1)"><X :size="15" /></button>
+              </span>
             </div>
           </div>
+          <small class="upload-field-hint">第一张是封面，悬停图片可调整顺序或移除。</small>
         </div>
-        <label>详情图（长图区）
-          <input type="file" accept="image/jpeg,image/png" multiple :disabled="form.detailImagePaths.length >= 12" @change="uploadDetailImages" />
-          <small>详情页主图下方整幅展示，最多 12 张，可调整顺序。</small>
-        </label>
-        <div v-if="form.detailImagePaths.length" class="product-photos">
-          <div v-for="(path, index) in form.detailImagePaths" :key="path" class="product-photo">
-            <img :src="path" alt="" />
-            <div>
-              <strong>详情图 {{ index + 1 }}</strong>
-              <div class="product-photo-actions">
-                <button type="button" :disabled="index === 0" @click="moveDetailImage(index, -1)">上移</button>
-                <button type="button" :disabled="index === form.detailImagePaths.length - 1" @click="moveDetailImage(index, 1)">下移</button>
-                <button type="button" @click="form.detailImagePaths.splice(index, 1)">移除</button>
-              </div>
+        <div class="upload-field">
+          <span class="upload-field-label">详情图（长图区）</span>
+          <label
+            class="upload-dropzone compact"
+            :class="{ 'is-disabled': form.detailImagePaths.length >= 12, 'is-dragover': dragOver === 'detail' }"
+            @dragover.prevent="dragOver = 'detail'"
+            @dragleave="dragOver = ''"
+            @drop.prevent="onDropDetailImages"
+          >
+            <ImagePlus class="upload-dropzone-icon" :size="26" />
+            <span class="upload-dropzone-text">
+              <span class="upload-dropzone-title">{{ saving ? '正在上传…' : '点击或拖拽上传详情图' }}</span>
+              <span class="upload-dropzone-hint">详情页主图下方整幅展示，最多 12 张（已选 {{ form.detailImagePaths.length }} / 12）</span>
+            </span>
+            <input type="file" accept="image/jpeg,image/png" multiple :disabled="form.detailImagePaths.length >= 12" @change="uploadDetailImages" />
+          </label>
+          <div v-if="form.detailImagePaths.length" class="upload-thumb-grid">
+            <div v-for="(path, index) in form.detailImagePaths" :key="path" class="upload-thumb">
+              <img :src="path" alt="" />
+              <span class="upload-thumb-badge">详情图 {{ index + 1 }}</span>
+              <span class="upload-thumb-actions">
+                <button type="button" title="前移" :disabled="index === 0" @click="moveDetailImage(index, -1)"><ChevronLeft :size="15" /></button>
+                <button type="button" title="后移" :disabled="index === form.detailImagePaths.length - 1" @click="moveDetailImage(index, 1)"><ChevronRight :size="15" /></button>
+                <button type="button" class="danger" title="移除" @click="form.detailImagePaths.splice(index, 1)"><X :size="15" /></button>
+              </span>
             </div>
           </div>
         </div>
@@ -581,9 +603,9 @@ function redemptionActions(order) {
           <p class="variant-hint">不填规格时用下方价格与库存；填了规格后，价格与库存以所选规格为准，列表显示最低价与总库存。</p>
           <div v-for="(variant, index) in form.variants" :key="index" class="variant-row">
             <span class="variant-image-cell">
-              <img v-if="variant.imagePath" :src="variant.imagePath" alt="规格图" />
-              <label class="variant-image-upload">
-                {{ variant.imagePath ? '换图' : '规格图' }}
+              <label class="variant-image-thumb" :title="variant.imagePath ? '点击换图' : '点击上传规格图'">
+                <img v-if="variant.imagePath" :src="variant.imagePath" alt="规格图" />
+                <ImagePlus v-else :size="17" />
                 <input type="file" accept="image/jpeg,image/png" hidden @change="uploadVariantImage(index, $event)" />
               </label>
               <button v-if="variant.imagePath" type="button" class="variant-image-clear" @click="variant.imagePath = ''">去掉</button>
@@ -644,12 +666,7 @@ function redemptionActions(order) {
   gap: 12px;
   align-items: center;
 }
-.product-photos { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 12px; }
-.product-photo { display: flex; gap: 12px; align-items: center; }
-.product-photo img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: #edece2; }
-.product-photo-actions { display: flex; gap: 8px; margin-top: 4px; }
-.product-photo-actions button { border: 0; background: transparent; color: #294e43; padding: 0; cursor: pointer; }
-.product-photo-actions button:disabled { color: #b7b2a6; cursor: default; }
+
 .filter-select { width: 140px; flex-shrink: 0; }
 .category-management-table .management-row {
   display: grid;
@@ -661,11 +678,15 @@ function redemptionActions(order) {
 .variant-hint { margin: 0 0 10px; color: #817d70; font-size: 12px; }
 .variant-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .variant-row .el-input { flex: 1; min-width: 120px; }
-.variant-remove { border: 0; background: transparent; color: #b3543f; cursor: pointer; padding: 0; flex-shrink: 0; }
-.variant-add { border: 1px dashed #c9c2ae; background: transparent; color: #294e43; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.variant-remove { border: 0; background: transparent; color: #b3543f; cursor: pointer; padding: 4px 2px; flex-shrink: 0; }
+.variant-remove:hover { text-decoration: underline; }
+.variant-add { border: 1px dashed #c9c2ae; background: transparent; color: #294e43; border-radius: 6px; padding: 7px 14px; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.variant-add:hover { border-color: #315f4b; background: #f2f7f3; }
 .variant-count-tag { margin-top: 4px; }
-.variant-image-cell { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.variant-image-cell img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid #e4ddce; }
-.variant-image-upload { border: 1px dashed #c9c2ae; color: #294e43; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; white-space: nowrap; }
-.variant-image-clear { border: 0; background: transparent; color: #817d70; cursor: pointer; padding: 0; font-size: 12px; }
+.variant-image-cell { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.variant-image-thumb { width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px dashed #c9c2ae; border-radius: 8px; background: #fbfaf6; color: #b9b29c; cursor: pointer; overflow: hidden; transition: border-color .18s ease, color .18s ease, background .18s ease; }
+.variant-image-thumb:hover { border-color: #315f4b; color: #315f4b; background: #f2f7f3; }
+.variant-image-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.variant-image-clear { border: 0; background: transparent; color: #9b3b45; cursor: pointer; padding: 4px 2px; font-size: 12px; white-space: nowrap; }
+.variant-image-clear:hover { text-decoration: underline; }
 </style>

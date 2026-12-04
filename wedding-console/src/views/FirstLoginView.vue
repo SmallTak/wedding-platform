@@ -98,10 +98,17 @@ function logout() {
           <legend><span>02</span>补齐个人资料</legend>
           <div class="profile-editor">
             <div class="avatar-editor">
-              <div class="avatar-preview">
+              <button
+                class="avatar-preview avatar-preview-button"
+                type="button"
+                :disabled="uploading"
+                :title="profileForm.avatarPath ? '点击更换头像' : '点击上传头像'"
+                @click="fileInput?.click()"
+              >
                 <img v-if="profileForm.avatarPath" :src="profileForm.avatarPath" alt="头像预览" />
                 <CircleUserRound v-else :size="48" />
-              </div>
+                <span class="avatar-preview-overlay"><Camera :size="16" />{{ profileForm.avatarPath ? '更换头像' : '上传头像' }}</span>
+              </button>
               <input ref="fileInput" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" @change="chooseAvatar" />
               <button class="secondary-command" type="button" :disabled="uploading" @click="fileInput?.click()">
                 <Camera :size="17" />{{ uploading ? '上传中' : '上传头像' }}

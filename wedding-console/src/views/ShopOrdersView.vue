@@ -201,13 +201,29 @@ function replaceOrder(updated) {
 
 <style scoped>
 .order-management-table .management-row {
-  min-width: 1180px;
+  min-width: 1160px;
   display: grid;
-  grid-template-columns: minmax(150px, 1.1fr) minmax(90px, 0.8fr) 120px minmax(180px, 1.6fr) 110px 84px 150px 118px 110px;
-  gap: 14px;
+  grid-template-columns: minmax(140px, 1fr) minmax(84px, 0.7fr) 112px minmax(150px, 1.4fr) 104px 76px 140px 110px 158px;
+  gap: 12px;
 }
 .items-cell { overflow-wrap: anywhere; }
-.row-actions { display: flex; gap: 10px; }
+.row-actions { display: flex; gap: 8px; align-items: center; }
+.link-command {
+  min-height: 34px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line, #dcded8);
+  border-radius: 6px;
+  background: #fff;
+  color: #294e43;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.link-command:hover { border-color: #315f4b; background: #f2f7f3; }
 .detail-lines { display: grid; gap: 8px; margin-bottom: 16px; }
 .detail-lines > div { display: flex; gap: 16px; }
 .detail-lines span { color: #817d70; width: 90px; flex-shrink: 0; }

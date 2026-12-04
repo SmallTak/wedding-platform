@@ -332,7 +332,7 @@ function customerActions(customer) {
             </div>
             <article v-for="customer in customers" :key="customer.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
-                <img v-if="customer.avatarPath" :src="customer.avatarPath" alt="" />
+                <img v-if="customer.avatarPath" :src="customer.avatarPath" alt="" @error="customer.avatarPath = ''" />
                 <span v-else>{{ initial(customer) }}</span>
                 <div>
                   <span class="customer-name-line">
@@ -384,7 +384,7 @@ function customerActions(customer) {
             </div>
             <article v-for="entry in ledger" :key="entry.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
-                <img v-if="entry.avatarPath" :src="entry.avatarPath" alt="" />
+                <img v-if="entry.avatarPath" :src="entry.avatarPath" alt="" @error="entry.avatarPath = ''" />
                 <span v-else>{{ ledgerInitial(entry) }}</span>
                 <div>
                   <strong :title="entry.customerName || ''">{{ entry.customerName || '未填写昵称' }}</strong>
@@ -431,11 +431,14 @@ function customerActions(customer) {
         <label>
           凭证图片{{ pointForm.delta > 0 ? '（下发必填）' : '' }}
           <span class="voucher-upload-row">
-            <label class="voucher-upload-button">
+            <label class="upload-button" :class="{ 'is-disabled': uploadingVoucher }">
               <ImagePlus :size="16" />{{ uploadingVoucher ? '上传中…' : (pointForm.voucherPath ? '重新上传' : '上传凭证') }}
-              <input type="file" accept="image/jpeg,image/png" hidden :disabled="uploadingVoucher" @change="uploadVoucher" />
+              <input type="file" accept="image/jpeg,image/png" :disabled="uploadingVoucher" @change="uploadVoucher" />
             </label>
-            <img v-if="pointForm.voucherPath" class="voucher-preview" :src="pointForm.voucherPath" alt="凭证预览" />
+            <span v-if="pointForm.voucherPath" class="voucher-preview-wrap">
+              <img class="voucher-preview" :src="pointForm.voucherPath" alt="凭证预览" />
+              <button type="button" class="voucher-remove" @click="pointForm.voucherPath = ''">移除</button>
+            </span>
           </span>
           <small>JPG 或 PNG，单张不超过 5 MB。下发积分（正数）必须上传凭证，如支付凭证截图。</small>
         </label>
