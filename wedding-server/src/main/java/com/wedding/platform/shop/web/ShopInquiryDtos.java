@@ -43,6 +43,8 @@ public final class ShopInquiryDtos {
 
     public record SubscribeResponse(boolean subscribed, String templateId) {}
 
+    public record SubscriptionResponse(boolean subscribed, String templateId) {}
+
     public record NotifyTemplateResponse(String templateId) {}
 
     public record NotifyConfigRequest(

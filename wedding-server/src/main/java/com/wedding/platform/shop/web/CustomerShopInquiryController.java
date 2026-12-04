@@ -45,6 +45,11 @@ public class CustomerShopInquiryController {
         return inquiries.detail(userId(jwt), id);
     }
 
+    @GetMapping("/shop/notify/subscription")
+    public ShopInquiryDtos.SubscriptionResponse subscription(@AuthenticationPrincipal Jwt jwt) {
+        return inquiries.subscriptionStatus(userId(jwt));
+    }
+
     @PostMapping("/shop/notify/subscribe")
     public ShopInquiryDtos.SubscribeResponse subscribe(
             @AuthenticationPrincipal Jwt jwt,

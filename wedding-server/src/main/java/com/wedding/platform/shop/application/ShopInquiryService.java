@@ -153,6 +153,40 @@ public class ShopInquiryService {
         return configs.findById(CONFIG_ID).map(WechatNotifyConfig::getTemplateId).orElse(null);
     }
 
+    /**
+     * 生成订阅页小程序码：scene 直接带当前绑定码，扫码直达订阅页自动登记，
+     * 绑定码轮换后旧码里的绑定码即失效。每次调用都按当前绑定码现生成，不缓存。
+     */
+    @Transactional
+    public byte[] notifyQrCode(long operatorId, String ip) {
+        WechatNotifyConfig config = configs.findById(CONFIG_ID).orElse(null);
+        String bindCode = config == null ? null : config.getBindCode();
+        if (!StringUtils.hasText(bindCode)) {
+            throw invalid("BIND_CODE_NOT_SET", "请先保存绑定码，再生成小程序码");
+        }
+        String scene = bindCode.trim();
+        if (scene.length() > 32 || !scene.chars().allMatch(ShopInquiryService::isSceneChar)) {
+            throw invalid("BIND_CODE_SCENE_INVALID", "绑定码只能用字母、数字和常用符号且不超过 32 位，请调整后保存");
+        }
+        // 小程序尚未正式发布，码按体验版生成，扫码打开体验版订阅页；正式发布后改回 release 重新生成即可
+        byte[] image = subscribeClient.getUnlimitedCode(scene, "pages/admin-notify/index", "trial");
+        if (image == null || image.length == 0) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "QRCODE_GENERATE_FAILED", "小程序码生成失败，请稍后重试");
+        }
+        audit.record(operatorId, "ADMIN", "SHOP", "GENERATE_NOTIFY_QRCODE", "WECHAT_NOTIFY_CONFIG", CONFIG_ID, null, ip);
+        return image;
+    }
+
+    @Transactional(readOnly = true)
+    public ShopInquiryDtos.SubscriptionResponse subscriptionStatus(long userId) {
+        return new ShopInquiryDtos.SubscriptionResponse(receivers.existsByUserId(userId), templateId());
+    }
+
+    private static boolean isSceneChar(int ch) {
+        // 微信 scene 允许：数字、大小写字母及 !#$&'()*+,/:;=?@-._~
+        return Character.isLetterOrDigit(ch) || "!#$&'()*+,/:;=?@-._~".indexOf(ch) >= 0;
+    }
+
     @Transactional
     public ShopInquiryDtos.SubscribeResponse subscribe(long userId, String bindCode) {
         WechatNotifyConfig config = configs.findById(CONFIG_ID)

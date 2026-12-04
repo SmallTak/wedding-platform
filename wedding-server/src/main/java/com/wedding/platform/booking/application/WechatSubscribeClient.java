@@ -91,6 +91,56 @@ public class WechatSubscribeClient {
         }
     }
 
+    /**
+     * 生成不限量小程序码（wxacode.getUnlimited）。scene 会作为页面参数 scene 传给目标页面，
+     * 最大 32 个可见字符。成功返回图片字节；失败（未配置、token 失败、微信报错）返回 null 并记日志。
+     */
+    public byte[] getUnlimitedCode(String scene, String page, String envVersion) {
+        if (!configured() || scene == null || scene.isBlank() || page == null || page.isBlank()) {
+            return null;
+        }
+        try {
+            String token = accessToken();
+            if (token == null) return null;
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("scene", scene);
+            body.put("page", page);
+            body.put("width", 430);
+            body.put("check_path", false);
+            if (envVersion != null && !envVersion.isBlank()) body.put("env_version", envVersion);
+            String json = mapper.writeValueAsString(body);
+            var response = client.send(
+                    HttpRequest.newBuilder(URI.create("https://api.weixin.qq.com/wxa/getwxacodeunlimit?access_token=" + enc(token)))
+                            .timeout(Duration.ofSeconds(15))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() != 200) {
+                log.warn("wxacode http status {}", response.statusCode());
+                return null;
+            }
+            String contentType = response.headers().firstValue("Content-Type").orElse("");
+            if (!contentType.contains("image")) {
+                var node = mapper.readTree(response.body());
+                int errcode = node.path("errcode").asInt(-1);
+                log.warn("wxacode failed errcode={} errmsg={}", errcode, node.path("errmsg").asText(""));
+                if (errcode == 40001 || errcode == 42001) {
+                    cachedToken = null;
+                    tokenExpiresAt = Instant.EPOCH;
+                }
+                return null;
+            }
+            return response.body();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            log.warn("wxacode error", e);
+            return null;
+        }
+    }
+
     private synchronized String accessToken() {
         if (cachedToken != null && Instant.now().isBefore(tokenExpiresAt)) return cachedToken;
         try {

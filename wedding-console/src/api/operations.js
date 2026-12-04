@@ -144,6 +144,9 @@ export const shopApi = {
   updateNotifyConfig(body) {
     return http.put('/admin/shop/notify-config', body)
   },
+  notifyQrCode() {
+    return http.get('/admin/shop/notify-qrcode', { responseType: 'blob' })
+  },
   notifyReceivers() {
     return http.get('/admin/shop/notify-receivers')
   },

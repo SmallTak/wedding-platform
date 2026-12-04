@@ -3,7 +3,10 @@ package com.wedding.platform.shop.web;
 import com.wedding.platform.shop.application.ShopInquiryService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -53,6 +56,25 @@ public class AdminShopInquiryController {
             HttpServletRequest servletRequest
     ) {
         return inquiries.updateNotifyConfig(userId(jwt), request, clientIp(servletRequest));
+    }
+
+    @GetMapping("/api/admin/shop/notify-qrcode")
+    public ResponseEntity<byte[]> notifyQrCode(
+            @AuthenticationPrincipal Jwt jwt,
+            HttpServletRequest servletRequest
+    ) {
+        byte[] image = inquiries.notifyQrCode(userId(jwt), clientIp(servletRequest));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(imageMediaType(image))
+                .body(image);
+    }
+
+    private MediaType imageMediaType(byte[] image) {
+        if (image.length >= 2 && (image[0] & 0xFF) == 0xFF && (image[1] & 0xFF) == 0xD8) {
+            return MediaType.IMAGE_JPEG;
+        }
+        return MediaType.IMAGE_PNG;
     }
 
     @GetMapping("/api/admin/shop/notify-receivers")
