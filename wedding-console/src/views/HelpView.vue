@@ -45,7 +45,7 @@ const videos = ref([
   {
     id: 'points',
     episode: '第四集',
-    title: '糖诗甄选商品与积分下发',
+    title: '糖诗甄选与积分下发',
     subtitle: '商品上下架 · 下发凭证',
     icon: Coins,
     color: '#7a4a5c',

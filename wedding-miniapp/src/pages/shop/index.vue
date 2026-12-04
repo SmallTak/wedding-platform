@@ -1,17 +1,29 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { request, media } from '../../lib/api'
 import { money } from '../../lib/cart'
-const products = ref([]), loading = ref(false), error = ref('')
+const products = ref([]), categories = ref([]), loading = ref(false), error = ref('')
 const loaded = ref(false)
+const activeCategory = ref(null)
+const visibleProducts = computed(() => activeCategory.value == null
+  ? products.value
+  : products.value.filter(product => product.categoryId === activeCategory.value))
 async function load() {
   loading.value = true; error.value = ''
-  try { products.value = await request('/public/shop/products'); loaded.value = true }
-  catch (e) { error.value = e.message }
+  try {
+    const [productResult, categoryResult] = await Promise.all([
+      request('/public/shop/products'),
+      request('/public/shop/categories').catch(() => []),
+    ])
+    products.value = productResult
+    categories.value = categoryResult
+    loaded.value = true
+  } catch (e) { error.value = e.message }
   finally { loading.value = false }
 }
 function openProduct(product) { uni.navigateTo({ url: `/pages/product/index?id=${product.id}` }) }
+function selectCategory(id) { activeCategory.value = id }
 // 只在首次进入时请求；从详情返回时页面实例保留，直接恢复原列表与滚动位置，不再重拉、不闪 loading
 onLoad(() => { if (!loaded.value) load() })
 </script>
@@ -20,22 +32,34 @@ onLoad(() => { if (!loaded.value) load() })
     <text class="eyebrow">TANGSHI SELECT</text>
     <text class="title">糖诗甄选</text>
     <text class="muted">彩妆产品，到店自取。</text>
+    <scroll-view v-if="categories.length" class="category-bar" scroll-x :show-scrollbar="false">
+      <view class="category-track">
+        <text class="category-item" :class="{ active: activeCategory === null }" @tap="selectCategory(null)">全部</text>
+        <text v-for="category in categories" :key="category.id" class="category-item" :class="{ active: activeCategory === category.id }" @tap="selectCategory(category.id)">{{ category.name }}</text>
+      </view>
+    </scroll-view>
     <view v-if="error" class="notice">{{ error }}<button class="link" @tap="load">重试</button></view>
     <view v-else-if="loading && !products.length" class="empty">正在读取糖诗甄选…</view>
-    <view v-else-if="!products.length" class="empty">暂时没有上架的彩妆</view>
-    <view v-for="product in products" :key="product.id" class="panel section product-card" @tap="openProduct(product)">
+    <view v-else-if="!visibleProducts.length" class="empty">{{ products.length ? '这个分类暂时没有商品' : '暂时没有上架的彩妆' }}</view>
+    <view v-for="product in visibleProducts" :key="product.id" class="panel section product-card" @tap="openProduct(product)">
       <image v-if="product.imagePath" class="product-image" :src="media(product.imagePath)" mode="aspectFill" />
       <text class="subtitle">{{ product.name }}</text>
       <text v-if="product.subtitle || product.summary" class="muted product-intro">{{ product.subtitle || product.summary }}</text>
       <view class="product-meta">
-        <text>¥{{ money(product.price) }} · 库存 {{ product.stock }}</text>
+        <text>¥{{ money(product.price) }}<text v-if="product.variants?.length"> 起</text> · 库存 {{ product.stock }}</text>
+        <text v-if="product.variants?.length" class="variant-count">{{ product.variants.length }} 个规格</text>
       </view>
     </view>
   </view>
 </template>
 <style scoped>
+.category-bar { margin: 24rpx -36rpx 4rpx; border-top: 1px solid #e4ddce; border-bottom: 1px solid #e4ddce; }
+.category-track { display: flex; gap: 8rpx; padding: 0 28rpx; white-space: nowrap; }
+.category-item { display: inline-block; padding: 20rpx 16rpx; font-size: 14px; color: #817d70; border-bottom: 3rpx solid transparent; }
+.category-item.active { color: #294e43; border-bottom-color: #bfa05a; }
 .product-card { padding-bottom: 24rpx; }
 .product-image { width: 100%; height: 420rpx; border-radius: 12rpx; margin-bottom: 16rpx; background: #edece2; }
 .product-intro { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .product-meta { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 12rpx; color: #817d70; font-size: 14px; }
+.variant-count { color: #294e43; }
 </style>

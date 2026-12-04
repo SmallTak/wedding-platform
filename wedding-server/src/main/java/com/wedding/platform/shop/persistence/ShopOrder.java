@@ -58,4 +58,7 @@ public class ShopOrder extends BaseBusinessEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "notify_status", nullable = false, length = 32)
     private NotifyStatus notifyStatus = NotifyStatus.SKIPPED;
+
+    @Column(name = "stock_deducted_at")
+    private Instant stockDeductedAt;
 }

@@ -18,6 +18,7 @@ public final class ShopInquiryDtos {
 
     public record CartItemRequest(
             @NotNull @Positive Long productId,
+            @Positive Long variantId,
             @NotNull @Min(1) @Max(99) Integer quantity
     ) {}
 
@@ -26,7 +27,8 @@ public final class ShopInquiryDtos {
     ) {}
 
     public record ItemSnapshot(
-            Long productId, String productName, String imagePath, @JsonAlias("pointsPrice") BigDecimal price, int quantity, BigDecimal subtotal
+            Long productId, String productName, String imagePath, @JsonAlias("pointsPrice") BigDecimal price, int quantity, BigDecimal subtotal,
+            Long variantId, String variantName
     ) {}
 
     public record InquiryResponse(

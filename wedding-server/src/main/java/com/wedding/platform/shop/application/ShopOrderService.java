@@ -14,6 +14,8 @@ import com.wedding.platform.shop.persistence.ShopOrder;
 import com.wedding.platform.shop.persistence.ShopOrderRepository;
 import com.wedding.platform.shop.persistence.ShopProduct;
 import com.wedding.platform.shop.persistence.ShopProductRepository;
+import com.wedding.platform.shop.persistence.ShopProductVariant;
+import com.wedding.platform.shop.persistence.ShopProductVariantRepository;
 import com.wedding.platform.shop.persistence.WechatNotifyConfig;
 import com.wedding.platform.shop.persistence.WechatNotifyConfigRepository;
 import com.wedding.platform.shop.persistence.WechatNotifyReceiver;
@@ -59,6 +61,7 @@ public class ShopOrderService {
 
     private final ShopOrderRepository orders;
     private final ShopProductRepository products;
+    private final ShopProductVariantRepository variants;
     private final SystemUserRepository users;
     private final CustomerProfileRepository profiles;
     private final WechatIdentityRepository identities;
@@ -74,6 +77,7 @@ public class ShopOrderService {
     private final AuditLogService audit;
 
     public ShopOrderService(ShopOrderRepository orders, ShopProductRepository products,
+                            ShopProductVariantRepository variants,
                             SystemUserRepository users, CustomerProfileRepository profiles,
                             WechatIdentityRepository identities, WechatNotifyConfigRepository notifyConfigs,
                             WechatNotifyReceiverRepository receivers, PointAccountRepository accounts,
@@ -82,6 +86,7 @@ public class ShopOrderService {
                             ShopPayConfigService payConfig, ObjectMapper mapper, AuditLogService audit) {
         this.orders = orders;
         this.products = products;
+        this.variants = variants;
         this.users = users;
         this.profiles = profiles;
         this.identities = identities;
@@ -100,26 +105,58 @@ public class ShopOrderService {
     @Transactional
     public ShopOrderDtos.OrderResponse create(long userId, ShopOrderDtos.CreateOrderRequest request) {
         customer(userId);
-        Map<Long, Integer> merged = new LinkedHashMap<>();
+        Map<String, ShopInquiryDtos.CartItemRequest> mergedItems = new LinkedHashMap<>();
+        Map<String, Integer> merged = new LinkedHashMap<>();
         for (ShopInquiryDtos.CartItemRequest item : request.items()) {
-            merged.merge(item.productId(), item.quantity(), Integer::sum);
+            String key = item.productId() + ":" + (item.variantId() == null ? "" : item.variantId());
+            merged.merge(key, item.quantity(), Integer::sum);
+            mergedItems.put(key, item);
         }
         if (merged.isEmpty()) throw invalid("CART_EMPTY", "购物车是空的");
         List<ShopInquiryDtos.ItemSnapshot> snapshots = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
         int count = 0;
-        for (Map.Entry<Long, Integer> entry : merged.entrySet()) {
+        for (Map.Entry<String, Integer> entry : merged.entrySet()) {
             int quantity = entry.getValue();
             if (quantity < 1 || quantity > 99) throw invalid("CART_QUANTITY_INVALID", "单件商品数量需在 1 到 99 之间");
-            ShopProduct product = products.findById(entry.getKey())
-                    .filter(item -> !Boolean.TRUE.equals(item.getDeleted()) && "ACTIVE".equals(item.getStatus()))
+            ShopInquiryDtos.CartItemRequest item = mergedItems.get(entry.getKey());
+            ShopProduct product = products.findById(item.productId())
+                    .filter(found -> !Boolean.TRUE.equals(found.getDeleted()) && "ACTIVE".equals(found.getStatus()))
                     .orElseThrow(() -> invalid("PRODUCT_UNAVAILABLE", "有商品已下架，请刷新购物车"));
-            BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(quantity));
+            List<ShopProductVariant> productVariants = variants
+                    .findAllByProductIdAndDeletedFalseOrderBySortOrderAscIdAsc(product.getId());
+            BigDecimal unitPrice;
+            Long variantId = null;
+            String variantName = null;
+            if (!productVariants.isEmpty()) {
+                if (item.variantId() == null) {
+                    throw invalid("PRODUCT_VARIANT_REQUIRED", "「" + product.getName() + "」需要先选规格");
+                }
+                ShopProductVariant variant = productVariants.stream()
+                        .filter(found -> found.getId().equals(item.variantId()) && "ACTIVE".equals(found.getStatus()))
+                        .findFirst()
+                        .orElseThrow(() -> invalid("PRODUCT_VARIANT_UNAVAILABLE", "所选规格已下架，请重新选择"));
+                if (variant.getStock() < quantity) {
+                    throw invalid("PRODUCT_STOCK_INSUFFICIENT", "「" + product.getName() + " " + variant.getName() + "」库存不足");
+                }
+                unitPrice = variant.getPrice();
+                variantId = variant.getId();
+                variantName = variant.getName();
+            } else {
+                if (item.variantId() != null) {
+                    throw invalid("PRODUCT_VARIANT_UNAVAILABLE", "所选规格不存在，请刷新购物车");
+                }
+                if (product.getStock() < quantity) {
+                    throw invalid("PRODUCT_STOCK_INSUFFICIENT", "「" + product.getName() + "」库存不足");
+                }
+                unitPrice = product.getPrice();
+            }
+            BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
             total = total.add(subtotal);
             count += quantity;
             snapshots.add(new ShopInquiryDtos.ItemSnapshot(
                     product.getId(), product.getName(), product.getImagePath(),
-                    product.getPrice(), quantity, subtotal));
+                    unitPrice, quantity, subtotal, variantId, variantName));
         }
         if (total.compareTo(BigDecimal.ZERO) <= 0) throw invalid("ORDER_AMOUNT_INVALID", "订单金额不正确");
         ShopOrder order = new ShopOrder();
@@ -251,6 +288,9 @@ public class ShopOrderService {
         if (!allowed) {
             throw invalid("ORDER_STATUS_INVALID", "当前状态不能这样修改");
         }
+        if (target == ShopOrder.Status.CANCELLED && order.getStatus() == ShopOrder.Status.PAID) {
+            restoreStock(order);
+        }
         order.setStatus(target);
         order.setUpdatedBy(operatorId);
         orders.saveAndFlush(order);
@@ -284,6 +324,7 @@ public class ShopOrderService {
         order.setTransactionId(transactionId);
         order.setPaidAt(paidAt);
         order.setStatus(ShopOrder.Status.PAID);
+        deductStock(order);
         awardPoints(order);
         audit.record(null, "SYSTEM", "SHOP", "ORDER_PAID", "SHOP_ORDER", order.getId(), order.getOrderNo(), null);
         notifyPaid(order);
@@ -354,6 +395,54 @@ public class ShopOrderService {
             log.warn("notify paid order {} failed", order.getId(), e);
             order.setNotifyStatus(ShopOrder.NotifyStatus.FAILED);
         }
+    }
+
+    /** 支付成功扣库存：按订单快照逐项扣减，同一订单只扣一次；竞态下库存不够时扣到 0 并记录，不阻塞已支付确认。 */
+    private void deductStock(ShopOrder order) {
+        if (order.getStockDeductedAt() != null) return;
+        for (ShopInquiryDtos.ItemSnapshot item : readItems(order.getItemsJson())) {
+            if (item.variantId() != null) {
+                variants.lock(item.variantId()).ifPresent(variant -> {
+                    int next = variant.getStock() - item.quantity();
+                    if (next < 0) {
+                        log.warn("variant {} stock insufficient on paid order {}, deduct to zero", variant.getId(), order.getOrderNo());
+                        next = 0;
+                    }
+                    variant.setStock(next);
+                    variants.save(variant);
+                });
+            } else {
+                products.lock(item.productId()).ifPresent(product -> {
+                    int next = product.getStock() - item.quantity();
+                    if (next < 0) {
+                        log.warn("product {} stock insufficient on paid order {}, deduct to zero", product.getId(), order.getOrderNo());
+                        next = 0;
+                    }
+                    product.setStock(next);
+                    products.save(product);
+                });
+            }
+        }
+        order.setStockDeductedAt(Instant.now());
+    }
+
+    /** 已支付订单被取消时回补库存（与 deductStock 对称，只回补一次）。 */
+    private void restoreStock(ShopOrder order) {
+        if (order.getStockDeductedAt() == null) return;
+        for (ShopInquiryDtos.ItemSnapshot item : readItems(order.getItemsJson())) {
+            if (item.variantId() != null) {
+                variants.lock(item.variantId()).ifPresent(variant -> {
+                    variant.setStock(variant.getStock() + item.quantity());
+                    variants.save(variant);
+                });
+            } else {
+                products.lock(item.productId()).ifPresent(product -> {
+                    product.setStock(product.getStock() + item.quantity());
+                    products.save(product);
+                });
+            }
+        }
+        order.setStockDeductedAt(null);
     }
 
     private ShopOrder lockOwned(long userId, long id) {

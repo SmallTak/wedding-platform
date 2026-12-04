@@ -97,7 +97,7 @@ public class ShopInquiryService {
             count += quantity;
             snapshots.add(new ShopInquiryDtos.ItemSnapshot(
                     product.getId(), product.getName(), product.getImagePath(),
-                    product.getPrice(), quantity, subtotal));
+                    product.getPrice(), quantity, subtotal, null, null));
         }
         ShopCartInquiry inquiry = new ShopCartInquiry();
         inquiry.setOrderNo(orderNo());

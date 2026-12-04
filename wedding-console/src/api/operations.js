@@ -109,6 +109,21 @@ export const shopApi = {
   remove(id, version) {
     return http.delete(`/admin/shop/products/${id}`, { params: { version } })
   },
+  updateProductStatus(id, body) {
+    return http.put(`/admin/shop/products/${id}/status`, body)
+  },
+  categories() {
+    return http.get('/admin/shop/categories')
+  },
+  createCategory(body) {
+    return http.post('/admin/shop/categories', body)
+  },
+  updateCategory(id, body) {
+    return http.put(`/admin/shop/categories/${id}`, body)
+  },
+  removeCategory(id, version) {
+    return http.delete(`/admin/shop/categories/${id}`, { params: { version } })
+  },
   upload(file) {
     const body = new FormData()
     body.append('file', file)

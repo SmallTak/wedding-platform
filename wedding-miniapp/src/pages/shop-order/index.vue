@@ -93,11 +93,12 @@ onShow(load)
         </view>
       </view>
 
-      <view v-for="item in order.items" :key="item.productId" class="panel cart-row">
+      <view v-for="item in order.items" :key="item.productId + '-' + (item.variantId || '')" class="panel cart-row">
         <image v-if="item.imagePath" class="cart-image" :src="media(item.imagePath)" mode="aspectFill" />
         <view v-else class="cart-image cart-image-empty">糖</view>
         <view class="cart-copy">
           <text class="subtitle cart-name">{{ item.productName }}</text>
+          <text v-if="item.variantName" class="muted variant-name">{{ item.variantName }}</text>
           <text class="muted">¥{{ money(item.price) }} × {{ item.quantity }} · 小计 ¥{{ money(item.subtotal) }}</text>
         </view>
       </view>
@@ -118,6 +119,7 @@ onShow(load)
 .cart-image-empty { display: flex; align-items: center; justify-content: center; color: #294e43; font-family: serif; }
 .cart-copy { flex: 1; min-width: 0; }
 .cart-name { margin-top: 0; }
+.variant-name { display: block; margin-top: 4rpx; }
 .phone { color: #294e43; }
 .pay-btn { margin-top: 32rpx; }
 .cancel-btn { margin-top: 16rpx; }

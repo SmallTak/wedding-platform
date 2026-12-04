@@ -39,20 +39,29 @@ export function money(value) {
   return (Number(value) || 0).toFixed(2)
 }
 
-export function addToCart(product, quantity = 1) {
+function sameItem(entry, productId, variantId) {
+  return entry.productId === productId && (entry.variantId || null) === (variantId || null)
+}
+
+export function addToCart(product, quantity = 1, variant = null) {
   if (!product?.id) return false
-  const existing = cart.items.find(item => item.productId === product.id)
+  const variantId = variant?.id || null
+  const price = variant ? variant.price : product.price
+  const existing = cart.items.find(item => sameItem(item, product.id, variantId))
   if (existing) {
     existing.quantity = Math.min(99, existing.quantity + quantity)
-    existing.price = product.price
+    existing.price = price
     existing.name = product.name
+    existing.variantName = variant?.name || existing.variantName || ''
     existing.imagePath = product.imagePath || existing.imagePath
   } else {
     cart.items.push({
       productId: product.id,
+      variantId,
+      variantName: variant?.name || '',
       name: product.name,
       imagePath: product.imagePath || (product.imagePaths?.[0] || ''),
-      price: product.price,
+      price,
       quantity: Math.min(99, Math.max(1, quantity)),
     })
   }
@@ -61,19 +70,19 @@ export function addToCart(product, quantity = 1) {
   return true
 }
 
-export function setCartQuantity(productId, quantity) {
-  const item = cart.items.find(entry => entry.productId === productId)
+export function setCartQuantity(productId, quantity, variantId = null) {
+  const item = cart.items.find(entry => sameItem(entry, productId, variantId))
   if (!item) return
   if (quantity < 1) {
-    cart.items = cart.items.filter(entry => entry.productId !== productId)
+    cart.items = cart.items.filter(entry => !sameItem(entry, productId, variantId))
   } else {
     item.quantity = Math.min(99, quantity)
   }
   persist()
 }
 
-export function removeFromCart(productId) {
-  cart.items = cart.items.filter(entry => entry.productId !== productId)
+export function removeFromCart(productId, variantId = null) {
+  cart.items = cart.items.filter(entry => !sameItem(entry, productId, variantId))
   persist()
 }
 

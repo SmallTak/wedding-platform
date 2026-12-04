@@ -65,7 +65,7 @@ async function submit() {
       </div>
       <div class="login-visual-caption">
         <span>运营工作台</span>
-        <strong>作品、评价和糖诗甄选商品，都在这里打理。</strong>
+        <strong>作品、评价和糖诗甄选，都在这里打理。</strong>
       </div>
     </section>
     <section class="login-panel" aria-labelledby="login-title">

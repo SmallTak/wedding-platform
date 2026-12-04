@@ -49,6 +49,52 @@ public class AdminShopController {
         return shop.listAdmin();
     }
 
+    @GetMapping("/api/admin/shop/categories")
+    public List<ShopDtos.CategoryResponse> categories() {
+        return shop.listAdminCategories();
+    }
+
+    @PostMapping("/api/admin/shop/categories")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ShopDtos.CategoryResponse createCategory(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ShopDtos.CategoryRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return shop.createCategory(userId(jwt), request, clientIp(servletRequest));
+    }
+
+    @PutMapping("/api/admin/shop/categories/{id}")
+    public ShopDtos.CategoryResponse updateCategory(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id,
+            @Valid @RequestBody ShopDtos.CategoryRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return shop.updateCategory(userId(jwt), id, request, clientIp(servletRequest));
+    }
+
+    @DeleteMapping("/api/admin/shop/categories/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCategory(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id,
+            @RequestParam long version,
+            HttpServletRequest servletRequest
+    ) {
+        shop.deleteCategory(userId(jwt), id, version, clientIp(servletRequest));
+    }
+
+    @PutMapping("/api/admin/shop/products/{id}/status")
+    public ShopDtos.ProductResponse updateProductStatus(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id,
+            @Valid @RequestBody ShopDtos.ProductStatusRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return shop.updateStatus(userId(jwt), id, request, clientIp(servletRequest));
+    }
+
     @PostMapping("/api/admin/shop/products")
     @ResponseStatus(HttpStatus.CREATED)
     public ShopDtos.ProductResponse create(

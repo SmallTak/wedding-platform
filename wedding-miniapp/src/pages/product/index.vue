@@ -8,6 +8,7 @@ const product = ref(null)
 const loading = ref(false)
 const error = ref('')
 const busy = ref(false)
+const selectedVariantId = ref(null)
 let productId = ''
 
 const images = computed(() => {
@@ -16,6 +17,19 @@ const images = computed(() => {
   if (item.imagePaths?.length) return item.imagePaths
   return item.imagePath ? [item.imagePath] : []
 })
+const detailImages = computed(() => product.value?.detailImagePaths || [])
+const variants = computed(() => product.value?.variants || [])
+const selectedVariant = computed(() => {
+  if (!variants.value.length) return null
+  const picked = variants.value.find(variant => variant.id === selectedVariantId.value)
+  if (picked) return picked
+  return variants.value.find(variant => variant.status === 'ACTIVE' && variant.stock > 0)
+    || variants.value.find(variant => variant.status === 'ACTIVE')
+    || variants.value[0]
+})
+const currentPrice = computed(() => selectedVariant.value ? selectedVariant.value.price : product.value?.price)
+const currentStock = computed(() => selectedVariant.value ? selectedVariant.value.stock : (product.value?.stock ?? 0))
+const soldOut = computed(() => !product.value || currentStock.value < 1)
 
 async function load() {
   if (!productId) return
@@ -30,6 +44,22 @@ function preview(index) {
   const urls = images.value.map(path => media(path)).filter(Boolean)
   if (!urls.length) return
   uni.previewImage({ current: urls[index] || urls[0], urls })
+}
+
+function previewDetail(index) {
+  const urls = detailImages.value.map(path => media(path)).filter(Boolean)
+  if (!urls.length) return
+  uni.previewImage({ current: urls[index] || urls[0], urls })
+}
+
+function selectVariant(variant) {
+  if (variant.status !== 'ACTIVE' || variant.stock < 1) return
+  selectedVariantId.value = variant.id
+}
+
+function addCurrentToCart() {
+  if (soldOut.value) return
+  addToCart(product.value, 1, selectedVariant.value)
 }
 
 // 支付前请求一次订阅授权，支付成功后才能收到订单通知；拒绝也不影响支付。
@@ -48,14 +78,14 @@ async function requestSubscribeAuth() {
 }
 
 async function buyNow() {
-  if (busy.value || !product.value || product.value.stock < 1) return
+  if (busy.value || soldOut.value) return
   busy.value = true
   let order = null
   try {
     await ensureLogin()
     await requestSubscribeAuth()
     order = await request('/customer/shop/orders', 'POST', {
-      items: [{ productId: product.value.id, quantity: 1 }],
+      items: [{ productId: product.value.id, variantId: selectedVariant.value?.id || null, quantity: 1 }],
     }, true)
     await payShopOrder(order.id)
     uni.showModal({
@@ -100,12 +130,32 @@ onShareAppMessage(() => ({
       <text v-if="product.subtitle" class="eyebrow">{{ product.subtitle }}</text>
       <text class="title">{{ product.name }}</text>
       <view class="price-row">
-        <text class="amount">¥{{ money(product.price) }}</text>
-        <text class="muted stock">库存 {{ product.stock }}</text>
+        <text class="amount">¥{{ money(currentPrice) }}</text>
+        <text class="muted stock">库存 {{ currentStock }}</text>
       </view>
       <text class="muted">可加入购物车或立即支付，微信支付成功后按金额赠送积分。</text>
 
-      <view v-if="product.specification" class="detail-line"><text>规格</text><text>{{ product.specification }}</text></view>
+      <view v-if="variants.length" class="variant-block">
+        <text class="variant-label">规格</text>
+        <view class="variant-list">
+          <text
+            v-for="variant in variants"
+            :key="variant.id"
+            class="variant-chip"
+            :class="{ selected: selectedVariant?.id === variant.id, disabled: variant.status !== 'ACTIVE' || variant.stock < 1 }"
+            @tap="selectVariant(variant)"
+          >{{ variant.name }}</text>
+        </view>
+      </view>
+
+      <view class="params-block">
+        <text class="subtitle">商品参数</text>
+        <view v-if="product.categoryName" class="detail-line"><text>分类</text><text>{{ product.categoryName }}</text></view>
+        <view v-if="selectedVariant" class="detail-line"><text>规格</text><text>{{ selectedVariant.name }}</text></view>
+        <view v-else-if="product.specification" class="detail-line"><text>规格</text><text>{{ product.specification }}</text></view>
+        <view class="detail-line"><text>库存</text><text>{{ currentStock }}</text></view>
+      </view>
+
       <view v-if="product.summary" class="block">
         <text class="subtitle">简介</text>
         <text class="terms">{{ product.summary }}</text>
@@ -118,16 +168,20 @@ onShareAppMessage(() => ({
         <text class="subtitle">使用说明</text>
         <text class="terms">{{ product.usageNote }}</text>
       </view>
+
+      <view v-if="detailImages.length" class="detail-gallery">
+        <image v-for="(path, index) in detailImages" :key="path" class="detail-image" :src="media(path)" mode="widthFix" @tap="previewDetail(index)" />
+      </view>
     </template>
 
     <view v-if="product" class="buybar">
       <view>
-        <text class="buy-points">¥{{ money(product.price) }}</text>
+        <text class="buy-points">¥{{ money(currentPrice) }}</text>
         <text class="muted small">微信支付</text>
       </view>
       <view class="buy-actions">
-        <button class="secondary add-cart" :disabled="busy || product.stock < 1" @tap="addToCart(product)">{{ product.stock < 1 ? '暂无库存' : '加购物车' }}</button>
-        <button class="primary buy-now" :disabled="busy || product.stock < 1" :loading="busy" @tap="buyNow">立即支付</button>
+        <button class="secondary add-cart" :disabled="busy || soldOut" @tap="addCurrentToCart">{{ soldOut ? '暂无库存' : '加购物车' }}</button>
+        <button class="primary buy-now" :disabled="busy || soldOut" :loading="busy" @tap="buyNow">立即支付</button>
       </view>
     </view>
   </view>
@@ -141,8 +195,18 @@ onShareAppMessage(() => ({
 .price-row .amount { line-height: 1; }
 .price-unit { color: #294e43; font-size: 14px; }
 .stock { margin-left: auto; }
+.variant-block { margin-top: 28rpx; }
+.variant-label { display: block; color: #294e43; font-size: 14px; margin-bottom: 12rpx; }
+.variant-list { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.variant-chip { padding: 12rpx 22rpx; border: 1px solid #d8d0ba; border-radius: 999rpx; font-size: 13px; color: #4c463c; background: #fffef9; }
+.variant-chip.selected { border-color: #294e43; color: #294e43; background: #eef3ec; font-weight: 600; }
+.variant-chip.disabled { color: #b7b2a6; border-color: #e7e2d6; background: #f6f3ea; text-decoration: line-through; }
+.params-block { margin-top: 32rpx; }
+.params-block .subtitle { margin-bottom: 8rpx; }
 .block { margin-top: 36rpx; }
 .block .subtitle { margin-bottom: 8rpx; }
+.detail-gallery { margin: 36rpx -36rpx 0; }
+.detail-image { width: 100%; display: block; }
 .buybar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between; gap: 24rpx;

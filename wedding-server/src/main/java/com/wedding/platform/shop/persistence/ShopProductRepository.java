@@ -18,4 +18,10 @@ public interface ShopProductRepository extends JpaRepository<ShopProduct, Long> 
     List<ShopProduct> findAllByDeletedFalseOrderBySortOrderAscIdAsc();
 
     List<ShopProduct> findAllByStatusAndDeletedFalseOrderBySortOrderAscIdAsc(String status);
+
+    List<ShopProduct> findAllByStatusAndCategoryIdAndDeletedFalseOrderBySortOrderAscIdAsc(String status, Long categoryId);
+
+    List<ShopProduct> findAllByCategoryIdAndDeletedFalse(Long categoryId);
+
+    long countByCategoryIdAndDeletedFalse(Long categoryId);
 }

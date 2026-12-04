@@ -29,4 +29,8 @@ public class ShopProductImage {
 
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
+
+    /** MAIN 主图轮播 / DETAIL 详情长图 */
+    @Column(name = "image_type", nullable = false, length = 16)
+    private String imageType = "MAIN";
 }

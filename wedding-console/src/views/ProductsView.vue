@@ -12,7 +12,13 @@ const tab = ref('products')
 const loading = ref(false)
 const saving = ref(false)
 const products = ref([])
+const categories = ref([])
 const redemptions = ref([])
+const categoryDialogVisible = ref(false)
+const editingCategoryId = ref(null)
+const categoryForm = reactive({ version: null, name: '', sortOrder: 0, status: 'ACTIVE' })
+const statusFilter = ref('')
+const categoryFilter = ref('')
 const dialogVisible = ref(false)
 const editingId = ref(null)
 const emptyForm = () => ({
@@ -24,6 +30,9 @@ const emptyForm = () => ({
   specification: '',
   usageNote: '',
   imagePaths: [],
+  detailImagePaths: [],
+  categoryId: null,
+  variants: [],
   price: 1,
   stock: 0,
   sortOrder: 0,
@@ -38,11 +47,13 @@ const productPage = ref(1)
 const redemptionPage = ref(1)
 const filteredProducts = computed(() => {
   const keyword = query.value.trim().toLowerCase()
-  if (!keyword) return products.value
-  return products.value.filter((product) =>
-    [product.name, product.subtitle, product.summary].filter(Boolean)
-      .some((value) => value.toLowerCase().includes(keyword)),
-  )
+  return products.value.filter((product) => {
+    if (statusFilter.value && product.status !== statusFilter.value) return false
+    if (categoryFilter.value && product.categoryId !== categoryFilter.value) return false
+    if (!keyword) return true
+    return [product.name, product.subtitle, product.summary, product.categoryName].filter(Boolean)
+      .some((value) => value.toLowerCase().includes(keyword))
+  })
 })
 const pagedProducts = computed(() =>
   filteredProducts.value.slice((productPage.value - 1) * PAGE_SIZE, productPage.value * PAGE_SIZE),
@@ -64,8 +75,9 @@ onMounted(load)
 async function load() {
   loading.value = true
   try {
-    const [productResult, redemptionResult] = await Promise.all([shopApi.products(), shopApi.redemptions()])
+    const [productResult, categoryResult, redemptionResult] = await Promise.all([shopApi.products(), shopApi.categories(), shopApi.redemptions()])
     products.value = productResult.data
+    categories.value = categoryResult.data
     redemptions.value = redemptionResult.data
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '商品加载失败'))
@@ -83,7 +95,87 @@ function openCreate() {
   editingId.value = null
   Object.assign(form, emptyForm())
   form.imagePaths = []
+  form.detailImagePaths = []
+  form.variants = []
+  form.categoryId = categories.value[0]?.id ?? null
   dialogVisible.value = true
+}
+
+function detailGalleryOf(product) {
+  return product.detailImagePaths || []
+}
+
+function openCreateCategory() {
+  editingCategoryId.value = null
+  Object.assign(categoryForm, { version: null, name: '', sortOrder: categories.value.length, status: 'ACTIVE' })
+  categoryDialogVisible.value = true
+}
+
+function openEditCategory(category) {
+  editingCategoryId.value = category.id
+  Object.assign(categoryForm, { version: category.version, name: category.name, sortOrder: category.sortOrder, status: category.status })
+  categoryDialogVisible.value = true
+}
+
+async function saveCategory() {
+  if (!categoryForm.name.trim()) {
+    ElMessage.warning('请填写分类名称')
+    return
+  }
+  saving.value = true
+  const payload = { name: categoryForm.name.trim(), sortOrder: categoryForm.sortOrder, status: categoryForm.status }
+  try {
+    if (editingCategoryId.value) {
+      payload.version = categoryForm.version
+      await shopApi.updateCategory(editingCategoryId.value, payload)
+    } else await shopApi.createCategory(payload)
+    categoryDialogVisible.value = false
+    ElMessage.success(editingCategoryId.value ? '分类已更新' : '分类已创建')
+    await load()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '分类保存失败'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeCategory(category) {
+  try {
+    await ElMessageBox.confirm(`确认删除分类「${category.name}」？该分类下的商品会自动移到其他分类。`, '删除分类', { type: 'warning' })
+  } catch { return }
+  try {
+    await shopApi.removeCategory(category.id, category.version)
+    ElMessage.success('分类已删除')
+    await load()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '分类删除失败'))
+  }
+}
+
+function categoryActions(category) {
+  return [
+    { key: 'edit', label: '编辑', icon: Pencil, primary: true, onClick: () => openEditCategory(category) },
+    { key: 'delete', label: '删除', icon: Trash2, danger: true, onClick: () => removeCategory(category) },
+  ]
+}
+
+function addVariant() {
+  form.variants.push({ id: null, name: '', price: form.price || 1, stock: 0, sortOrder: form.variants.length, status: 'ACTIVE' })
+}
+
+function removeVariant(index) {
+  form.variants.splice(index, 1)
+}
+
+async function toggleStatus(product) {
+  const target = product.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
+  try {
+    await shopApi.updateProductStatus(product.id, { status: target, version: product.version })
+    ElMessage.success(target === 'ACTIVE' ? '商品已上架' : '商品已下架')
+    await load()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '上下架失败'))
+  }
 }
 
 function openEdit(product) {
@@ -101,8 +193,11 @@ function openEdit(product) {
     stock: product.stock,
     sortOrder: product.sortOrder,
     status: product.status,
+    categoryId: product.categoryId ?? null,
   })
   form.imagePaths = [...galleryOf(product)]
+  form.detailImagePaths = [...detailGalleryOf(product)]
+  form.variants = (product.variants || []).map((variant) => ({ ...variant }))
   dialogVisible.value = true
 }
 
@@ -138,9 +233,55 @@ async function uploadImages(event) {
   }
 }
 
+async function uploadDetailImages(event) {
+  const files = [...(event.target.files || [])]
+  event.target.value = ''
+  const room = 12 - form.detailImagePaths.length
+  if (!files.length || room <= 0) {
+    if (room <= 0) ElMessage.warning('详情图片最多 12 张')
+    return
+  }
+  const accepted = files.slice(0, room)
+  if (files.length > room) ElMessage.warning('详情图片最多 12 张，多出的没有上传')
+  saving.value = true
+  try {
+    for (const file of accepted) {
+      const { data } = await shopApi.upload(file)
+      if (data.path && !form.detailImagePaths.includes(data.path)) form.detailImagePaths.push(data.path)
+    }
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '图片上传失败'))
+  } finally {
+    saving.value = false
+  }
+}
+
+function moveDetailImage(index, step) {
+  const next = index + step
+  if (next < 0 || next >= form.detailImagePaths.length) return
+  const paths = [...form.detailImagePaths]
+  const [item] = paths.splice(index, 1)
+  paths.splice(next, 0, item)
+  form.detailImagePaths = paths
+}
+
 async function saveProduct() {
   if (!form.name.trim()) {
     ElMessage.warning('请填写商品名称')
+    return
+  }
+  const variants = form.variants
+    .filter((variant) => variant.name.trim())
+    .map((variant, index) => ({
+      id: variant.id || null,
+      name: variant.name.trim(),
+      price: variant.price,
+      stock: variant.stock,
+      sortOrder: variant.sortOrder ?? index,
+      status: variant.status || 'ACTIVE',
+    }))
+  if (form.variants.length && variants.length !== form.variants.length) {
+    ElMessage.warning('每个规格都要填写规格名')
     return
   }
   saving.value = true
@@ -153,8 +294,11 @@ async function saveProduct() {
     usageNote: form.usageNote.trim(),
     imagePath: form.imagePaths[0] || '',
     imagePaths: [...form.imagePaths],
-    price: form.price,
-    stock: form.stock,
+    detailImagePaths: [...form.detailImagePaths],
+    categoryId: form.categoryId,
+    variants,
+    price: variants.length ? Math.min(...variants.map((variant) => variant.price)) : form.price,
+    stock: variants.length ? variants.reduce((sum, variant) => sum + variant.stock, 0) : form.stock,
     sortOrder: form.sortOrder,
     status: form.status,
   }
@@ -212,6 +356,7 @@ async function cancel(order) {
 function productActions(product) {
   return [
     { key: 'edit', label: '编辑', icon: Pencil, primary: true, onClick: () => openEdit(product) },
+    { key: 'toggle', label: product.status === 'ACTIVE' ? '下架' : '上架', icon: Check, onClick: () => toggleStatus(product) },
     { key: 'delete', label: '删除', icon: Trash2, danger: true, onClick: () => removeProduct(product) },
   ]
 }
@@ -228,17 +373,27 @@ function redemptionActions(order) {
   <main class="dashboard-content management-content" v-loading="loading">
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
-        <h2 class="category-heading">糖诗甄选商品</h2>
+        <h2 class="category-heading">糖诗甄选</h2>
         <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索商品" @input="productPage = 1" @clear="productPage = 1" />
         <TableSearch v-else v-model="redemptionQuery" placeholder="搜索商品、客户或取货码" aria-label="搜索兑换单" @input="redemptionPage = 1" @clear="redemptionPage = 1" />
+        <template v-if="tab === 'products'">
+          <el-select v-model="categoryFilter" class="filter-select" placeholder="全部分类" clearable @change="productPage = 1">
+            <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
+          </el-select>
+          <el-select v-model="statusFilter" class="filter-select" placeholder="全部状态" clearable @change="productPage = 1">
+            <el-option label="上架" value="ACTIVE" />
+            <el-option label="下架" value="DISABLED" />
+          </el-select>
+        </template>
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" @click="load"><RefreshCw :size="17" /></button>
           <button v-if="tab === 'products'" class="primary-command compact-command" type="button" @click="openCreate"><Plus :size="17" />新建商品</button>
+          <button v-if="tab === 'categories'" class="primary-command compact-command" type="button" @click="openCreateCategory"><Plus :size="17" />新建分类</button>
         </div>
       </div>
       <el-tabs v-model="tab">
         <el-tab-pane label="商品" name="products">
-          <div class="management-table shop-management-table" role="table" aria-label="糖诗甄选商品">
+          <div class="management-table shop-management-table" role="table" aria-label="糖诗甄选">
             <div class="management-row management-table-head" role="row">
               <span>商品</span><span>价格</span><span>库存</span><span>排序</span><span>状态</span><span>操作</span>
             </div>
@@ -248,7 +403,7 @@ function redemptionActions(order) {
                 <span v-else class="collection-cover-placeholder"><Images :size="19" /></span>
                 <div>
                   <strong>{{ product.name }}</strong>
-                  <small>{{ product.subtitle || product.summary || '未写简介' }} · {{ galleryOf(product).length }} 张图片</small>
+                  <small>{{ product.categoryName || '未分类' }} · {{ product.subtitle || product.summary || '未写简介' }} · {{ galleryOf(product).length }} 张主图<template v-if="product.variants?.length"> · {{ product.variants.length }} 个规格</template></small>
                 </div>
               </div>
               <span data-label="价格">¥{{ Number(product.price || 0).toFixed(2) }}</span>
@@ -270,6 +425,21 @@ function redemptionActions(order) {
             :total="filteredProducts.length"
             @current-change="productPage = $event"
           />
+        </el-tab-pane>
+        <el-tab-pane label="分类" name="categories">
+          <div class="management-table category-management-table" role="table" aria-label="商品分类">
+            <div class="management-row management-table-head" role="row">
+              <span>分类</span><span>商品数</span><span>排序</span><span>状态</span><span>操作</span>
+            </div>
+            <article v-for="category in categories" :key="category.id" class="management-row" role="row">
+              <div class="primary-cell" data-label="分类"><strong>{{ category.name }}</strong></div>
+              <span data-label="商品数">{{ category.productCount }}</span>
+              <span data-label="排序">{{ category.sortOrder }}</span>
+              <span data-label="状态">{{ category.status === 'ACTIVE' ? '启用' : '停用' }}</span>
+              <RowActions :label="category.name" :actions="categoryActions(category)" />
+            </article>
+            <EmptyState v-if="!loading && !categories.length" text="暂无分类" />
+          </div>
         </el-tab-pane>
         <el-tab-pane label="兑换单" name="redemptions">
           <div class="management-table shop-management-table" role="table" aria-label="兑换单">
@@ -312,7 +482,12 @@ function redemptionActions(order) {
         <label>简介<el-input v-model="form.summary" type="textarea" :rows="3" maxlength="300" /><span class="field-count">{{ form.summary.length }} / 300</span></label>
         <label>详情<el-input v-model="form.description" type="textarea" :rows="5" maxlength="4000" /><span class="field-count">{{ form.description.length }} / 4000</span></label>
         <label>使用说明<el-input v-model="form.usageNote" type="textarea" :rows="3" maxlength="500" /><span class="field-count">{{ form.usageNote.length }} / 500</span></label>
-        <label>图片
+        <label>所属分类
+          <el-select v-model="form.categoryId" placeholder="选择分类" style="width: 100%">
+            <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
+          </el-select>
+        </label>
+        <label>主图（轮播）
           <input type="file" accept="image/jpeg,image/png" multiple :disabled="form.imagePaths.length >= 8" @change="uploadImages" />
           <small>JPG 或 PNG，单张不超过 5 MB，最多 8 张。第一张是封面，可调整顺序。</small>
         </label>
@@ -329,8 +504,40 @@ function redemptionActions(order) {
             </div>
           </div>
         </div>
-        <label>价格（元）<el-input-number v-model="form.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" /></label>
-        <label>库存<el-input-number v-model="form.stock" :min="0" :max="1000000" controls-position="right" /></label>
+        <label>详情图（长图区）
+          <input type="file" accept="image/jpeg,image/png" multiple :disabled="form.detailImagePaths.length >= 12" @change="uploadDetailImages" />
+          <small>详情页主图下方整幅展示，最多 12 张，可调整顺序。</small>
+        </label>
+        <div v-if="form.detailImagePaths.length" class="product-photos">
+          <div v-for="(path, index) in form.detailImagePaths" :key="path" class="product-photo">
+            <img :src="path" alt="" />
+            <div>
+              <strong>详情图 {{ index + 1 }}</strong>
+              <div class="product-photo-actions">
+                <button type="button" :disabled="index === 0" @click="moveDetailImage(index, -1)">上移</button>
+                <button type="button" :disabled="index === form.detailImagePaths.length - 1" @click="moveDetailImage(index, 1)">下移</button>
+                <button type="button" @click="form.detailImagePaths.splice(index, 1)">移除</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <fieldset class="variant-fieldset">
+          <legend>规格（可选，如色号 / 容量）</legend>
+          <p class="variant-hint">不填规格时用下方价格与库存；填了规格后，价格与库存以所选规格为准，列表显示最低价与总库存。</p>
+          <div v-for="(variant, index) in form.variants" :key="index" class="variant-row">
+            <el-input v-model="variant.name" maxlength="100" placeholder="规格名，如：自然色 N21 35g" />
+            <el-input-number v-model="variant.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" />
+            <el-input-number v-model="variant.stock" :min="0" :max="1000000" controls-position="right" />
+            <el-select v-model="variant.status" style="width: 92px">
+              <el-option label="上架" value="ACTIVE" />
+              <el-option label="下架" value="DISABLED" />
+            </el-select>
+            <button type="button" class="variant-remove" @click="removeVariant(index)">删除</button>
+          </div>
+          <button type="button" class="variant-add" @click="addVariant">＋ 添加规格</button>
+        </fieldset>
+        <label>价格（元）<el-input-number v-model="form.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" :disabled="form.variants.length > 0" /></label>
+        <label>库存<el-input-number v-model="form.stock" :min="0" :max="1000000" controls-position="right" :disabled="form.variants.length > 0" /></label>
         <label>排序<el-input-number v-model="form.sortOrder" :min="0" :max="999999" controls-position="right" /></label>
         <fieldset>
           <legend>上架状态</legend>
@@ -343,6 +550,24 @@ function redemptionActions(order) {
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" native-type="submit" form="product-form" :loading="saving">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="categoryDialogVisible" :title="editingCategoryId ? '编辑分类' : '新建分类'" width="440px" class="management-dialog">
+      <form id="category-form" class="dialog-form" @submit.prevent="saveCategory">
+        <label>名称<el-input v-model="categoryForm.name" maxlength="50" /><span class="field-count">{{ categoryForm.name.length }} / 50</span></label>
+        <label>排序<el-input-number v-model="categoryForm.sortOrder" :min="0" :max="999999" controls-position="right" /></label>
+        <fieldset>
+          <legend>状态</legend>
+          <el-radio-group v-model="categoryForm.status">
+            <el-radio-button value="ACTIVE">启用</el-radio-button>
+            <el-radio-button value="DISABLED">停用</el-radio-button>
+          </el-radio-group>
+        </fieldset>
+      </form>
+      <template #footer>
+        <el-button @click="categoryDialogVisible = false">取消</el-button>
+        <el-button type="primary" native-type="submit" form="category-form" :loading="saving">保存</el-button>
       </template>
     </el-dialog>
   </main>
@@ -362,4 +587,17 @@ function redemptionActions(order) {
 .product-photo-actions { display: flex; gap: 8px; margin-top: 4px; }
 .product-photo-actions button { border: 0; background: transparent; color: #294e43; padding: 0; cursor: pointer; }
 .product-photo-actions button:disabled { color: #b7b2a6; cursor: default; }
+.filter-select { width: 140px; flex-shrink: 0; }
+.category-management-table .management-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.4fr) 90px 90px 90px 150px;
+  gap: 12px;
+  align-items: center;
+}
+.variant-fieldset { border: 1px solid #e4ddce; border-radius: 8px; padding: 12px; margin: 4px 0 12px; }
+.variant-hint { margin: 0 0 10px; color: #817d70; font-size: 12px; }
+.variant-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.variant-row .el-input { flex: 1; min-width: 120px; }
+.variant-remove { border: 0; background: transparent; color: #b3543f; cursor: pointer; padding: 0; flex-shrink: 0; }
+.variant-add { border: 1px dashed #c9c2ae; background: transparent; color: #294e43; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
 </style>

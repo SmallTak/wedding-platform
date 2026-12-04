@@ -85,7 +85,7 @@ const router = createRouter({
           path: 'shop',
           name: 'shop',
           component: () => import('../views/ProductsView.vue'),
-          meta: { title: '糖诗甄选商品', permission: '/shop/products' },
+          meta: { title: '糖诗甄选', permission: '/shop/products' },
         },
         {
           path: 'shop-orders',

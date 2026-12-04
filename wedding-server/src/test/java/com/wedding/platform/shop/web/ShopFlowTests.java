@@ -161,6 +161,89 @@ class ShopFlowTests {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_IMAGE_INVALID"));
     }
 
+    @Test void categoryVariantsStockAndDeductionFlow() throws Exception {
+        String buyerToken = "Bearer " + accountNode("13900000883", "CUSTOMER").path("accessToken").asText();
+        var category = mapper.readTree(mvc.perform(post("/api/admin/shop/categories").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("name", "底妆", "sortOrder", 1, "status", "ACTIVE"))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long categoryId = category.path("id").asLong();
+        assertEquals(0, category.path("productCount").asLong());
+
+        var body = new LinkedHashMap<String, Object>();
+        body.put("name", "IORE粉底液");
+        body.put("categoryId", categoryId);
+        body.put("price", 119);
+        body.put("stock", 8);
+        body.put("sortOrder", 1);
+        body.put("status", "ACTIVE");
+        body.put("variants", List.of(
+                Map.of("name", "自然色 N21 35g", "price", 119, "stock", 5, "sortOrder", 0, "status", "ACTIVE"),
+                Map.of("name", "象牙白 N13 35g", "price", 129, "stock", 3, "sortOrder", 1, "status", "ACTIVE")));
+        var created = mapper.readTree(mvc.perform(post("/api/admin/shop/products").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long productId = created.path("id").asLong();
+        assertEquals("底妆", created.path("categoryName").asText());
+        assertEquals(2, created.path("variants").size());
+        assertEquals(119, created.path("price").asInt());
+        assertEquals(8, created.path("stock").asInt());
+        long variantId = created.path("variants").get(1).path("id").asLong();
+
+        var publicList = mapper.readTree(mvc.perform(get("/api/public/shop/products?categoryId=" + categoryId))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertNotNull(findOrNull(publicList, productId));
+
+        // 有规格必须选规格；库存不足拦截
+        mvc.perform(post("/api/customer/shop/orders").header("Authorization", buyerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("items", List.of(Map.of("productId", productId, "quantity", 1))))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_VARIANT_REQUIRED"));
+        mvc.perform(post("/api/customer/shop/orders").header("Authorization", buyerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("items", List.of(Map.of("productId", productId, "variantId", variantId, "quantity", 4))))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_STOCK_INSUFFICIENT"));
+
+        var order = mapper.readTree(mvc.perform(post("/api/customer/shop/orders").header("Authorization", buyerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("items", List.of(Map.of("productId", productId, "variantId", variantId, "quantity", 2))))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        assertEquals(258, order.path("totalAmount").asInt());
+        assertEquals("象牙白 N13 35g", order.path("items").get(0).path("variantName").asText());
+        long orderId = order.path("id").asLong();
+
+        mvc.perform(post("/api/admin/shop/orders/" + orderId + "/mark-paid").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAID"));
+        var afterPaid = findProduct(productId);
+        assertEquals(1, afterPaid.path("variants").get(1).path("stock").asInt());
+        assertEquals(6, afterPaid.path("stock").asInt());
+        // 重复确认收款被拒，库存不重复扣
+        mvc.perform(post("/api/admin/shop/orders/" + orderId + "/mark-paid").header("Authorization", adminToken))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ORDER_NOT_PAYABLE"));
+        assertEquals(1, findProduct(productId).path("variants").get(1).path("stock").asInt());
+
+        // 下架后小程序看不到、不能下单
+        mvc.perform(put("/api/admin/shop/products/" + productId + "/status").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("status", "DISABLED", "version", afterPaid.path("version").asLong()))))
+                .andExpect(status().isOk());
+        assertNull(findOrNull(mapper.readTree(mvc.perform(get("/api/public/shop/products")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()), productId));
+        mvc.perform(post("/api/customer/shop/orders").header("Authorization", buyerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("items", List.of(Map.of("productId", productId, "variantId", variantId, "quantity", 1))))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_UNAVAILABLE"));
+
+        // 删分类：商品自动移到其他分类
+        var categories = mapper.readTree(mvc.perform(get("/api/admin/shop/categories").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long categoryVersion = -1;
+        for (var node : categories) if (node.path("id").asLong() == categoryId) categoryVersion = node.path("version").asLong();
+        mvc.perform(delete("/api/admin/shop/categories/" + categoryId + "?version=" + categoryVersion)
+                .header("Authorization", adminToken)).andExpect(status().isNoContent());
+        assertNotEquals(categoryId, findProduct(productId).path("categoryId").asLong());
+    }
+
     private String image(String id) {
         return "/api/public/media/assets/2026/12/" + id + ".jpg";
     }
