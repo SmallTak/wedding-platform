@@ -8,15 +8,22 @@ import com.wechat.pay.java.service.payments.model.Transaction;
 import com.wechat.pay.java.service.refund.RefundService;
 import com.wechat.pay.java.service.refund.model.*;
 import com.wedding.platform.platform.web.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import java.nio.file.*;
 import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Supplier;
 
 @Component
 public class WechatPaymentGateway implements PaymentGateway {
+    private static final Logger log = LoggerFactory.getLogger(WechatPaymentGateway.class);
+    // 微信 time_expire 只认 RFC3339 秒级格式（如 2026-12-04T14:30:00+08:00），带小数秒会被 PARAM_ERROR 拒单
+    private static final DateTimeFormatter TIME_EXPIRE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
     private final WechatProperties properties;
     private volatile Clients clients;
     public WechatPaymentGateway(WechatProperties properties) { this.properties = properties; }
@@ -52,7 +59,8 @@ public class WechatPaymentGateway implements PaymentGateway {
             PrepayRequest request = new PrepayRequest();
             request.setAppid(properties.getAppId()); request.setMchid(properties.getMerchantId());
             request.setDescription(description); request.setOutTradeNo(no);
-            request.setNotifyUrl(callback("payment")); request.setTimeExpire(expiry.toString());
+            request.setNotifyUrl(callback("payment"));
+            request.setTimeExpire(TIME_EXPIRE_FORMAT.format(expiry.truncatedTo(ChronoUnit.SECONDS).atOffset(ZoneOffset.ofHours(8))));
             var amount = new com.wechat.pay.java.service.payments.jsapi.model.Amount(); amount.setTotal(fen); amount.setCurrency("CNY");
             var payer = new Payer(); payer.setOpenid(openId); request.setAmount(amount); request.setPayer(payer);
             var result = clients().payments().prepayWithRequestPayment(request);
@@ -132,7 +140,14 @@ public class WechatPaymentGateway implements PaymentGateway {
     private <T> T call(Supplier<T> operation) {
         try { return operation.get(); }
         catch (ApiException e) { throw e; }
-        catch (RuntimeException e) { throw new ApiException(HttpStatus.BAD_GATEWAY, "WECHAT_PAYMENT_ERROR", "微信支付暂未确认结果，请稍后刷新订单重试"); }
+        catch (ServiceException e) {
+            log.error("WeChat Pay service error: code={}, message={}", e.getErrorCode(), e.getErrorMessage(), e);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "WECHAT_PAYMENT_ERROR", "微信支付暂未确认结果，请稍后刷新订单重试");
+        }
+        catch (RuntimeException e) {
+            log.error("WeChat Pay call failed", e);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "WECHAT_PAYMENT_ERROR", "微信支付暂未确认结果，请稍后刷新订单重试");
+        }
     }
     private record Clients(JsapiServiceExtension payments, RefundService refunds, NotificationParser parser) { }
 }

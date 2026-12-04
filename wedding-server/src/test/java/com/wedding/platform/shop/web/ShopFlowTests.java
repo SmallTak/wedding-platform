@@ -181,7 +181,7 @@ class ShopFlowTests {
         body.put("sortOrder", 1);
         body.put("status", "ACTIVE");
         body.put("variants", List.of(
-                Map.of("name", "自然色 N21 35g", "price", 119, "stock", 5, "sortOrder", 0, "status", "ACTIVE"),
+                Map.of("name", "自然色 N21 35g", "price", 119, "stock", 5, "sortOrder", 0, "status", "ACTIVE", "imagePath", "/api/public/media/assets/test/n21.jpg"),
                 Map.of("name", "象牙白 N13 35g", "price", 129, "stock", 3, "sortOrder", 1, "status", "ACTIVE")));
         var created = mapper.readTree(mvc.perform(post("/api/admin/shop/products").header("Authorization", adminToken)
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)))
@@ -189,6 +189,8 @@ class ShopFlowTests {
         long productId = created.path("id").asLong();
         assertEquals("底妆", created.path("categoryName").asText());
         assertEquals(2, created.path("variants").size());
+        assertEquals("/api/public/media/assets/test/n21.jpg", created.path("variants").get(0).path("imagePath").asText());
+        assertTrue(created.path("variants").get(1).path("imagePath").isNull());
         assertEquals(119, created.path("price").asInt());
         assertEquals(8, created.path("stock").asInt());
         long variantId = created.path("variants").get(1).path("id").asLong();

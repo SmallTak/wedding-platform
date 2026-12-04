@@ -35,11 +35,12 @@ public final class ShopDtos {
             @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal price,
             @NotNull @PositiveOrZero @Max(1_000_000) Integer stock,
             @PositiveOrZero @Max(999_999) Integer sortOrder,
-            @Pattern(regexp = "ACTIVE|DISABLED") String status
+            @Pattern(regexp = "ACTIVE|DISABLED") String status,
+            @Size(max = 300) String imagePath
     ) {}
 
     public record VariantResponse(
-            Long id, String name, BigDecimal price, int stock, int sortOrder, String status
+            Long id, String name, BigDecimal price, int stock, int sortOrder, String status, String imagePath
     ) {}
 
     public record ProductRequest(

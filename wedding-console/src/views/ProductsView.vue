@@ -160,7 +160,19 @@ function categoryActions(category) {
 }
 
 function addVariant() {
-  form.variants.push({ id: null, name: '', price: form.price || 1, stock: 0, sortOrder: form.variants.length, status: 'ACTIVE' })
+  form.variants.push({ id: null, name: '', price: form.price || 1, stock: 0, sortOrder: form.variants.length, status: 'ACTIVE', imagePath: '' })
+}
+
+async function uploadVariantImage(index, event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  try {
+    const { data } = await shopApi.upload(file)
+    if (data.path) form.variants[index].imagePath = data.path
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '规格图上传失败'))
+  }
 }
 
 function removeVariant(index) {
@@ -279,6 +291,7 @@ async function saveProduct() {
       stock: variant.stock,
       sortOrder: variant.sortOrder ?? index,
       status: variant.status || 'ACTIVE',
+      imagePath: variant.imagePath || null,
     }))
   if (form.variants.length && variants.length !== form.variants.length) {
     ElMessage.warning('每个规格都要填写规格名')
@@ -403,7 +416,8 @@ function redemptionActions(order) {
                 <span v-else class="collection-cover-placeholder"><Images :size="19" /></span>
                 <div>
                   <strong>{{ product.name }}</strong>
-                  <small>{{ product.categoryName || '未分类' }} · {{ product.subtitle || product.summary || '未写简介' }} · {{ galleryOf(product).length }} 张主图<template v-if="product.variants?.length"> · {{ product.variants.length }} 个规格</template></small>
+                  <small>{{ product.categoryName || '未分类' }} · {{ product.subtitle || product.summary || '未写简介' }} · {{ galleryOf(product).length }} 张主图</small>
+                  <span v-if="product.variants?.length" class="status-tag variant-count-tag">{{ product.variants.length }} 个规格</span>
                 </div>
               </div>
               <span data-label="价格">¥{{ Number(product.price || 0).toFixed(2) }}</span>
@@ -525,6 +539,14 @@ function redemptionActions(order) {
           <legend>规格（可选，如色号 / 容量）</legend>
           <p class="variant-hint">不填规格时用下方价格与库存；填了规格后，价格与库存以所选规格为准，列表显示最低价与总库存。</p>
           <div v-for="(variant, index) in form.variants" :key="index" class="variant-row">
+            <span class="variant-image-cell">
+              <img v-if="variant.imagePath" :src="variant.imagePath" alt="规格图" />
+              <label class="variant-image-upload">
+                {{ variant.imagePath ? '换图' : '规格图' }}
+                <input type="file" accept="image/jpeg,image/png" hidden @change="uploadVariantImage(index, $event)" />
+              </label>
+              <button v-if="variant.imagePath" type="button" class="variant-image-clear" @click="variant.imagePath = ''">去掉</button>
+            </span>
             <el-input v-model="variant.name" maxlength="100" placeholder="规格名，如：自然色 N21 35g" />
             <el-input-number v-model="variant.price" :min="0.01" :max="1000000" :precision="2" :step="0.01" controls-position="right" />
             <el-input-number v-model="variant.stock" :min="0" :max="1000000" controls-position="right" />
@@ -600,4 +622,9 @@ function redemptionActions(order) {
 .variant-row .el-input { flex: 1; min-width: 120px; }
 .variant-remove { border: 0; background: transparent; color: #b3543f; cursor: pointer; padding: 0; flex-shrink: 0; }
 .variant-add { border: 1px dashed #c9c2ae; background: transparent; color: #294e43; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.variant-count-tag { margin-top: 4px; }
+.variant-image-cell { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.variant-image-cell img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid #e4ddce; }
+.variant-image-upload { border: 1px dashed #c9c2ae; color: #294e43; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.variant-image-clear { border: 0; background: transparent; color: #817d70; cursor: pointer; padding: 0; font-size: 12px; }
 </style>

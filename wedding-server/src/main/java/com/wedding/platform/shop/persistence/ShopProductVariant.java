@@ -34,4 +34,7 @@ public class ShopProductVariant extends BaseBusinessEntity {
 
     @Column(nullable = false, length = 32)
     private String status;
+
+    @Column(name = "image_path", length = 300)
+    private String imagePath;
 }

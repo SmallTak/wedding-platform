@@ -11,11 +11,15 @@ const busy = ref(false)
 const selectedVariantId = ref(null)
 let productId = ''
 
+const swiperCurrent = ref(0)
 const images = computed(() => {
   const item = product.value
   if (!item) return []
-  if (item.imagePaths?.length) return item.imagePaths
-  return item.imagePath ? [item.imagePath] : []
+  const gallery = item.imagePaths?.length ? item.imagePaths : (item.imagePath ? [item.imagePath] : [])
+  const variantImage = selectedVariant.value?.imagePath
+  // 选了带规格图的规格时，轮播首图切到规格图，其余主图跟在后面
+  if (variantImage) return [variantImage, ...gallery.filter(path => path !== variantImage)]
+  return gallery
 })
 const detailImages = computed(() => product.value?.detailImagePaths || [])
 const variants = computed(() => product.value?.variants || [])
@@ -55,6 +59,7 @@ function previewDetail(index) {
 function selectVariant(variant) {
   if (variant.status !== 'ACTIVE' || variant.stock < 1) return
   selectedVariantId.value = variant.id
+  swiperCurrent.value = 0
 }
 
 function addCurrentToCart() {
@@ -120,7 +125,7 @@ onShareAppMessage(() => ({
     <view v-if="loading && !product" class="empty">正在准备这件彩妆…</view>
     <view v-else-if="error && !product" class="empty">{{ error }}<button class="secondary" @tap="load">重新加载</button></view>
     <template v-else-if="product">
-      <swiper v-if="images.length" class="gallery" :indicator-dots="images.length > 1" indicator-color="rgba(255,254,249,.45)" indicator-active-color="#fffef9" :circular="images.length > 1" :autoplay="images.length > 1" interval="4200">
+      <swiper v-if="images.length" class="gallery" :current="swiperCurrent" @change="swiperCurrent = $event.detail.current" :indicator-dots="images.length > 1" indicator-color="rgba(255,254,249,.45)" indicator-active-color="#fffef9" :circular="images.length > 1" :autoplay="images.length > 1" interval="4200">
         <swiper-item v-for="(path, index) in images" :key="path">
           <image :src="media(path)" mode="aspectFill" @tap="preview(index)" />
         </swiper-item>

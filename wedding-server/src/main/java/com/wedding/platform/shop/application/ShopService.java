@@ -471,6 +471,7 @@ public class ShopService {
             variant.setStock(request.stock());
             variant.setSortOrder(request.sortOrder() == null ? order : request.sortOrder());
             variant.setStatus(request.status() == null ? "ACTIVE" : request.status());
+            variant.setImagePath(StringUtils.hasText(request.imagePath()) ? request.imagePath().trim() : null);
             variant.setUpdatedBy(operatorId);
             variants.save(variant);
             order++;
@@ -602,7 +603,7 @@ public class ShopService {
 
     private ShopDtos.VariantResponse toVariantResponse(ShopProductVariant variant) {
         return new ShopDtos.VariantResponse(variant.getId(), variant.getName(), variant.getPrice(),
-                variant.getStock(), variant.getSortOrder(), variant.getStatus());
+                variant.getStock(), variant.getSortOrder(), variant.getStatus(), variant.getImagePath());
     }
 
     private ShopDtos.ProductResponse toResponse(ShopProduct product, List<String> gallery, List<String> detailGallery,
