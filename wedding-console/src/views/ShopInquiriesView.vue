@@ -8,7 +8,6 @@ import { shopApi } from '../api/operations'
 import { apiErrorMessage, formatDateTime } from '../utils/content'
 
 const loading = ref(false)
-const savingConfig = ref(false)
 const inquiries = ref([])
 const receivers = ref([])
 const query = ref('')
@@ -16,7 +15,7 @@ const PAGE_SIZE = 20
 const page = ref(1)
 const detail = ref(null)
 const detailVisible = ref(false)
-const configForm = reactive({ templateId: '', bindCode: '' })
+const configForm = reactive({ bindCode: '' })
 const qrUrl = ref('')
 const qrLoading = ref(false)
 const qrError = ref('')
@@ -45,7 +44,6 @@ async function load() {
       shopApi.inquiries(), shopApi.notifyConfig(), shopApi.notifyReceivers(),
     ])
     inquiries.value = inquiryResult.data
-    configForm.templateId = configResult.data.templateId || ''
     configForm.bindCode = configResult.data.bindCode || ''
     receivers.value = receiverResult.data
     await loadQr()
@@ -79,32 +77,6 @@ async function changeStatus(item, status) {
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '状态更新失败'))
   }
-}
-
-async function saveConfig() {
-  savingConfig.value = true
-  try {
-    await shopApi.updateNotifyConfig({
-      templateId: configForm.templateId.trim() || null,
-      bindCode: configForm.bindCode.trim() || null,
-    })
-    ElMessage.success('通知配置已保存')
-    await load()
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '配置保存失败'))
-  } finally {
-    savingConfig.value = false
-  }
-}
-
-async function rotateBindCode() {
-  try {
-    await ElMessageBox.confirm('轮换后旧的小程序码立即作废，需要重新扫新码订阅。已登记的接收人不受影响。', '轮换绑定码', { type: 'warning' })
-  } catch {
-    return
-  }
-  configForm.bindCode = Math.random().toString(36).slice(2, 8).toUpperCase()
-  await saveConfig()
 }
 
 async function loadQr() {
@@ -209,18 +181,9 @@ async function removeReceiver(receiver) {
 
     <section class="dashboard-section management-panel config-panel">
       <h2 class="category-heading">微信订阅通知</h2>
-      <p class="config-note">客户提交购物车咨询后，系统会给已订阅的管理员发一条微信订阅消息。模板需先在微信公众平台申请（含客户名称、商品数量、总积分、提交时间字段），把模板 ID 填在这里；下方小程序码由系统按内部绑定码自动生成，管理员微信扫码直达订阅页点一次订阅即可登记为接收人，不用手输绑定码；点「轮换绑定码」后小程序码自动更新，旧码作废，已登记的接收人不受影响。</p>
-      <el-form label-width="110px" class="config-form">
-        <el-form-item label="模板 ID">
-          <el-input v-model="configForm.templateId" placeholder="公众平台申请到的订阅消息模板 ID" maxlength="64" clearable />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="savingConfig" @click="saveConfig">保存配置</el-button>
-          <el-button :loading="savingConfig" @click="rotateBindCode">轮换绑定码</el-button>
-        </el-form-item>
-      </el-form>
+      <p class="config-note">客户提交购物车咨询后，系统会给已订阅的接收人发一条微信订阅消息。让接收人用微信扫下方小程序码，直达订阅页点一次订阅即可登记。</p>
       <div class="qr-block">
-        <div v-if="!configForm.bindCode.trim()" class="config-note">还没有绑定码，点上方「轮换绑定码」生成后这里会出现订阅小程序码。</div>
+        <div v-if="!configForm.bindCode.trim()" class="config-note">订阅小程序码暂未生成，请稍后刷新重试。</div>
         <div v-else-if="qrLoading" class="config-note">正在生成小程序码…</div>
         <div v-else-if="qrError" class="config-note qr-error">{{ qrError }} <el-button size="small" @click="loadQr">重试</el-button></div>
         <div v-else-if="qrUrl" class="qr-content">
@@ -272,8 +235,6 @@ async function removeReceiver(receiver) {
 .items-cell { overflow-wrap: anywhere; }
 .config-panel { margin-top: 20px; }
 .config-note { color: #817d70; font-size: 13px; line-height: 1.7; margin: 8px 0 16px; }
-.config-form { max-width: 560px; }
-.bind-row { display: flex; gap: 10px; width: 100%; }
 .receiver-list { margin-top: 8px; }
 .receiver-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee9dd; font-size: 14px; }
 .detail-lines { display: grid; gap: 8px; margin-bottom: 16px; }
