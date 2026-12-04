@@ -80,11 +80,13 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       </view>
     </view>
 
-    <!-- slogan -->
-    <view class="slogan">
-      <view class="slogan-rule"></view>
-      <text class="slogan-text">重要场合，找糖诗</text>
-      <view class="slogan-rule"></view>
+    <!-- slogan（在文案与网格之间的空白区垂直居中） -->
+    <view class="slogan-zone">
+      <view class="slogan">
+        <view class="slogan-rule"></view>
+        <text class="slogan-text">重要场合，找糖诗</text>
+        <view class="slogan-rule"></view>
+      </view>
     </view>
 
     <!-- 项目网格（锚定底部） -->
@@ -121,10 +123,11 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .letter-vertical{display:flex;flex-direction:column;align-items:center;padding-top:12rpx}
 .letter-vertical text{font-size:22rpx;color:#2E4A3E;line-height:1.9}
 .letter-vline{width:1rpx;height:104rpx;background:#BFA05A;margin-top:24rpx}
-.slogan{margin-top:80rpx;padding:0 56rpx;display:flex;align-items:center;gap:36rpx}
+.slogan-zone{flex:1;display:flex;align-items:center;padding:48rpx 0}
+.slogan{flex:1;padding:0 56rpx;display:flex;align-items:center;gap:36rpx}
 .slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
 .slogan-text{font-size:26rpx;letter-spacing:12rpx;white-space:nowrap}
-.bottom-block{margin-top:auto;padding-bottom:8rpx}
+.bottom-block{padding-bottom:8rpx}
 .grid{margin:0 56rpx;display:flex;flex-wrap:wrap;border-top:1rpx solid #E4DDCE;border-left:1rpx solid #E4DDCE}
 .cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:44rpx 4rpx 36rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
 .cell-hover{background:#F3EEE3}
