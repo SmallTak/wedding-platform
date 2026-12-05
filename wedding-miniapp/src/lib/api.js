@@ -17,11 +17,11 @@ export const session = reactive({
 })
 // 旧版预约提交记录迁移：无归属标记时把旧记录转存到 unknown 名下，避免丢失
 function preserveLegacyReservation(storage) {
-  const legacy = storage.getStorageSync(wedding_booking_submission)
+  const legacy = storage.getStorageSync('wedding_booking_submission')
   if (!legacy) return
-  if (storage.getStorageSync(wedding_booking_submission_owner)) return
-  storage.setStorageSync(wedding_booking_submission_owner, unknown)
-  storage.setStorageSync(wedding_reservation_submission_unknown, legacy)
+  if (storage.getStorageSync('wedding_booking_submission_owner')) return
+  storage.setStorageSync('wedding_booking_submission_owner', 'unknown')
+  storage.setStorageSync('wedding_reservation_submission_unknown', legacy)
 }
 preserveLegacyReservation(inquiryStorage)
 /**
