@@ -47,6 +47,10 @@ public class ShopPayConfig {
     @Column(name = "points_per_yuan", nullable = false, precision = 8, scale = 4)
     private BigDecimal pointsPerYuan = BigDecimal.ONE;
 
+    /** 生日积分奖励（后台可配，默认 20 分；0 表示关闭生日积分）。 */
+    @Column(name = "birthday_points", nullable = false)
+    private Integer birthdayPoints = 20;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 

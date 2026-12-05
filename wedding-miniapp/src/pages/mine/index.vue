@@ -26,20 +26,48 @@ watch(() => session.generation, () => {
   pendingCount.value = 0
 }, { flush: 'sync' })
 
+/**
+ * 我的页展示名：优先昵称，其次 displayName，未登录/无名时兜底欢迎语。
+ */
 const displayName = computed(() => session.user?.nickname || session.user?.displayName || '欢迎来到糖诗美学')
+/**
+ * 我的页副信息行：已登录时把城市与出生日期用「 · 」拼接，缺项自动跳过。
+ */
 const metaLine = computed(() => {
   if (!session.token) return ''
   return [session.user?.city, session.user?.birthDate].filter(Boolean).join(' · ')
 })
+/**
+ * 收藏总数：优先用收藏接口返回的 totalElements，未拉到时用全局收藏 ids 长度，再没有返回 null 表示未知。
+ */
 const favoriteCount = computed(() => {
   if (favoriteTotal.value != null) return favoriteTotal.value
   return favorites.loaded ? favorites.ids.length : null
 })
+// 灵感册进度（攒满 6 件生成，与官网口径一致）
+const INSPIRATION_MIN = 6
+/**
+ * 灵感册进度文案：按收藏数生成「已生成/再收藏 X 件生成/还没有收藏」等提示（满 6 件生成）。
+ */
+const inspirationNote = computed(() => {
+  if (!session.token) return '喜欢的妆造会留在这里'
+  const count = favoriteCount.value
+  if (count == null) return '喜欢的妆造会留在这里'
+  if (count >= INSPIRATION_MIN) return `灵感册已生成 · ${count} 份喜欢`
+  if (!count) return '还没有收藏'
+  return `已收藏 ${count} 件，再收藏 ${INSPIRATION_MIN - count} 件生成灵感册`
+})
+/**
+ * 兑换入口右侧文案：未登录提示登录，已登录按待自取笔数展示「X 笔待自取」或「查看记录」。
+ */
 const redemptionSide = computed(() => {
   if (!session.token) return '登录后查看'
   if (!pendingCount.value) return '查看记录'
   return pendingCount.value === 1 ? '1 笔待自取' : `${pendingCount.value} 笔待自取`
 })
+/**
+ * 积分入口右侧文案：按登录/加载中/加载失败/已加载四种状态展示余额或提示。
+ */
 const pointsNote = computed(() => {
   if (!session.token) return '登录后查看'
   if (pointsError.value) return '暂未加载'
@@ -201,7 +229,7 @@ onShow(refresh)
       <view class="row" @tap="open('favorites')">
         <view class="row-copy">
           <text class="row-title">收藏作品</text>
-          <text class="row-note">{{ favoriteCount == null ? '喜欢的妆造会留在这里' : (favoriteCount ? `${favoriteCount} 份喜欢` : '还没有收藏') }}</text>
+          <text class="row-note">{{ inspirationNote }}</text>
         </view>
         <text class="chevron">›</text>
       </view>

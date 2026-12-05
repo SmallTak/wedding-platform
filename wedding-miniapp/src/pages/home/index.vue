@@ -1,13 +1,20 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
-import { request } from '../../lib/api'
+import { request, session } from '../../lib/api'
 import { openCategory } from '../../lib/references'
 import { refreshFavorites } from '../../lib/favorites'
 
 const home = ref(null), loading = ref(false), error = ref('')
+const birthday = ref(null)
+/**
+ * 首页项目列表（后台「关于糖诗」配置的 offerings），无数据时为空数组。
+ */
 const offerings = computed(() => home.value?.about?.offerings || [])
 const FALLBACK_ABOUT = '以东方美学为底，为重要场合而作。'
+/**
+ * 首页关于文案摘要：取 summary（或兜底文案）按句号切分，拼前两句且总长不超过 56 字，保证首页只展示短摘要。
+ */
 const aboutSummary = computed(() => {
   const text = (home.value?.about?.summary || FALLBACK_ABOUT).trim()
   const sentences = text.split('。').map(s => s.trim()).filter(Boolean)
@@ -48,8 +55,14 @@ async function load() {
   catch (e) { error.value = e.message }
   finally { loading.value = false }
 }
+// 生日彩蛋：登录后打开首页时领取（幂等），生日当天显示祝福与到账积分
+async function claimBirthday() {
+  if (!session.token) { birthday.value = null; return }
+  try { birthday.value = await request('/customer/birthday/claim', 'POST', {}, true) }
+  catch { /* 静默失败，不打扰首页浏览 */ }
+}
 onLoad(load)
-onShow(() => { refreshFavorites().catch(() => {}); paintBar() })
+onShow(() => { refreshFavorites().catch(() => {}); paintBar(); claimBirthday() })
 onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path: '/pages/home/index' }))
 </script>
 
@@ -62,6 +75,13 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
         <text>SUGAR</text>
         <text>AESTHETICS</text>
       </view>
+    </view>
+
+    <!-- 生日彩蛋：仅生日当天显示 -->
+    <view v-if="birthday?.birthdayToday" class="birthday-banner">
+      <text class="birthday-title">生日快乐，今天也要甜甜的</text>
+      <text v-if="birthday.rewarded && birthday.points > 0" class="birthday-note">生日积分 +{{ birthday.points }} 已到账，去「我的」看看</text>
+      <text v-else class="birthday-note">糖诗陪你过生日，愿新岁妆成如愿</text>
     </view>
 
     <!-- 寄语 -->
@@ -116,6 +136,9 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .brandbar{padding:calc(56rpx + env(safe-area-inset-top)) 56rpx 0;display:flex;align-items:flex-start;justify-content:space-between}
 .brand-logo{width:224rpx;height:61rpx;display:block}
 .brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:18rpx;letter-spacing:6rpx;color:#A39A8C;line-height:1.9}
+.birthday-banner{margin:48rpx 56rpx 0;padding:36rpx 40rpx;border:1rpx solid #BFA05A;border-radius:16rpx;background:#FBF6E9;text-align:center}
+.birthday-title{display:block;font-size:34rpx;letter-spacing:6rpx;color:#2E4A3E;line-height:1.6}
+.birthday-note{display:block;margin-top:14rpx;font-size:24rpx;letter-spacing:3rpx;color:#8A7A52;line-height:1.7}
 .letter{margin-top:88rpx;padding:0 56rpx;display:flex;gap:36rpx}
 .letter-main{flex:1}
 .letter-title{display:block;font-weight:400;font-size:82rpx;line-height:1.62;letter-spacing:15rpx}

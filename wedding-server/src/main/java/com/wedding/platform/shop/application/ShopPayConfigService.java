@@ -72,13 +72,22 @@ public class ShopPayConfigService {
                 keyReadable(firstText(config == null ? null : config.getPrivateKeyPath(), properties.getPrivateKeyPath())),
                 keyReadable(firstText(config == null ? null : config.getPublicKeyPath(), properties.getPublicKeyPath())),
                 gateway.ready(),
-                pointsPerYuan(config));
+                pointsPerYuan(config),
+                birthdayPoints(config));
     }
 
     private String firstText(String preferred, String fallback) {
         return StringUtils.hasText(preferred) ? preferred : (StringUtils.hasText(fallback) ? fallback : null);
     }
 
+    /**
+     * 更新商城支付配置。
+     *
+     * @param operatorId operatorID
+     * @param request 支付配置请求参数
+     * @param ip IP地址
+     * @return 支付配置响应
+     */
     @Transactional
     public ShopOrderDtos.PayConfigResponse update(long operatorId, ShopOrderDtos.PayConfigRequest request, String ip) {
         ShopPayConfig config = loadOrCreate();
@@ -146,6 +155,39 @@ public class ShopPayConfigService {
         return config();
     }
 
+    /** 生日积分奖励（后台可配，默认 20 分；0 表示关闭）。 */
+    @Transactional(readOnly = true)
+    public int birthdayPoints() {
+        return birthdayPoints(configs.findById(CONFIG_ID).orElse(null));
+    }
+
+    private int birthdayPoints(ShopPayConfig config) {
+        return config == null || config.getBirthdayPoints() == null ? 20 : config.getBirthdayPoints();
+    }
+
+    /**
+     * 更新生日积分。
+     *
+     * @param operatorId operatorID
+     * @param birthdayPoints 生日积分
+     * @param ip IP地址
+     * @return 支付配置响应
+     */
+    @Transactional
+    public ShopOrderDtos.PayConfigResponse updateBirthdayPoints(long operatorId, int birthdayPoints, String ip) {
+        ShopPayConfig config = loadOrCreate();
+        config.setBirthdayPoints(birthdayPoints);
+        configs.saveAndFlush(config);
+        audit.record(operatorId, "ADMIN", "SHOP", "UPDATE_BIRTHDAY_POINTS", "SHOP_PAY_CONFIG", CONFIG_ID,
+                String.valueOf(birthdayPoints), ip);
+        return config();
+    }
+
+    /**
+     * 查询积分每Yuan。
+     *
+     * @return 高精度数值
+     */
     @Transactional(readOnly = true)
     public BigDecimal pointsPerYuan() {
         return pointsPerYuan(configs.findById(CONFIG_ID).orElse(null));
@@ -160,6 +202,7 @@ public class ShopPayConfigService {
             ShopPayConfig created = new ShopPayConfig();
             created.setId(CONFIG_ID);
             created.setPointsPerYuan(BigDecimal.ONE);
+            created.setBirthdayPoints(20);
             return created;
         });
     }

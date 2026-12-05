@@ -82,6 +82,32 @@ public class AdminShopOrderController {
         return payConfig.updatePointsRule(userId(jwt), request.pointsPerYuan(), clientIp(servletRequest));
     }
 
+    /**
+     * 更新生日积分。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 生日积分请求参数
+     * @param servletRequest servlet请求
+     * @return 支付配置响应
+     */
+    @PutMapping("/api/admin/shop/birthday-points")
+    public ShopOrderDtos.PayConfigResponse updateBirthdayPoints(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ShopOrderDtos.BirthdayPointsRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return payConfig.updateBirthdayPoints(userId(jwt), request.birthdayPoints(), clientIp(servletRequest));
+    }
+
+    /**
+     * 上传键。
+     *
+     * @param jwt 登录用户 JWT
+     * @param kind 种类
+     * @param file 文件
+     * @param servletRequest servlet请求
+     * @return 支付配置响应
+     */
     @PostMapping("/api/admin/shop/pay-config/key")
     public ShopOrderDtos.PayConfigResponse uploadKey(
             @AuthenticationPrincipal Jwt jwt,

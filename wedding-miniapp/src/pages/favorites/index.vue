@@ -1,14 +1,36 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import { session, request, ensureLogin, notify } from '../../lib/api'
 import { refreshFavorites, setFavorite, favorites } from '../../lib/favorites'
 import { browse } from '../../lib/references'
 import WorkCard from '../../components/WorkCard.vue'
 const items = ref([]), total = ref(0), page = ref(0), pages = ref(0), loading = ref(false), error = ref('')
+// 灵感册进度：攒满 6 件生成（与官网口径一致）；收藏总数取全局 ids，不受分类筛选影响
+const INSPIRATION_MIN = 6
+/**
+ * 收藏总数（不受分类筛选影响）：全局 ids 已加载时用 ids 长度，否则用收藏接口的 total。
+ */
+const savedCount = computed(() => favorites.loaded ? favorites.ids.length : total.value)
+/**
+ * 灵感册是否已攒满（收藏数 >= 6）可生成。
+ */
+const inspirationReady = computed(() => savedCount.value >= INSPIRATION_MIN)
+/**
+ * 距生成灵感册还差几件收藏（最低 0）。
+ */
+const inspirationLeft = computed(() => Math.max(INSPIRATION_MIN - savedCount.value, 0))
+/**
+ * 灵感册进度百分比（0~100 整数，封顶 100），供进度条宽度使用。
+ */
+const inspirationPercent = computed(() => Math.min(Math.round(savedCount.value / INSPIRATION_MIN * 100), 100))
 const categories = ref([]), categoryId = ref(null)
 let generation = 0
 watch(() => session.generation, () => { generation++; items.value = []; total.value = 0; error.value = ''; loading.value = false }, { flush: 'sync' })
+/**
+ * 分页加载我的收藏（每页 20，可按分类过滤）：reset 时从第一页重拉；用 generation+登录代次双重校验，换号/新一轮加载后丢弃旧结果。
+ * @param {boolean} [reset] 是否重置到第一页
+ */
 async function load(reset = false) {
   if (!session.token || (loading.value && !reset)) return
   const sequence = reset ? ++generation : generation, ownerGeneration = session.generation
@@ -32,6 +54,15 @@ onReachBottom(() => { if (page.value < pages.value) load() })
 <template><view class="page"><text class="eyebrow">SAVED FOR SOMEDAY</text><text class="title">收藏作品 <text v-if="session.token" class="muted">{{ total }} 份喜欢，慢慢构想</text></text>
   <view v-if="!session.token" class="empty">{{ session.notice || '登录后，喜欢的作品会跟随你的账号保存。' }}<button class="primary" @tap="signIn">微信登录</button></view>
   <template v-else>
+  <view class="inspiration-progress">
+    <view class="inspiration-head">
+      <text class="inspiration-title">灵感册</text>
+      <text class="inspiration-count">{{ savedCount }} / {{ INSPIRATION_MIN }} 件</text>
+    </view>
+    <view class="inspiration-bar"><view class="inspiration-fill" :style="{ width: inspirationPercent + '%' }"></view></view>
+    <text v-if="inspirationReady" class="inspiration-note">已攒满 {{ INSPIRATION_MIN }} 件，你的灵感册已生成，去官网收藏页可生成分享图</text>
+    <text v-else class="inspiration-note">已收藏 {{ savedCount }} 件，再收藏 {{ inspirationLeft }} 件生成灵感册</text>
+  </view>
   <view v-if="categories.length" class="chips">
     <button class="chip" :class="{ active: !categoryId }" @tap="pickCategory(null)">全部</button>
     <button v-for="category in categories" :key="category.id" class="chip" :class="{ active: categoryId === category.id }" @tap="pickCategory(category.id)">{{ category.name }}</button>
@@ -48,5 +79,12 @@ onReachBottom(() => { if (page.value < pages.value) load() })
   </template>
 </view></template>
 <style scoped>
+.inspiration-progress{margin:28rpx 0 8rpx;padding:28rpx;background:#fffef9;border:1rpx solid #E4DDCE;border-radius:12rpx}
+.inspiration-head{display:flex;justify-content:space-between;align-items:baseline}
+.inspiration-title{font-size:30rpx;letter-spacing:4rpx;color:#2E4A3E}
+.inspiration-count{font-size:24rpx;color:#8A7A52}
+.inspiration-bar{margin-top:18rpx;height:10rpx;border-radius:5rpx;background:#EDE8DA;overflow:hidden}
+.inspiration-fill{height:100%;background:#BFA05A;border-radius:5rpx;transition:width .4s ease}
+.inspiration-note{display:block;margin-top:16rpx;font-size:24rpx;line-height:1.7;color:#817d70}
 .favorite-item{background:#fffef9;border-radius:12rpx;overflow:hidden;margin:28rpx 0}.reference-summary{margin:24rpx 0;padding:24rpx;background:#edece2;border-radius:12rpx}.reference-summary .muted{margin-bottom:12px}.favorite-actions{display:flex;align-items:center;gap:8px;padding:0 26rpx 20rpx}.favorite-actions .reference-button{flex:1;min-width:0;min-height:44px;padding:8px;font-size:13px}.favorite-actions .remove-favorite{flex:0 0 72px;min-height:44px;margin-left:auto;padding:8px 0;font-size:13px}.unavailable{padding:30rpx}.empty-symbol{display:block;font-size:80rpx;color:#857b67;margin-bottom:20rpx}
 </style>
