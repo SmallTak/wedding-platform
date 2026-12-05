@@ -7,6 +7,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.util.StringUtils;
 
+/** 公开访问Cookie。 */
 final class PublicAccessCookies {
 
     static final String COOKIE_NAME = "wedding_content_access";

@@ -22,6 +22,11 @@ const passwordVisible = ref(false)
 const errorMessage = ref('')
 const form = ref({ mobile: '', password: '' })
 
+/**
+ * 提交后台登录：防重复提交，成功后按是否需完善资料或回跳地址跳转；
+ * 失败按状态码区分密码错误、账号停用、网络与服务异常。
+ * @returns {Promise<void>}
+ */
 async function submit() {
   if (loading.value) return
   loading.value = true

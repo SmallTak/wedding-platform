@@ -12,6 +12,9 @@ const selectedVariantId = ref(null)
 let productId = ''
 
 const swiperCurrent = ref(0)
+/**
+ * 商品轮播图：优先 imagePaths、否则单图 imagePath；选中带规格图的规格时把规格图提前到首位（见文件内注释）。
+ */
 const images = computed(() => {
   const item = product.value
   if (!item) return []
@@ -21,8 +24,17 @@ const images = computed(() => {
   if (variantImage) return [variantImage, ...gallery.filter(path => path !== variantImage)]
   return gallery
 })
+/**
+ * 商品详情长图列表（detailImagePaths），无则为空数组。
+ */
 const detailImages = computed(() => product.value?.detailImagePaths || [])
+/**
+ * 商品规格列表（variants），无则为空数组。
+ */
 const variants = computed(() => product.value?.variants || [])
+/**
+ * 当前选中规格：先按 selectedVariantId 找，找不到时依次兜底为第一个有货在售规格、第一个在售规格、第一个规格。
+ */
 const selectedVariant = computed(() => {
   if (!variants.value.length) return null
   const picked = variants.value.find(variant => variant.id === selectedVariantId.value)
@@ -31,10 +43,22 @@ const selectedVariant = computed(() => {
     || variants.value.find(variant => variant.status === 'ACTIVE')
     || variants.value[0]
 })
+/**
+ * 当前展示价格：有规格用规格价，否则用商品价。
+ */
 const currentPrice = computed(() => selectedVariant.value ? selectedVariant.value.price : product.value?.price)
+/**
+ * 当前库存：有规格用规格库存，否则用商品库存（缺省 0）。
+ */
 const currentStock = computed(() => selectedVariant.value ? selectedVariant.value.stock : (product.value?.stock ?? 0))
+/**
+ * 是否售罄：商品未加载或当前库存 <1 时为 true，禁用加购/立即购买。
+ */
 const soldOut = computed(() => !product.value || currentStock.value < 1)
 
+/**
+ * 按 productId 加载甄选商品详情（/public/shop/products/{id}），失败存 error。
+ */
 async function load() {
   if (!productId) return
   loading.value = true
@@ -44,24 +68,39 @@ async function load() {
   finally { loading.value = false }
 }
 
+/**
+ * 预览轮播图：把当前轮播图片转完整地址后调 uni.previewImage，从点击的那张开始。
+ * @param {number} index 点击的图片下标
+ */
 function preview(index) {
   const urls = images.value.map(path => media(path)).filter(Boolean)
   if (!urls.length) return
   uni.previewImage({ current: urls[index] || urls[0], urls })
 }
 
+/**
+ * 预览详情长图：逻辑同 preview，数据源换成 detailImages。
+ * @param {number} index 点击的图片下标
+ */
 function previewDetail(index) {
   const urls = detailImages.value.map(path => media(path)).filter(Boolean)
   if (!urls.length) return
   uni.previewImage({ current: urls[index] || urls[0], urls })
 }
 
+/**
+ * 选择规格：仅在售且有库存的规格可选，选中后轮播回到第一张（规格图）。
+ * @param {object} variant 被点击的规格
+ */
 function selectVariant(variant) {
   if (variant.status !== 'ACTIVE' || variant.stock < 1) return
   selectedVariantId.value = variant.id
   swiperCurrent.value = 0
 }
 
+/**
+ * 把当前商品+选中规格加入购物车（售罄时不处理），数量固定 1。
+ */
 function addCurrentToCart() {
   if (soldOut.value) return
   addToCart(product.value, 1, selectedVariant.value)
@@ -82,6 +121,9 @@ async function requestSubscribeAuth() {
   // #endif
 }
 
+/**
+ * 立即购买：确保登录→请求订阅授权→单品建单→微信支付；支付成功弹框跳订单详情，建单后支付失败则提示订单已保存可继续付，未建单失败走 toast。
+ */
 async function buyNow() {
   if (busy.value || soldOut.value) return
   busy.value = true

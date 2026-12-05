@@ -12,16 +12,29 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Auth接口控制器，提供Auth相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api")
 public class AuthController {
 
     private final AccountService accountService;
 
+    /**
+     * 构造Auth控制器。
+     *
+     * @param accountService 账号服务
+     */
     public AuthController(AccountService accountService) {
         this.accountService = accountService;
     }
 
+    /**
+     * 登录。
+     *
+     * @param request 登录请求参数
+     * @param servletRequest servlet请求
+     * @return 登录响应
+     */
     @PostMapping("/auth/login")
     public AccountDtos.LoginResponse login(
             @Valid @RequestBody AccountDtos.LoginRequest request,
@@ -30,6 +43,13 @@ public class AuthController {
         return accountService.login(request, clientIp(servletRequest));
     }
 
+    /**
+     * 注册。
+     *
+     * @param request 注册客户请求参数
+     * @param servletRequest servlet请求
+     * @return 登录响应
+     */
     @PostMapping("/auth/register")
     public AccountDtos.LoginResponse register(
             @Valid @RequestBody AccountDtos.RegisterCustomerRequest request,
@@ -38,11 +58,24 @@ public class AuthController {
         return accountService.registerCustomer(request, clientIp(servletRequest));
     }
 
+    /**
+     * 获取当前登录用户。
+     *
+     * @param jwt 登录用户 JWT
+     * @return 账号响应
+     */
     @GetMapping("/auth/me")
     public AccountDtos.AccountResponse me(@AuthenticationPrincipal Jwt jwt) {
         return accountService.getCurrentUser(userId(jwt));
     }
 
+    /**
+     * 变更密码。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 变更密码请求参数
+     * @return 账号响应
+     */
     @PutMapping("/account/password")
     public AccountDtos.AccountResponse changePassword(
             @AuthenticationPrincipal Jwt jwt,
@@ -51,6 +84,13 @@ public class AuthController {
         return accountService.changePassword(userId(jwt), request);
     }
 
+    /**
+     * 更新资料。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 更新资料请求参数
+     * @return 账号响应
+     */
     @PutMapping("/account/profile")
     public AccountDtos.AccountResponse updateProfile(
             @AuthenticationPrincipal Jwt jwt,
@@ -59,6 +99,13 @@ public class AuthController {
         return accountService.updateProfile(userId(jwt), request);
     }
 
+    /**
+     * 更新客户资料。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 更新客户资料请求参数
+     * @return 账号响应
+     */
     @PutMapping("/account/customer-profile")
     public AccountDtos.AccountResponse updateCustomerProfile(
             @AuthenticationPrincipal Jwt jwt,

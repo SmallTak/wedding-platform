@@ -1,5 +1,6 @@
 package com.wedding.platform.operations.inquiry.persistence.entity;
 
+/** 咨询Activity类型枚举。 */
 public enum InquiryActivityType {
     OPENING_CEREMONY("商业活动", "开业盛典"),
     BRAND_ROADSHOW("商业活动", "品牌活动"),
@@ -26,6 +27,16 @@ public enum InquiryActivityType {
         this.label = label;
     }
 
+    /**
+     * 分组咨询Activity类型。
+     *
+     * @return 字符串结果
+     */
     public String group() { return group; }
+    /**
+     * 标注咨询Activity类型。
+     *
+     * @return 字符串结果
+     */
     public String label() { return label; }
 }

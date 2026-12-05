@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 商城商品图片实体，对应数据表 shop_product_image。 */
 @Getter
 @Setter
 @NoArgsConstructor

@@ -38,10 +38,16 @@ watch(
   },
 )
 
+/**
+ * 关闭发布设置弹窗（通知父组件收起）。
+ */
 function close() {
   emit('update:modelValue', false)
 }
 
+/**
+ * 确认发布设置：密码可见时先校验密码长度与字节数，通过后把可见性与密码抛给父组件执行发布。
+ */
 function submit() {
   if (form.visibility === 'PASSWORD') {
     const passwordBytes = new TextEncoder().encode(form.accessPassword).length

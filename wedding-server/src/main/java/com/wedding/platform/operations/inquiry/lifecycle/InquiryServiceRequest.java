@@ -3,6 +3,7 @@ import jakarta.persistence.*;
 import java.time.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+/** 咨询服务请求实体，对应数据表 inquiry_service_request。 */
 @Entity @Table(name="inquiry_service_request")
 public class InquiryServiceRequest {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY)

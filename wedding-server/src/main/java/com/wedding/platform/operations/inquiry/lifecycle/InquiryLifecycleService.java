@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import static com.wedding.platform.operations.inquiry.lifecycle.LifecycleDtos.*;
 
+/** 咨询生命周期业务服务，处理咨询生命周期相关业务逻辑。 */
 @Service
 @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class InquiryLifecycleService {
@@ -32,17 +33,48 @@ public class InquiryLifecycleService {
  private final LifecyclePaymentPolicy paymentPolicy;
  private final ObjectMapper mapper;
  private final AuditLogService audit;
+ /**
+  * 构造咨询生命周期服务。
+  *
+  * @param leads 线索
+  * @param users 系统用户仓储
+  * @param states 咨询生命周期仓储
+  * @param quotes 报价
+  * @param requests 请求
+  * @param events 事件
+  * @param commands 咨询生命周期Command仓储
+  * @param reservations 预约
+  * @param paymentPolicy 支付策略
+  * @param mapper 对象映射器
+  * @param audit 审计日志服务
+  */
  public InquiryLifecycleService(ConsultationLeadRepository leads,SystemUserRepository users,InquiryLifecycleRepository states,
   InquiryQuoteRepository quotes,InquiryServiceRequestRepository requests,InquiryLifecycleEventRepository events,
   InquiryLifecycleCommandRepository commands,ReservationService reservations,LifecyclePaymentPolicy paymentPolicy,ObjectMapper mapper,AuditLogService audit) {
   this.leads=leads;this.users=users;this.states=states;this.quotes=quotes;this.requests=requests;this.events=events;
   this.commands=commands;this.reservations=reservations;this.paymentPolicy=paymentPolicy;this.mapper=mapper;this.audit=audit;
  }
+ /**
+  * 获取咨询生命周期。
+  *
+  * @param actor 长整型数值
+  * @param id ID
+  * @param admin 是否管理端
+  * @return 生命周期
+  */
  @Transactional(readOnly=true)
  public Lifecycle get(Long actor,Long id,boolean admin) {
   access(actor,id,admin,false);
   return aggregate(id,admin);
  }
+ /**
+  * 发布咨询生命周期。
+  *
+  * @param actor 长整型数值
+  * @param id ID
+  * @param body 报价创建参数
+  * @return 生命周期
+  */
  public Lifecycle publish(Long actor,Long id,QuoteCreate body) {
   var c=prepare(actor,id,true,body.version(),body.requestId(),"QUOTE",body);
   if(c.replay()) return aggregate(id,true);
@@ -62,6 +94,15 @@ public class InquiryLifecycleService {
   finish(c,"QUOTE_PUBLISHED","团队发布了第 "+q.versionNo+" 版服务方案，请查看内容与费用后确认。",null);
   return aggregate(id,true);
  }
+ /**
+  * 接受咨询生命周期。
+  *
+  * @param actor 长整型数值
+  * @param id ID
+  * @param quoteId 报价ID
+  * @param body 请求体
+  * @return 生命周期
+  */
  public Lifecycle accept(Long actor,Long id,Long quoteId,Command body) {
   var c=prepare(actor,id,false,body.version(),body.requestId(),"ACCEPT:"+quoteId,body);
   if(c.replay()) return aggregate(id,false);
@@ -74,6 +115,14 @@ public class InquiryLifecycleService {
   finish(c,"QUOTE_ACCEPTED","客户已确认第 "+q.versionNo+" 版服务方案，等待团队核实档期。",null);
   return aggregate(id,false);
  }
+ /**
+  * 定时执行咨询生命周期。
+  *
+  * @param actor 长整型数值
+  * @param id ID
+  * @param body 调度更新参数
+  * @return 生命周期
+  */
  public Lifecycle schedule(Long actor,Long id,ScheduleUpdate body) {
   var c=prepare(actor,id,true,body.version(),body.requestId(),"SCHEDULE",body);
   if(c.replay()) return aggregate(id,true);
@@ -85,6 +134,14 @@ public class InquiryLifecycleService {
   finish(c,"SCHEDULE_CONFIRMED","团队已人工核实档期："+body.eventDate()+"。"+body.note().trim(),null);
   return aggregate(id,true);
  }
+ /**
+  * 咨询生命周期相关操作。
+  *
+  * @param actor 长整型数值
+  * @param id ID
+  * @param body Execution更新参数
+  * @return 生命周期
+  */
  public Lifecycle execution(Long actor,Long id,ExecutionUpdate body) {
   var c=prepare(actor,id,true,body.version(),body.requestId(),"EXECUTION",body);
   if(c.replay()) return aggregate(id,true);
@@ -110,6 +167,14 @@ public class InquiryLifecycleService {
   finish(c,"EXECUTION_UPDATED",switch(body.status()){case "PLANNED"->"团队已更新执行安排。";case "IN_PROGRESS"->"服务已开始执行。";default->"服务已完成。如需后续协助，可提交售后申请。";},null);
   return aggregate(id,true);
  }
+ /**
+  * 发起咨询生命周期支付。
+  *
+  * @param actor 长整型数值
+  * @param id ID
+  * @param body 支付创建参数
+  * @return 订单
+  */
  public Order payment(Long actor,Long id,PaymentCreate body) {
   var c=prepare(actor,id,false,body.version(),body.requestId(),"PAYMENT",body);
   if(c.replay()) return reservations.linkedOrders(id).stream().filter(o->Objects.equals(o.orderNo(),c.command().resultOrderNo)).findFirst()
@@ -123,6 +188,14 @@ public class InquiryLifecycleService {
   finish(c,"PAYMENT_CREATED","已生成"+("BOOKING".equals(body.stage())?"预约款":"尾款")+"订单，支付结果以订单状态为准。",order.orderNo());
   return order;
  }
+ /**
+  * 申请咨询生命周期。
+  *
+  * @param actor 长整型数值
+  * @param id ID
+  * @param body 请求创建参数
+  * @return 生命周期
+  */
  public Lifecycle request(Long actor,Long id,RequestCreate body) {
   var c=prepare(actor,id,false,body.version(),body.requestId(),"REQUEST",body);
   if(c.replay()) return aggregate(id,false);
@@ -137,6 +210,15 @@ public class InquiryLifecycleService {
   finish(c,"REQUEST_CREATED","已收到"+requestLabel(body.type())+"申请，等待团队处理。",null);
   return aggregate(id,false);
  }
+ /**
+  * 解析咨询生命周期。
+  *
+  * @param actor 长整型数值
+  * @param id ID
+  * @param requestEntityId 请求实体ID
+  * @param body 请求体
+  * @return 生命周期
+  */
  public Lifecycle resolve(Long actor,Long id,Long requestEntityId,Resolve body) {
   var c=prepare(actor,id,true,body.version(),body.requestId(),"RESOLVE:"+requestEntityId,body);
   if(c.replay()) return aggregate(id,true);
@@ -158,6 +240,16 @@ public class InquiryLifecycleService {
    (approved&&"CANCEL".equals(r.type)?" 已支付款项须单独申请并审核退款，本次取消不会自动退款。":""),null);
   return aggregate(id,true);
  }
+ /**
+  * 上下文记录。
+  *
+  * @param actor 长整型数值
+  * @param admin 是否管理端
+  * @param lead 线索
+  * @param state 状态
+  * @param command 咨询生命周期Command参数
+  * @param replay 布尔值
+  */
  private record Context(Long actor,boolean admin,ConsultationLead lead,InquiryLifecycle state,InquiryLifecycleCommand command,boolean replay) {}
  private Context prepare(Long actor,Long id,boolean admin,Long version,String requestId,String action,Object body) {
   var lead=access(actor,id,admin,true);

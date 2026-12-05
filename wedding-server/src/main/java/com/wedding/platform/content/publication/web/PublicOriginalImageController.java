@@ -32,6 +32,7 @@ import java.util.Arrays;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+/** 公开原图图片接口控制器，提供公开原图图片相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api/public/images")
 public class PublicOriginalImageController {
@@ -50,6 +51,16 @@ public class PublicOriginalImageController {
     private final PublicContentAccessService contentAccessService;
     private final BrandedImagePathResolver brandedPathResolver;
 
+    /**
+     * 构造公开原图图片控制器。
+     *
+     * @param mediaStorage 媒体存储
+     * @param photoRepository 照片仓储
+     * @param assetRepository 资源仓储
+     * @param collectionRepository 作品集仓储
+     * @param contentAccessService 内容访问服务
+     * @param brandedPathResolver 品牌化路径解析器
+     */
     public PublicOriginalImageController(
             MediaStorage mediaStorage,
             CollectionPhotoRepository photoRepository,
@@ -66,6 +77,14 @@ public class PublicOriginalImageController {
         this.brandedPathResolver = brandedPathResolver;
     }
 
+    /**
+     * 查询原图。
+     *
+     * @param photoId 照片ID
+     * @param accessToken 访问令牌
+     * @param request HTTP 请求
+     * @return 资源响应
+     */
     @GetMapping("/photos/{photoId}/original")
     public ResponseEntity<Resource> original(
             @PathVariable Long photoId,

@@ -17,6 +17,10 @@ const secondary = computed(() => {
   return [...actions.filter((action) => !action.danger), ...actions.filter((action) => action.danger)]
 })
 
+/**
+ * 执行指定行操作（按 key 查找），忙碌或该操作禁用时忽略点击。
+ * @param {string} key 操作标识
+ */
 function runAction(key) {
   const action = available.value.find((item) => item.key === key)
   if (action && !props.busy && !action.disabled) action.onClick()

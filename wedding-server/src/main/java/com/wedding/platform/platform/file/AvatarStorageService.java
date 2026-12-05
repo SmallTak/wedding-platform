@@ -13,6 +13,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.UUID;
 
+/** 头像存储业务服务，处理头像存储相关业务逻辑。 */
 @Service
 public class AvatarStorageService {
 
@@ -26,6 +27,12 @@ public class AvatarStorageService {
     private final MediaStorage mediaStorage;
     private final String avatarsDirectory;
 
+    /**
+     * 构造头像存储服务。
+     *
+     * @param mediaStorage 媒体存储
+     * @param avatarsDirectory avatars目录
+     */
     public AvatarStorageService(
             MediaStorage mediaStorage,
             @Value("${app.storage.avatars:avatars}") String avatarsDirectory
@@ -34,6 +41,13 @@ public class AvatarStorageService {
         this.avatarsDirectory = MediaStorage.key(avatarsDirectory);
     }
 
+    /**
+     * 存储头像存储。
+     *
+     * @param userId 用户ID
+     * @param file 文件
+     * @return 字符串结果
+     */
     public String store(Long userId, MultipartFile file) {
         String contentType = file.getContentType();
         String extension = EXTENSIONS.get(contentType);
@@ -64,6 +78,13 @@ public class AvatarStorageService {
         }
     }
 
+    /**
+     * 查询路径。
+     *
+     * @param userId 用户ID
+     * @param fileName 文件名称
+     * @return 字符串结果
+     */
     public String path(Long userId, String fileName) {
         if (userId == null || userId < 1 || !fileName.matches("^[0-9a-fA-F-]{36}\\.(jpg|png|webp)$")) {
             throw new ApiException(HttpStatus.NOT_FOUND, "AVATAR_NOT_FOUND", "Avatar was not found");

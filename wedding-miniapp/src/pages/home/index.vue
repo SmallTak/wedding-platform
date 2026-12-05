@@ -42,12 +42,27 @@ const EN_NOTES = {
   '沙龙': 'SALON',
   '婚礼定制': 'WEDDING',
 }
+/**
+ * 按项目名称映射英文注脚（见 EN_NOTES，未映射返回空字符串不显示）。
+ * @param {object} item 项目对象
+ * @returns {string} 英文注脚或空字符串
+ */
 function enNote(item) { return EN_NOTES[item?.name] || '' }
 
+/**
+ * 把导航栏刷成首页底色 #FAF7F2（黑字），失败静默忽略。
+ */
 function paintBar() {
   uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#FAF7F2', fail() {} })
 }
+/**
+ * 点击首页项目：带分类跳到作品列表页（经 references.openCategory 传参）。
+ * @param {object} item 项目对象
+ */
 function openOffering(item) { if (item?.id) openCategory(item.id) }
+/**
+ * 加载首页公开数据（/public/home：关于文案、项目列表等），失败存 error 供页面重试。
+ */
 async function load() {
   loading.value = true
   error.value = ''

@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/** Consultation线索实体，对应数据表 consultation_lead。 */
 @Getter
 @Setter
 @NoArgsConstructor

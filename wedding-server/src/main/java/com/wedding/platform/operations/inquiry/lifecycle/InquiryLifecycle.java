@@ -3,6 +3,7 @@ import jakarta.persistence.*;
 import java.time.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+/** 咨询生命周期实体，对应数据表 inquiry_lifecycle。 */
 @Entity @Table(name="inquiry_lifecycle")
 public class InquiryLifecycle {
  @Id

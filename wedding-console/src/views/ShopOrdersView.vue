@@ -28,6 +28,10 @@ watch(query, () => {
 
 onMounted(load)
 
+/**
+ * 按关键词/状态与分页加载甄选订单（防抖搜索共用）。
+ * @returns {Promise<void>}
+ */
 async function load() {
   loading.value = true
   try {
@@ -46,41 +50,77 @@ async function load() {
   }
 }
 
+/**
+ * 订单状态筛选变更后回到第一页重新加载。
+ */
 function onStatusChange() {
   page.value = 1
   load()
 }
 
+/**
+ * 切换订单分页并重新加载。
+ * @param {number} next 目标页码（1 起）
+ */
 function onPageChange(next) {
   page.value = next
   load()
 }
 
+/**
+ * 切换每页条数并回到第一页重新加载。
+ * @param {number} next 每页条数
+ */
 function onSizeChange(next) {
   pageSize.value = next
   page.value = 1
   load()
 }
 
+/**
+ * 取订单联系电话（联系电话优先，其次账号手机号，都没有显示未留电话）。
+ * @param {Object} item 订单对象
+ * @returns {string} 电话文案
+ */
 function phoneOf(item) {
   return item.contactPhone || item.mobile || '未留电话'
 }
 
+/**
+ * 拼订单商品明细文案（商品名 × 数量，顿号分隔）。
+ * @param {Object} item 订单对象
+ * @returns {string} 明细文案
+ */
 function itemsText(item) {
   return (item.items || []).map((entry) => `${entry.productName} ×${entry.quantity}`).join('、')
 }
 
+/**
+ * 打开订单详情抽屉并展示该订单。
+ * @param {Object} item 订单对象
+ */
 function openDetail(item) {
   detail.value = item
   detailVisible.value = true
 }
 
+/**
+ * 按订单当前状态给出可流转的状态选项（已支付可完成/取消，未支付仅可取消）。
+ * @param {Object} item 订单对象
+ * @returns {Array} 可选状态数组
+ */
 function statusOptions(item) {
   if (item.status === 'PAID') return ['PAID', 'COMPLETED', 'CANCELLED']
   if (item.status === 'UNPAID') return ['UNPAID', 'CANCELLED']
   return [item.status]
 }
 
+/**
+ * 更新订单状态并就地替换列表/详情中的该单；失败时整表刷新对齐服务端。
+ * @param {Object} item 订单对象
+ * @param {string} status 目标状态
+ * @returns {Promise<void>}
+ */
 async function changeStatus(item, status) {
   if (status === item.status) return
   try {
@@ -93,6 +133,11 @@ async function changeStatus(item, status) {
   }
 }
 
+/**
+ * 确认线下收款：二次确认金额后标记已支付（服务端按规则赠积分），并就地替换该单。
+ * @param {Object} item 订单对象
+ * @returns {Promise<void>}
+ */
 async function markPaid(item) {
   try {
     await ElMessageBox.confirm(`确认订单 ${item.orderNo} 已线下收款 ¥${Number(item.totalAmount || 0).toFixed(2)}？确认后按规则赠送积分。`, '确认收款', { type: 'warning' })
@@ -108,6 +153,10 @@ async function markPaid(item) {
   }
 }
 
+/**
+ * 用接口返回的最新订单就地替换列表与详情中的同一单。
+ * @param {Object} updated 最新订单对象
+ */
 function replaceOrder(updated) {
   const index = orders.value.findIndex((entry) => entry.id === updated.id)
   if (index >= 0) orders.value[index] = updated

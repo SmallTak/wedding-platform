@@ -7,6 +7,9 @@ import CompareSlider from '../../components/CompareSlider.vue'
 const detail = ref(null), error = ref(''), loading = ref(false)
 const feedbackList = ref([])
 let id
+/**
+ * 把详情 photos 按 compareGroup 分组配对，只保留同时有 BEFORE 与 AFTER 的妆前/妆后对，供对比滑块渲染。
+ */
 const comparePairs = computed(() => {
   const groups = {}
   for (const photo of detail.value?.photos || []) {
@@ -16,9 +19,24 @@ const comparePairs = computed(() => {
   }
   return Object.keys(groups).sort((a, b) => a - b).map((key) => groups[key]).filter((pair) => pair.BEFORE && pair.AFTER)
 })
+/**
+ * 加载作品集详情（/public/mini/collections/{id}），成功后顺带加载评价列表；失败把错误文案存入 error。
+ */
 async function load() { loading.value = true; error.value = ''; try { detail.value = await request(`/public/mini/collections/${id}`); loadFeedback() } catch (e) { error.value = e.message } finally { loading.value = false } }
+/**
+ * 加载该作品集的公开评价列表，失败时置空数组不阻塞详情展示。
+ */
 async function loadFeedback() { try { feedbackList.value = await request(`/public/feedback/collection/${id}`) } catch (e) { feedbackList.value = [] } }
+/**
+ * 把 0~5 评分转成星星字符串（钳制在 0~5）。
+ * @param {number} rating 评分
+ * @returns {string} 如 "★★★★"
+ */
 function stars(rating) { return '★'.repeat(Math.max(0, Math.min(5, rating || 0))) }
+/**
+ * 点击图片预览：先重新拉详情拿新鲜签名链接（链接短时有效，见英文注释），再调 uni.previewImage 从点击的那张开始看。
+ * @param {number} index 点击的图片下标
+ */
 async function preview(index) {
   try {
     // Fetch fresh signed links when opening the gallery; links are deliberately short-lived.

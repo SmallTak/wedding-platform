@@ -12,6 +12,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 客户反馈实体，对应数据表 customer_feedback。 */
 @Getter
 @Setter
 @NoArgsConstructor

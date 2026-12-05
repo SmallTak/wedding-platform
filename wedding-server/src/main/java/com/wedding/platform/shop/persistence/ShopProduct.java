@@ -10,6 +10,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
+/** 商城商品实体，对应数据表 shop_product。 */
 @Getter
 @Setter
 @NoArgsConstructor

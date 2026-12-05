@@ -3,6 +3,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
+/** 微信配置属性，绑定微信相关配置项。 */
 @Getter @Setter @Component @ConfigurationProperties(prefix="app.wechat")
 public class WechatProperties {
     private String appId = "";

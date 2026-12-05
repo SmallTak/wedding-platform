@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** 作品集提交接口控制器，提供作品集提交相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api/collections/{collectionId}")
 @PreAuthorize("hasAuthority('/content/collections')")
@@ -20,10 +21,24 @@ public class CollectionSubmissionController {
 
     private final CollectionReviewService reviewService;
 
+    /**
+     * 构造作品集提交控制器。
+     *
+     * @param reviewService 审核服务
+     */
     public CollectionSubmissionController(CollectionReviewService reviewService) {
         this.reviewService = reviewService;
     }
 
+    /**
+     * 提交作品集提交。
+     *
+     * @param jwt 登录用户 JWT
+     * @param collectionId 作品集ID
+     * @param request 版本请求参数
+     * @param servletRequest servlet请求
+     * @return 审核详情响应
+     */
     @PostMapping("/submit")
     public ReviewDtos.ReviewDetailResponse submit(
             @AuthenticationPrincipal Jwt jwt,
@@ -34,6 +49,13 @@ public class CollectionSubmissionController {
         return reviewService.submit(userId(jwt), collectionId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 审核作品集提交。
+     *
+     * @param jwt 登录用户 JWT
+     * @param collectionId 作品集ID
+     * @return 审核详情响应
+     */
     @GetMapping("/review")
     public ReviewDtos.ReviewDetailResponse review(
             @AuthenticationPrincipal Jwt jwt,

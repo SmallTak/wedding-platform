@@ -12,6 +12,10 @@ const totalPages = ref(0)
 
 onMounted(loadFeedback)
 
+/**
+ * 分页加载官网公开评价，失败时展示加载错误。
+ * @returns {Promise<void>}
+ */
 async function loadFeedback() {
   loading.value = true
   errorMessage.value = ''
@@ -28,6 +32,10 @@ async function loadFeedback() {
   }
 }
 
+/**
+ * 切换评价分页并回到顶部（加载中或越界时忽略）。
+ * @param {number} nextPage 目标页码（0 起）
+ */
 function changePage(nextPage) {
   if (loading.value || nextPage < 0 || nextPage >= totalPages.value || nextPage === page.value) return
   page.value = nextPage

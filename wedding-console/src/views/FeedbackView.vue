@@ -89,6 +89,10 @@ onMounted(async () => {
   await Promise.all([loadOptions(), loadFeedback()])
 })
 
+/**
+ * 加载评价表单选项（可选作品集与创作者）。
+ * @returns {Promise<void>}
+ */
 async function loadOptions() {
   try {
     const { data } = await feedbackApi.options()
@@ -99,6 +103,10 @@ async function loadOptions() {
   }
 }
 
+/**
+ * 按筛选（审核/发布状态、作品集、关键词、日期区间）分页加载客户评价。
+ * @returns {Promise<void>}
+ */
 async function loadFeedback() {
   loading.value = true
   try {
@@ -122,18 +130,31 @@ async function loadFeedback() {
   }
 }
 
+/**
+ * 把筛选日期转成当天零点的 ISO 时间（查询下界），空值返回 undefined。
+ * @param {string} value 日期字符串（YYYY-MM-DD）
+ * @returns {string|undefined} ISO 时间或 undefined
+ */
 function dayStartIso(value) {
   if (!value) return undefined
   const [year, month, day] = value.split('-').map(Number)
   return new Date(year, month - 1, day).toISOString()
 }
 
+/**
+ * 把筛选日期转成次日零点的 ISO 时间（查询上界，含当天），空值返回 undefined。
+ * @param {string} value 日期字符串（YYYY-MM-DD）
+ * @returns {string|undefined} ISO 时间或 undefined
+ */
 function dayAfterIso(value) {
   if (!value) return undefined
   const [year, month, day] = value.split('-').map(Number)
   return new Date(year, month - 1, day + 1).toISOString()
 }
 
+/**
+ * 把评价表单重置为新建状态：默认选第一个作品集及其首位创作者（创作者账号固定选自己）。
+ */
 function resetForm() {
   const firstCollection = options.collections[0] || null
   const firstCreatorId = firstCollection
@@ -149,6 +170,10 @@ function resetForm() {
   })
 }
 
+/**
+ * 打开代提交评价弹窗（选项未加载时先补加载）。
+ * @returns {Promise<void>}
+ */
 async function openCreateDialog() {
   editingId.value = null
   if (!options.collections.length) await loadOptions()
@@ -156,6 +181,10 @@ async function openCreateDialog() {
   dialogVisible.value = true
 }
 
+/**
+ * 打开编辑评价弹窗并回填评价内容。
+ * @param {Object} item 待编辑评价
+ */
 function openEditDialog(item) {
   editingId.value = item.id
   Object.assign(form, {
@@ -169,6 +198,10 @@ function openEditDialog(item) {
   dialogVisible.value = true
 }
 
+/**
+ * 保存评价（新建代提交或编辑后重新送审）：作品集、创作者、称呼、内容必填校验后提交。
+ * @returns {Promise<void>}
+ */
 async function saveFeedback() {
   if (!form.collectionId) {
     ElMessage.warning('请选择作品集')
@@ -208,6 +241,11 @@ async function saveFeedback() {
   }
 }
 
+/**
+ * 通过评价并公开到官网，成功后刷新列表。
+ * @param {Object} item 目标评价
+ * @returns {Promise<void>}
+ */
 async function approve(item) {
   try {
     await feedbackApi.approve(item.id, item.version)
@@ -218,6 +256,11 @@ async function approve(item) {
   }
 }
 
+/**
+ * 弹窗收集驳回原因后驳回评价，成功后刷新列表。
+ * @param {Object} item 目标评价
+ * @returns {Promise<void>}
+ */
 async function reject(item) {
   try {
     const { value } = await ElMessageBox.prompt('填写驳回原因', '驳回客户评价', {
@@ -235,6 +278,11 @@ async function reject(item) {
   }
 }
 
+/**
+ * 弹窗收集下架原因后下架已公开评价，成功后刷新列表。
+ * @param {Object} item 目标评价
+ * @returns {Promise<void>}
+ */
 async function offline(item) {
   try {
     const { value } = await ElMessageBox.prompt('填写下架原因', '下架客户评价', {
@@ -252,6 +300,11 @@ async function offline(item) {
   }
 }
 
+/**
+ * 确认后重新公开已下架评价（官网首页与评价页再次展示），成功后刷新列表。
+ * @param {Object} item 目标评价
+ * @returns {Promise<void>}
+ */
 async function republish(item) {
   try {
     await ElMessageBox.confirm(
@@ -268,6 +321,11 @@ async function republish(item) {
   }
 }
 
+/**
+ * 确认后撤回评价（从列表移除且不在官网公开），成功后刷新列表。
+ * @param {Object} item 目标评价
+ * @returns {Promise<void>}
+ */
 async function withdraw(item) {
   try {
     await ElMessageBox.confirm(
@@ -288,6 +346,11 @@ async function withdraw(item) {
   }
 }
 
+/**
+ * 确认后管理员删除评价（不可恢复），成功后刷新列表。
+ * @param {Object} item 目标评价
+ * @returns {Promise<void>}
+ */
 async function deleteFeedback(item) {
   try {
     await ElMessageBox.confirm(
@@ -308,6 +371,10 @@ async function deleteFeedback(item) {
   }
 }
 
+/**
+ * 打开公开回复弹窗并回填已有回复内容与版本号。
+ * @param {Object} item 目标评价
+ */
 function openReplyDialog(item) {
   replyingFeedback.value = item
   Object.assign(replyForm, {
@@ -317,6 +384,10 @@ function openReplyDialog(item) {
   replyDialogVisible.value = true
 }
 
+/**
+ * 提交公开回复（内容必填），提交后进入待审核，成功后刷新列表。
+ * @returns {Promise<void>}
+ */
 async function saveReply() {
   if (!replyForm.content.trim()) {
     ElMessage.warning('请输入公开回复')
@@ -338,6 +409,11 @@ async function saveReply() {
   }
 }
 
+/**
+ * 通过评价的公开回复并展示，成功后刷新列表。
+ * @param {Object} item 目标评价
+ * @returns {Promise<void>}
+ */
 async function approveReply(item) {
   try {
     await feedbackApi.approveReply(item.id, item.reply.version)
@@ -348,6 +424,11 @@ async function approveReply(item) {
   }
 }
 
+/**
+ * 弹窗收集驳回原因后驳回公开回复，成功后刷新列表。
+ * @param {Object} item 目标评价
+ * @returns {Promise<void>}
+ */
 async function rejectReply(item) {
   try {
     const { value } = await ElMessageBox.prompt('填写驳回原因', '驳回公开回复', {
@@ -368,22 +449,38 @@ async function rejectReply(item) {
   }
 }
 
+/**
+ * 按当前筛选重新加载评价列表（回到第一页）。
+ */
 function runFilter() {
   page.value = 0
   loadFeedback()
 }
 
+/**
+ * 切换评价分页并重新加载。
+ * @param {number} nextPage 目标页码（0 起）
+ */
 function changePage(nextPage) {
   page.value = nextPage
   loadFeedback()
 }
 
+/**
+ * 切换每页条数并回到第一页重新加载。
+ * @param {number} next 每页条数
+ */
 function onSizeChange(next) {
   pageSize.value = next
   page.value = 0
   loadFeedback()
 }
 
+/**
+ * 判断评价能否编辑/撤回：管理员或原提交人，且未公开且处于待审核/已驳回。
+ * @param {Object} item 评价对象
+ * @returns {boolean} 是否可编辑
+ */
 function canEdit(item) {
   const canChange = isAdmin.value || item.submittedBy === auth.user?.id
   return canChange
@@ -391,9 +488,19 @@ function canEdit(item) {
     && ['PENDING', 'REJECTED'].includes(item.reviewStatus)
 }
 
+/**
+ * 判断能否回复评价：仅管理员且评价已公开。
+ * @param {Object} item 评价对象
+ * @returns {boolean} 是否可回复
+ */
 function canReply(item) {
   return isAdmin.value && item.publishStatus === 'PUBLISHED'
 }
+/**
+ * 组装评价行操作（通过/编辑/回复/下架/驳回/撤回/删除等），按角色与状态显隐。
+ * @param {Object} item 评价对象
+ * @returns {Array} 行操作配置数组
+ */
 function feedbackActions(item) {
   return [
     { key: 'approve', label: '通过评价', shortLabel: '通过', icon: Check, primary: true, visible: isAdmin.value && item.reviewStatus === 'PENDING', onClick: () => approve(item) },

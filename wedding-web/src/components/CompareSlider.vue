@@ -27,6 +27,10 @@ onMounted(() => {
   // 首次进入自动轻晃一次，提示可拖动
   hintTimer = window.setTimeout(() => {
     const start = performance.now()
+    /**
+     * 入场提示动画单帧：让对比线左右轻晃一次（约 0.9 秒）提示可拖动，用户开始拖动则提前结束。
+     * @param {number} now requestAnimationFrame 时间戳
+     */
     const step = (now) => {
       const t = (now - start) / 900
       if (t >= 1 || dragging.value) {
@@ -49,6 +53,10 @@ onUnmounted(() => {
   window.removeEventListener('pointercancel', onPointerUp)
 })
 
+/**
+ * 按指针横坐标把对比线移到对应百分比位置（限制在 2%–98% 避免贴边看不见）。
+ * @param {number} clientX 指针的 clientX
+ */
 function updateFromClientX(clientX) {
   const rect = root.value?.getBoundingClientRect()
   if (!rect || rect.width === 0) return
@@ -61,6 +69,10 @@ let startX = 0
 let startY = 0
 let lockAxis = ''
 
+/**
+ * 指针按下：记录起点并挂全局移动/抬起监听；鼠标直接进入拖动，触摸/笔等方向判定后再拖。
+ * @param {PointerEvent} event 指针事件
+ */
 function onPointerDown(event) {
   hinted.value = true
   startX = event.clientX
@@ -77,6 +89,10 @@ function onPointerDown(event) {
   window.addEventListener('pointercancel', onPointerUp)
 }
 
+/**
+ * 指针移动：先按位移判定横/竖方向并锁定，横向才拖对比线，竖向留给页面滚动。
+ * @param {PointerEvent} event 指针事件
+ */
 function onPointerMove(event) {
   if (!lockAxis) {
     const dx = event.clientX - startX
@@ -88,6 +104,10 @@ function onPointerMove(event) {
   if (lockAxis === 'x' && dragging.value) updateFromClientX(event.clientX)
 }
 
+/**
+ * 指针抬起/取消：纯点按时把对比线移到点按位置，并解绑全局监听。
+ * @param {PointerEvent} event 指针事件
+ */
 function onPointerUp(event) {
   // 没滑动过的点按：抬手时把对比线移到点按位置
   if (!lockAxis && event && typeof event.clientX === 'number') updateFromClientX(event.clientX)
@@ -98,6 +118,10 @@ function onPointerUp(event) {
   window.removeEventListener('pointercancel', onPointerUp)
 }
 
+/**
+ * 键盘左右方向键微调对比线位置（无障碍操作），步进 4%。
+ * @param {KeyboardEvent} event 键盘事件
+ */
 function onKeydown(event) {
   if (event.key === 'ArrowLeft') position.value = Math.max(2, position.value - 4)
   if (event.key === 'ArrowRight') position.value = Math.min(98, position.value + 4)

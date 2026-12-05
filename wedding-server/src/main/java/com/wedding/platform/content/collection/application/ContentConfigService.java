@@ -21,6 +21,7 @@ import org.springframework.util.StringUtils;
 import java.time.Instant;
 import java.util.List;
 
+/** 内容配置业务服务，处理内容配置相关业务逻辑。 */
 @Service
 public class ContentConfigService {
 
@@ -33,6 +34,18 @@ public class ContentConfigService {
     private final HomepageCache homepageCache;
     private final ServiceCatalogService serviceCatalog;
 
+    /**
+     * 构造内容配置服务。
+     *
+     * @param categoryRepository 分类仓储
+     * @param tagRepository 标签仓储
+     * @param collectionRepository 作品集仓储
+     * @param collectionTagRepository 作品集标签仓储
+     * @param userRepository 用户仓储
+     * @param auditLogService 审计日志服务
+     * @param homepageCache 首页缓存
+     * @param serviceCatalog 服务目录
+     */
     public ContentConfigService(
             ContentCategoryRepository categoryRepository,
             ContentTagRepository tagRepository,
@@ -53,6 +66,12 @@ public class ContentConfigService {
         this.serviceCatalog = serviceCatalog;
     }
 
+    /**
+     * 分页查询分类。
+     *
+     * @param operatorId operatorID
+     * @return 分类响应列表
+     */
     @Transactional(readOnly = true)
     public List<ContentConfigDtos.CategoryResponse> listCategories(Long operatorId) {
         requireAdmin(operatorId);
@@ -61,6 +80,14 @@ public class ContentConfigService {
                 .toList();
     }
 
+    /**
+     * 创建分类。
+     *
+     * @param operatorId operatorID
+     * @param request 创建分类请求参数
+     * @param ipAddress IP地址
+     * @return 分类响应
+     */
     @Transactional
     public ContentConfigDtos.CategoryResponse createCategory(
             Long operatorId,
@@ -87,6 +114,15 @@ public class ContentConfigService {
         return toResponse(category);
     }
 
+    /**
+     * 更新分类。
+     *
+     * @param operatorId operatorID
+     * @param categoryId 分类ID
+     * @param request 更新分类请求参数
+     * @param ipAddress IP地址
+     * @return 分类响应
+     */
     @Transactional
     public ContentConfigDtos.CategoryResponse updateCategory(
             Long operatorId,
@@ -116,6 +152,14 @@ public class ContentConfigService {
         return toResponse(category);
     }
 
+    /**
+     * 删除分类。
+     *
+     * @param operatorId operatorID
+     * @param categoryId 分类ID
+     * @param version 版本号
+     * @param ipAddress IP地址
+     */
     @Transactional
     public void deleteCategory(
             Long operatorId,
@@ -146,6 +190,12 @@ public class ContentConfigService {
         homepageCache.invalidateAfterCommit();
     }
 
+    /**
+     * 分页查询标签。
+     *
+     * @param operatorId operatorID
+     * @return 标签响应列表
+     */
     @Transactional(readOnly = true)
     public List<ContentConfigDtos.TagResponse> listTags(Long operatorId) {
         requireAdmin(operatorId);
@@ -154,6 +204,14 @@ public class ContentConfigService {
                 .toList();
     }
 
+    /**
+     * 创建标签。
+     *
+     * @param operatorId operatorID
+     * @param request 创建标签请求参数
+     * @param ipAddress IP地址
+     * @return 标签响应
+     */
     @Transactional
     public ContentConfigDtos.TagResponse createTag(
             Long operatorId,
@@ -178,6 +236,15 @@ public class ContentConfigService {
         return toResponse(tag);
     }
 
+    /**
+     * 更新标签。
+     *
+     * @param operatorId operatorID
+     * @param tagId 标签ID
+     * @param request 更新标签请求参数
+     * @param ipAddress IP地址
+     * @return 标签响应
+     */
     @Transactional
     public ContentConfigDtos.TagResponse updateTag(
             Long operatorId,
@@ -205,6 +272,14 @@ public class ContentConfigService {
         return toResponse(tag);
     }
 
+    /**
+     * 删除标签。
+     *
+     * @param operatorId operatorID
+     * @param tagId 标签ID
+     * @param version 版本号
+     * @param ipAddress IP地址
+     */
     @Transactional
     public void deleteTag(
             Long operatorId,

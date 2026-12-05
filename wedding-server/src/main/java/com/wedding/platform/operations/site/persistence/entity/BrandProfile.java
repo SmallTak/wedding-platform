@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 品牌资料实体，对应数据表 brand_profile。 */
 @Getter
 @Setter
 @NoArgsConstructor

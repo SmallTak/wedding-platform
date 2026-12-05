@@ -14,6 +14,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 作品集照片实体，对应数据表 collection_photo。 */
 @Getter
 @Setter
 @NoArgsConstructor

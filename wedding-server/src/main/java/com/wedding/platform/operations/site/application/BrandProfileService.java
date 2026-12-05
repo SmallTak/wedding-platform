@@ -17,6 +17,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 
+/** 品牌资料业务服务，处理品牌资料相关业务逻辑。 */
 @Service
 public class BrandProfileService {
 
@@ -29,6 +30,16 @@ public class BrandProfileService {
     private final HomepageCache homepageCache;
     private final AuditLogService auditLogService;
 
+    /**
+     * 构造品牌资料服务。
+     *
+     * @param repository 品牌资料仓储
+     * @param categoryRepository 分类仓储
+     * @param userRepository 用户仓储
+     * @param mapper 对象映射器
+     * @param homepageCache 首页缓存
+     * @param auditLogService 审计日志服务
+     */
     public BrandProfileService(
             BrandProfileRepository repository,
             ContentCategoryRepository categoryRepository,
@@ -45,11 +56,22 @@ public class BrandProfileService {
         this.auditLogService = auditLogService;
     }
 
+    /**
+     * 查询公开关于。
+     *
+     * @return 关于
+     */
     @Transactional(readOnly = true)
     public HomepageDtos.About publicAbout() {
         return toAbout(profile());
     }
 
+    /**
+     * 获取品牌资料设置。
+     *
+     * @param adminId 管理端ID
+     * @return 关于设置
+     */
     @Transactional(readOnly = true)
     public HomepageDtos.AboutSettings settings(Long adminId) {
         requireAdmin(adminId);
@@ -58,6 +80,14 @@ public class BrandProfileService {
         return new HomepageDtos.AboutSettings(about.summary(), about.offerings(), profile.getVersion());
     }
 
+    /**
+     * 更新品牌资料。
+     *
+     * @param adminId 管理端ID
+     * @param request 更新关于请求参数
+     * @param ipAddress IP地址
+     * @return 关于设置
+     */
     @Transactional
     public HomepageDtos.AboutSettings update(
             Long adminId,

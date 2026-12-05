@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 内容分类实体，对应数据表 content_category。 */
 @Getter
 @Setter
 @NoArgsConstructor

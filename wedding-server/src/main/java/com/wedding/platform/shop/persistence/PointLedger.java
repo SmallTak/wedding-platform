@@ -12,6 +12,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 积分流水实体，对应数据表 customer_point_ledger。 */
 @Getter
 @Setter
 @NoArgsConstructor

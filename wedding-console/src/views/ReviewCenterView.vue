@@ -78,6 +78,10 @@ const canPublishTarget = computed(() => (
 onMounted(loadQueue)
 
 
+/**
+ * 按关键词/审核状态/发布状态分页加载审核队列。
+ * @returns {Promise<void>}
+ */
 async function loadQueue() {
   loading.value = true
   try {
@@ -98,11 +102,17 @@ async function loadQueue() {
   }
 }
 
+/**
+ * 按当前筛选重新搜索审核队列（回到第一页）。
+ */
 function runSearch() {
   page.value = 0
   loadQueue()
 }
 
+/**
+ * 重置筛选为默认（待审核）并重新加载队列。
+ */
 function resetFilters() {
   Object.assign(filters, {
     keyword: '',
@@ -113,11 +123,20 @@ function resetFilters() {
   loadQueue()
 }
 
+/**
+ * 切换审核队列分页（页码转 0 起后加载）。
+ * @param {number} value 目标页码（1 起）
+ */
 function changePage(value) {
   page.value = value - 1
   loadQueue()
 }
 
+/**
+ * 打开审核详情抽屉并拉取该作品集的审核详情（清空已有勾选）。
+ * @param {Object} item 队列中的作品集
+ * @returns {Promise<void>}
+ */
 async function openDetail(item) {
   detailVisible.value = true
   detailLoading.value = true
@@ -134,24 +153,40 @@ async function openDetail(item) {
   }
 }
 
+/**
+ * 把接口返回的审核详情应用到页面并清空字段/图片勾选。
+ * @param {Object} data 审核详情
+ */
 function applyDetail(data) {
   detail.value = data
   selectedFieldIds.value = []
   selectedPhotoIds.value = []
 }
 
+/**
+ * 全选/取消全选待审核字段（已全选时清空，否则选中全部待审字段）。
+ */
 function togglePendingFields() {
   selectedFieldIds.value = selectedFieldCount.value === pendingFields.value.length
     ? []
     : pendingFields.value.map((item) => item.id)
 }
 
+/**
+ * 全选/取消全选待审核图片（已全选时清空，否则选中全部待审图片）。
+ */
 function togglePendingPhotos() {
   selectedPhotoIds.value = selectedPhotoCount.value === pendingPhotos.value.length
     ? []
     : pendingPhotos.value.map((photo) => photo.id)
 }
 
+/**
+ * 弹窗收集驳回原因（必填），用户取消时返回 null。
+ * @param {string} title 弹窗标题
+ * @param {string} prompt 弹窗提示文案
+ * @returns {Promise<string|null>} 驳回原因或 null
+ */
 async function askReason(title, prompt) {
   try {
     const result = await ElMessageBox.prompt(prompt, title, {
@@ -166,6 +201,11 @@ async function askReason(title, prompt) {
   }
 }
 
+/**
+ * 批量审核勾选的字段：驳回先收集原因，成功后刷新详情与队列，失败时重拉详情。
+ * @param {string} decision 审核决定 APPROVE/REJECT
+ * @returns {Promise<void>}
+ */
 async function reviewSelectedFields(decision) {
   if (!selectedFieldCount.value || !currentTarget.value) return
   const reason = decision === 'REJECT'
@@ -193,6 +233,11 @@ async function reviewSelectedFields(decision) {
   }
 }
 
+/**
+ * 批量审核勾选的图片：驳回先收集原因，成功后刷新详情与队列，失败时重拉详情。
+ * @param {string} decision 审核决定 APPROVE/REJECT
+ * @returns {Promise<void>}
+ */
 async function reviewSelectedPhotos(decision) {
   if (!selectedPhotoCount.value || !detail.value?.collection) return
   const reason = decision === 'REJECT'
@@ -219,6 +264,10 @@ async function reviewSelectedPhotos(decision) {
   }
 }
 
+/**
+ * 整集通过：通过当前作品集全部剩余待审核字段。
+ * @returns {Promise<void>}
+ */
 async function approveRemainingFields() {
   if (!currentTarget.value) return
   await runTargetMutation(
@@ -228,6 +277,10 @@ async function approveRemainingFields() {
   )
 }
 
+/**
+ * 整集驳回字段：收集原因后驳回全部剩余待审核字段。
+ * @returns {Promise<void>}
+ */
 async function rejectRemainingFields() {
   if (!currentTarget.value) return
   const reason = await askReason(
@@ -245,11 +298,19 @@ async function rejectRemainingFields() {
   )
 }
 
+/**
+ * 打开发布设置弹窗（实际发布在确认回调中执行）。
+ */
 function publishTarget() {
   if (!currentTarget.value) return
   publicationDialogVisible.value = true
 }
 
+/**
+ * 确认发布/重新上架当前作品集：带版本号与可见性设置提交，保留原推荐/置顶/排序。
+ * @param {Object} settings 发布弹窗回传的可见性与密码设置
+ * @returns {Promise<void>}
+ */
 async function confirmPublication(settings) {
   if (!currentTarget.value) return
   const republishing = currentTarget.value.publishStatus === 'OFFLINE'
@@ -269,6 +330,10 @@ async function confirmPublication(settings) {
   }
 }
 
+/**
+ * 弹窗收集下架原因后下架当前作品集。
+ * @returns {Promise<void>}
+ */
 async function offlineTarget() {
   if (!currentTarget.value) return
   let reason
@@ -297,6 +362,13 @@ async function offlineTarget() {
   )
 }
 
+/**
+ * 统一执行整集变更（通过/驳回/发布/下架）：成功刷新详情与队列，失败重拉详情保持一致。
+ * @param {Function} request 发起请求的函数，返回接口 Promise
+ * @param {string} successMessage 成功提示文案
+ * @param {string} fallback 失败兜底提示文案
+ * @returns {Promise<void>}
+ */
 async function runTargetMutation(request, successMessage, fallback) {
   mutating.value = true
   try {
@@ -312,6 +384,10 @@ async function runTargetMutation(request, successMessage, fallback) {
   }
 }
 
+/**
+ * 重新拉取当前作品集审核详情（变更失败后对齐服务端状态），拉取失败则关抽屉。
+ * @returns {Promise<void>}
+ */
 async function reloadDetail() {
   if (!currentTarget.value) return
   try {
@@ -322,6 +398,11 @@ async function reloadDetail() {
   }
 }
 
+/**
+ * 判断队列项能否发布：可发布状态，或已下架且审核已通过（可重新上架）。
+ * @param {Object} item 作品集对象
+ * @returns {boolean} 是否可发布
+ */
 function canPublish(item) {
   return item.publishStatus === 'READY'
     || (item.publishStatus === 'OFFLINE' && item.reviewStatus === 'APPROVED')

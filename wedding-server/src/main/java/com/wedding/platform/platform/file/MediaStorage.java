@@ -41,6 +41,19 @@ public class MediaStorage implements AutoCloseable {
     private final String prefix;
     private final int signedUrlSeconds;
 
+    /**
+     * 构造媒体存储。
+     *
+     * @param root 根
+     * @param backend 字符串
+     * @param secretId 密钥ID
+     * @param secretKey 密钥
+     * @param sessionToken 会话令牌
+     * @param region 地区
+     * @param bucket 存储桶
+     * @param prefix 字符串
+     * @param signedUrlSeconds 已签名链接Seconds
+     */
     @Autowired
     public MediaStorage(
             @Value("${app.storage.root}") String root,
@@ -68,6 +81,12 @@ public class MediaStorage implements AutoCloseable {
         this.signedUrlSeconds = signedUrlSeconds;
     }
 
+    /**
+     * 查询本地。
+     *
+     * @param root 根
+     * @return 媒体存储
+     */
     public static MediaStorage local(String root) {
         return new MediaStorage(Path.of(root), null, "", "wedding-platform", 300);
     }
@@ -119,6 +138,11 @@ public class MediaStorage implements AutoCloseable {
         return value;
     }
 
+    /**
+     * 判断是否COS。
+     *
+     * @return 判断结果
+     */
     public boolean isCos() { return client != null; }
 
     /** Only a single private staging object may be written; all headers are signed. */
@@ -138,6 +162,13 @@ public class MediaStorage implements AutoCloseable {
         }
     }
 
+    /**
+     * 验证上传。
+     *
+     * @param path 路径
+     * @param size 每页条数
+     * @param md5 字符串
+     */
     public void verifyUpload(String path, long size, String md5) {
         try {
             ObjectMetadata metadata = metadata(path);
@@ -155,6 +186,14 @@ public class MediaStorage implements AutoCloseable {
         }
     }
 
+    /**
+     * 下载上传。
+     *
+     * @param path 路径
+     * @param target 目标
+     * @param size 每页条数
+     * @param md5 字符串
+     */
     public void downloadUpload(String path, Path target, long size, String md5) throws IOException {
         verifyUpload(path, size, md5);
         String etag = HexFormat.of().formatHex(Base64.getDecoder().decode(md5));
@@ -180,6 +219,14 @@ public class MediaStorage implements AutoCloseable {
         }
     }
 
+    /**
+     * 复制上传。
+     *
+     * @param source 来源
+     * @param destination 目的地
+     * @param md5 字符串
+     * @param contentType 内容类型
+     */
     public void copyUpload(String source, String destination, String md5, String contentType) throws IOException {
         var request = new CopyObjectRequest(bucket, remoteKey(key(source)), bucket, remoteKey(key(destination)));
         request.setMatchingETagConstraints(List.of(HexFormat.of().formatHex(Base64.getDecoder().decode(md5))));
@@ -194,6 +241,13 @@ public class MediaStorage implements AutoCloseable {
         }
     }
 
+    /**
+     * 放入媒体存储。
+     *
+     * @param path 路径
+     * @param file 文件
+     * @param contentType 内容类型
+     */
     public void put(String path, Path file, String contentType) throws IOException {
         put(path, file, contentType, null);
     }
@@ -257,6 +311,11 @@ public class MediaStorage implements AutoCloseable {
         }
     }
 
+    /**
+     * 删除媒体存储。
+     *
+     * @param path 路径
+     */
     public void delete(String path) throws IOException {
         String relative = key(path);
         if (!isCos()) {
@@ -270,6 +329,12 @@ public class MediaStorage implements AutoCloseable {
         }
     }
 
+    /**
+     * 查询已签名链接。
+     *
+     * @param path 路径
+     * @return URI（可能为空）
+     */
     public Optional<URI> signedUrl(String path) {
         String relative = key(path);
         if (!isCos()) return Optional.empty();
@@ -283,6 +348,12 @@ public class MediaStorage implements AutoCloseable {
         }
     }
 
+    /**
+     * 查询本地资源。
+     *
+     * @param path 路径
+     * @return 资源
+     */
     public Resource localResource(String path) {
         if (isCos()) throw new IllegalStateException("COS does not read local image files");
         try {
@@ -300,6 +371,7 @@ public class MediaStorage implements AutoCloseable {
 
     private String remoteKey(String path) { return prefix + "/" + path; }
 
+    /** 关闭媒体存储。 */
     @Override
     @PreDestroy
     public void close() {

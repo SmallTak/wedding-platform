@@ -53,6 +53,10 @@ const metrics = computed(() => [
 
 onMounted(loadOverview)
 
+/**
+ * 加载工作台概览：管理员走概览接口，创作者则拉自己作品集后在前端统计计数与近期动态。
+ * @returns {Promise<void>}
+ */
 async function loadOverview() {
   loading.value = true
   errorMessage.value = ''

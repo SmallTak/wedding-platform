@@ -10,6 +10,9 @@ const loading = ref(false)
 const busy = ref(false)
 const done = ref(false)
 
+/**
+ * 加载订阅页数据：先取公开的订单通知模板 id，已登录时再查当前账号订阅状态与模板 id；失败按未订阅处理。
+ */
 async function load() {
   loading.value = true
   try {
@@ -30,6 +33,9 @@ async function load() {
   loading.value = false
 }
 
+/**
+ * 管理员订阅订单通知：校验扫码 bindCode、确保登录、微信端先拉 requestSubscribeMessage 授权（须点允许），再把 bindCode 提交后端绑定；成功后置 subscribed/done。
+ */
 async function subscribe() {
   if (busy.value) return
   if (!bindCode.value) { notify('请在后台扫码进入本页订阅'); return }
@@ -56,6 +62,9 @@ async function subscribe() {
   finally { busy.value = false }
 }
 
+/**
+ * 页面加载：从扫码 scene 参数解码出 bindCode（后台二维码带入），然后加载模板与订阅状态。
+ */
 onLoad((options) => {
   const scene = options?.scene ? decodeURIComponent(options.scene) : ''
   bindCode.value = scene.trim()

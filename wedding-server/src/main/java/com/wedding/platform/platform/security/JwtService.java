@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** JWT业务服务，处理JWT相关业务逻辑。 */
 @Service
 public class JwtService {
 
@@ -21,6 +22,13 @@ public class JwtService {
     private final String issuer;
     private final Duration ttl;
 
+    /**
+     * 构造JWT服务。
+     *
+     * @param jwtEncoder JWT编码器
+     * @param issuer 字符串
+     * @param ttl 时长
+     */
     public JwtService(
             JwtEncoder jwtEncoder,
             @Value("${app.security.jwt.issuer}") String issuer,
@@ -31,6 +39,13 @@ public class JwtService {
         this.ttl = ttl;
     }
 
+    /**
+     * 发放JWT。
+     *
+     * @param user 用户
+     * @param permissions 权限
+     * @return Issued令牌
+     */
     public IssuedToken issue(SystemUser user, List<String> permissions) {
         Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plus(ttl);
@@ -56,6 +71,12 @@ public class JwtService {
         return new IssuedToken(value, expiresAt);
     }
 
+    /**
+     * Issued令牌记录。
+     *
+     * @param value 字符串
+     * @param expiresAt 过期时间
+     */
     public record IssuedToken(String value, Instant expiresAt) {
     }
 }

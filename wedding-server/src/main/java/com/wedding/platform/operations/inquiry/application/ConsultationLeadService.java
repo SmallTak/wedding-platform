@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
+/** Consultation线索业务服务，处理Consultation线索相关业务逻辑。 */
 @Service
 public class ConsultationLeadService {
 
@@ -62,6 +63,18 @@ public class ConsultationLeadService {
     private final Map<String, Deque<Instant>> submissionBuckets = new ConcurrentHashMap<>();
     private final AtomicLong submissionCount = new AtomicLong();
 
+    /**
+     * 构造Consultation线索服务。
+     *
+     * @param leadRepository 线索仓储
+     * @param userRepository 用户仓储
+     * @param auditLogService 审计日志服务
+     * @param notificationService 通知服务
+     * @param collectionRepository 作品集仓储
+     * @param categoryRepository 分类仓储
+     * @param customerInquiries 客户咨询
+     * @param permissions 权限
+     */
     public ConsultationLeadService(
             ConsultationLeadRepository leadRepository,
             SystemUserRepository userRepository,
@@ -82,6 +95,11 @@ public class ConsultationLeadService {
         this.notificationService = notificationService;
     }
 
+    /**
+     * 查询选项。
+     *
+     * @return 咨询选项
+     */
     public InquiryDtos.InquiryOptions options() {
         var groups = Arrays.stream(InquiryActivityType.values()).collect(Collectors.groupingBy(
                 InquiryActivityType::group, LinkedHashMap::new, Collectors.toList()));
@@ -96,6 +114,12 @@ public class ConsultationLeadService {
         );
     }
 
+    /**
+     * 查询来源作品集。
+     *
+     * @param id ID
+     * @return 来源作品集响应
+     */
     @Transactional(readOnly = true)
     public InquiryDtos.SourceCollectionResponse sourceCollection(Long id) {
         return requireSourceCollection(id, HttpStatus.NOT_FOUND);
@@ -114,6 +138,13 @@ public class ConsultationLeadService {
         return new InquiryDtos.SourceCollectionResponse(collection.getId(), collection.getTitle(), categoryName);
     }
 
+    /**
+     * 创建Consultation线索。
+     *
+     * @param request 创建咨询请求参数
+     * @param clientIp 客户端IP
+     * @return 咨询Receipt
+     */
     @Transactional
     public InquiryDtos.InquiryReceipt create(
             InquiryDtos.CreateInquiryRequest request,
@@ -180,6 +211,23 @@ public class ConsultationLeadService {
         return new InquiryDtos.InquiryReceipt(lead.getReferenceCode(), lead.getCreatedAt());
     }
 
+    /**
+     * 分页查询Consultation线索列表。
+     *
+     * @param adminId 管理端ID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param keyword 搜索关键词
+     * @param followStatus 关注状态
+     * @param activityType activity类型
+     * @param siteVisitStatus 站点访问状态
+     * @param eventDateFrom 事件日期来源
+     * @param eventDateTo 事件日期目标
+     * @param task 任务
+     * @param mine 是否我的
+     * @param overdue 布尔值
+     * @return 咨询分页结果
+     */
     @Transactional(readOnly = true)
     public InquiryDtos.InquiryPage list(
             Long adminId,
@@ -232,6 +280,12 @@ public class ConsultationLeadService {
         return generatedAt.atZone(ZoneId.of("Asia/Shanghai")).toLocalDate().plusDays(7).atStartOfDay();
     }
 
+    /**
+     * 查询任务。
+     *
+     * @param adminId 管理端ID
+     * @return 咨询任务
+     */
     @Transactional(readOnly = true)
     public InquiryDtos.InquiryTasks tasks(Long adminId) {
         requireAdmin(adminId);
@@ -249,6 +303,13 @@ public class ConsultationLeadService {
                 result.getContent().stream().map(this::toResponse).toList());
     }
 
+    /**
+     * 查询Consultation线索详情。
+     *
+     * @param adminId 管理端ID
+     * @param leadId 线索ID
+     * @return 咨询响应
+     */
     @Transactional(readOnly = true)
     public InquiryDtos.InquiryResponse detail(Long adminId, Long leadId) {
         requireAdmin(adminId);
@@ -257,6 +318,15 @@ public class ConsultationLeadService {
                         "Consultation lead was not found")));
     }
 
+    /**
+     * 更新Consultation线索。
+     *
+     * @param adminId 管理端ID
+     * @param leadId 线索ID
+     * @param request 更新咨询请求参数
+     * @param ipAddress IP地址
+     * @return 咨询响应
+     */
     @Transactional
     public InquiryDtos.InquiryResponse update(
             Long adminId,
@@ -291,6 +361,15 @@ public class ConsultationLeadService {
         return toResponse(lead);
     }
 
+    /**
+     * 更新站点访问。
+     *
+     * @param adminId 管理端ID
+     * @param leadId 线索ID
+     * @param request 更新站点访问请求参数
+     * @param ipAddress IP地址
+     * @return 咨询响应
+     */
     @Transactional
     public InquiryDtos.InquiryResponse updateSiteVisit(
             Long adminId, Long leadId, InquiryDtos.UpdateSiteVisitRequest request, String ipAddress
@@ -338,6 +417,12 @@ public class ConsultationLeadService {
         return toResponse(lead);
     }
 
+    /**
+     * Consultation线索相关操作。
+     *
+     * @param adminId 管理端ID
+     * @return 列表
+     */
     @Transactional(readOnly = true)
     public java.util.List<InquiryDtos.Assignee> assignees(Long adminId) {
         requireAdmin(adminId);
@@ -353,6 +438,15 @@ public class ConsultationLeadService {
                 && permissions.findResourcesByUserId(user.getId()).contains("/operations/inquiries");
     }
 
+    /**
+     * 查询工作流。
+     *
+     * @param adminId 管理端ID
+     * @param leadId 线索ID
+     * @param request 工作流请求参数
+     * @param ip IP地址
+     * @return 咨询响应
+     */
     @Transactional
     public InquiryDtos.InquiryResponse workflow(Long adminId, Long leadId, InquiryDtos.WorkflowRequest request, String ip) {
         SystemUser admin = requireAdmin(adminId);

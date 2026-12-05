@@ -13,6 +13,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 操作日志实体，对应数据表 operation_log。 */
 @Getter
 @Setter
 @NoArgsConstructor

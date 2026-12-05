@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import java.time.Instant;
 
+/** 客户收藏实体，对应数据表 customer_favorite。 */
 @Entity @Table(name = "customer_favorite") @Getter @Setter
 public class CustomerFavorite {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;

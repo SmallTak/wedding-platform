@@ -75,6 +75,9 @@ const pointsNote = computed(() => {
   return `余额 ${points.value}`
 })
 
+/**
+ * 刷新积分余额（/customer/points）；用 pointsGeneration 防旧请求覆盖新结果，失败存 pointsError。
+ */
 async function refreshPoints() {
   if (!session.token) return
   const current = ++pointsGeneration
@@ -87,6 +90,9 @@ async function refreshPoints() {
   }
 }
 
+/**
+ * 刷新我的页货架数据：并行取最近收藏（3 条取前 2 展示）与兑换单，统计待自取笔数并取前 2 条展示；失败清空展示数据。
+ */
 async function refreshShelf() {
   if (!session.token) return
   const current = ++shelfGeneration
@@ -110,6 +116,9 @@ async function refreshShelf() {
   }
 }
 
+/**
+ * 我的页整体刷新：并行刷新用户资料、收藏 ids、积分与货架数据，任一失败且仍是同一登录代次时展示错误。
+ */
 async function refresh() {
   if (!session.token) return
   error.value = ''
@@ -121,6 +130,9 @@ async function refresh() {
   }
 }
 
+/**
+ * 我的页点登录：微信登录后整体刷新并提示成功；busy 防重复点击。
+ */
 async function signIn() {
   if (busy.value) return
   busy.value = true
@@ -132,6 +144,9 @@ async function signIn() {
   finally { busy.value = false }
 }
 
+/**
+ * 点编辑资料：确保登录后跳个人资料页。
+ */
 async function editProfile() {
   try {
     await ensureLogin()
@@ -139,6 +154,10 @@ async function editProfile() {
   } catch (e) { notify(e) }
 }
 
+/**
+ * 我的页通用入口跳转：确保登录后按页面名拼 /pages/{page}/index 跳转。
+ * @param {string} page 目标页面目录名，如 favorites、points
+ */
 async function open(page) {
   try {
     await ensureLogin()
@@ -146,6 +165,9 @@ async function open(page) {
   } catch (e) { notify(e) }
 }
 
+/**
+ * 开启生日祝福订阅：确保登录后取生日模板 id，微信端拉 requestSubscribeMessage 授权并按用户选择提示；未配置模板或非微信环境给出对应提示。
+ */
 async function enableBirthdayBlessing() {
   try {
     await ensureLogin()
@@ -170,10 +192,17 @@ async function enableBirthdayBlessing() {
   } catch (e) { notify(e) }
 }
 
+/**
+ * 点击我的页收藏作品缩略，跳作品详情页。
+ * @param {number|string} id 作品 id
+ */
 function openWork(id) {
   uni.navigateTo({ url: `/pages/detail/index?id=${id}` })
 }
 
+/**
+ * 退出登录：先弹确认框（说明收藏/兑换记录保留在账号里），确认后调 logout 并清错误状态。
+ */
 function signOut() {
   uni.showModal({
     title: '退出登录',

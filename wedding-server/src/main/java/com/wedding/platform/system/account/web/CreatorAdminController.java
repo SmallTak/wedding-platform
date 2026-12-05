@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** 创作者管理端接口控制器，提供创作者管理端相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api/admin")
 @PreAuthorize("hasAuthority('/accounts/creators')")
@@ -28,10 +29,23 @@ public class CreatorAdminController {
 
     private final AccountService accountService;
 
+    /**
+     * 构造创作者管理端控制器。
+     *
+     * @param accountService 账号服务
+     */
     public CreatorAdminController(AccountService accountService) {
         this.accountService = accountService;
     }
 
+    /**
+     * 查询创作者。
+     *
+     * @param keyword 搜索关键词
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 对象
+     */
     @GetMapping("/creators")
     public Object creators(
             @RequestParam(required = false) String keyword,
@@ -42,6 +56,14 @@ public class CreatorAdminController {
         return accountService.listCreatorsPaged(keyword, page, size == null ? 20 : size);
     }
 
+    /**
+     * 创建创作者。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 创建创作者请求参数
+     * @param servletRequest servlet请求
+     * @return 账号响应
+     */
     @PostMapping("/creators")
     @ResponseStatus(HttpStatus.CREATED)
     public AccountDtos.AccountResponse createCreator(
@@ -52,6 +74,15 @@ public class CreatorAdminController {
         return accountService.createCreator(AuthController.userId(jwt), request, clientIp(servletRequest));
     }
 
+    /**
+     * 更新状态。
+     *
+     * @param jwt 登录用户 JWT
+     * @param creatorId 创作者ID
+     * @param request 更新账号状态请求参数
+     * @param servletRequest servlet请求
+     * @return 账号响应
+     */
     @PatchMapping("/creators/{creatorId}/status")
     public AccountDtos.AccountResponse updateStatus(
             @AuthenticationPrincipal Jwt jwt,
@@ -62,6 +93,15 @@ public class CreatorAdminController {
         return accountService.updateCreatorStatus(AuthController.userId(jwt), creatorId, request.status(), clientIp(servletRequest));
     }
 
+    /**
+     * 更新专业角色。
+     *
+     * @param jwt 登录用户 JWT
+     * @param creatorId 创作者ID
+     * @param request 更新创作者角色请求参数
+     * @param servletRequest servlet请求
+     * @return 账号响应
+     */
     @PutMapping("/creators/{creatorId}/professional-roles")
     public AccountDtos.AccountResponse updateProfessionalRoles(
             @AuthenticationPrincipal Jwt jwt,
@@ -72,6 +112,15 @@ public class CreatorAdminController {
         return accountService.updateCreatorRoles(AuthController.userId(jwt), creatorId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 重置密码。
+     *
+     * @param jwt 登录用户 JWT
+     * @param creatorId 创作者ID
+     * @param request 已重置密码请求参数
+     * @param servletRequest servlet请求
+     * @return 账号响应
+     */
     @PostMapping("/creators/{creatorId}/reset-password")
     public AccountDtos.AccountResponse resetPassword(
             @AuthenticationPrincipal Jwt jwt,
@@ -82,6 +131,14 @@ public class CreatorAdminController {
         return accountService.resetCreatorPassword(AuthController.userId(jwt), creatorId, request.initialPassword(), clientIp(servletRequest));
     }
 
+    /**
+     * 删除创作者。
+     *
+     * @param jwt 登录用户 JWT
+     * @param creatorId 创作者ID
+     * @param version 版本号
+     * @param servletRequest servlet请求
+     */
     @DeleteMapping("/creators/{creatorId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCreator(
@@ -93,6 +150,11 @@ public class CreatorAdminController {
         accountService.deleteCreator(AuthController.userId(jwt), creatorId, version, clientIp(servletRequest));
     }
 
+    /**
+     * 查询专业角色。
+     *
+     * @return 专业角色响应列表
+     */
     @GetMapping("/professional-roles")
     public List<AccountDtos.ProfessionalRoleResponse> professionalRoles() {
         return accountService.listProfessionalRoles();

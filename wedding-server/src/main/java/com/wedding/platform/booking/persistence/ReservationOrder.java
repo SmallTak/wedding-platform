@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.*;
+/** 预约订单实体，对应数据表 reservation_order。 */
 @Getter @Setter @Entity @Table(name = "reservation_order")
 public class ReservationOrder extends BaseBusinessEntity {
     @Column(name = "order_no", nullable = false, length = 32)

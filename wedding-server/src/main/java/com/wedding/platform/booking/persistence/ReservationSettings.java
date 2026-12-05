@@ -2,6 +2,7 @@ package com.wedding.platform.booking.persistence;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+/** 预约设置实体，对应数据表 reservation_settings。 */
 @Getter @Setter @Entity @Table(name = "reservation_settings")
 public class ReservationSettings {
     @Id private Long id;

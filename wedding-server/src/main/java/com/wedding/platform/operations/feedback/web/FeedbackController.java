@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 
+/** 反馈接口控制器，提供反馈相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api/feedback")
 @PreAuthorize("hasAuthority('/operations/feedback')")
@@ -30,10 +31,29 @@ public class FeedbackController {
 
     private final FeedbackService feedbackService;
 
+    /**
+     * 构造反馈控制器。
+     *
+     * @param feedbackService 反馈服务
+     */
     public FeedbackController(FeedbackService feedbackService) {
         this.feedbackService = feedbackService;
     }
 
+    /**
+     * 查询反馈。
+     *
+     * @param jwt 登录用户 JWT
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param reviewStatus 审核状态
+     * @param publishStatus 发布状态
+     * @param collectionId 作品集ID
+     * @param keyword 搜索关键词
+     * @param createdFrom 已创建来源
+     * @param createdTo 已创建目标
+     * @return 反馈分页结果
+     */
     @GetMapping
     public FeedbackDtos.FeedbackPage feedback(
             @AuthenticationPrincipal Jwt jwt,
@@ -49,11 +69,25 @@ public class FeedbackController {
         return feedbackService.list(userId(jwt), page, size, reviewStatus, publishStatus, collectionId, keyword, createdFrom, createdTo);
     }
 
+    /**
+     * 查询选项。
+     *
+     * @param jwt 登录用户 JWT
+     * @return 反馈选项
+     */
     @GetMapping("/options")
     public FeedbackDtos.FeedbackOptions options(@AuthenticationPrincipal Jwt jwt) {
         return feedbackService.options(userId(jwt));
     }
 
+    /**
+     * 创建反馈。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request Upsert反馈请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public FeedbackDtos.FeedbackResponse create(
@@ -64,6 +98,15 @@ public class FeedbackController {
         return feedbackService.create(userId(jwt), request, clientIp(servletRequest));
     }
 
+    /**
+     * 更新反馈。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param request Upsert反馈请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PutMapping("/{feedbackId}")
     public FeedbackDtos.FeedbackResponse update(
             @AuthenticationPrincipal Jwt jwt,
@@ -74,6 +117,15 @@ public class FeedbackController {
         return feedbackService.update(userId(jwt), feedbackId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 回复反馈。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param request Upsert回复请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PutMapping("/{feedbackId}/reply")
     public FeedbackDtos.FeedbackResponse reply(
             @AuthenticationPrincipal Jwt jwt,
@@ -84,6 +136,14 @@ public class FeedbackController {
         return feedbackService.upsertReply(userId(jwt), feedbackId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 撤回反馈。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param version 版本号
+     * @param servletRequest servlet请求
+     */
     @DeleteMapping("/{feedbackId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void withdraw(

@@ -41,6 +41,9 @@ watch(
   },
 )
 
+/**
+ * 退出客户登录并回到客户登录页。
+ */
 function logout() {
   auth.logout()
   router.replace({ name: 'customer-login' })

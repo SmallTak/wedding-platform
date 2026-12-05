@@ -13,6 +13,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+/** 商城支付配置实体，对应数据表 shop_pay_config。 */
 @Getter
 @Setter
 @NoArgsConstructor

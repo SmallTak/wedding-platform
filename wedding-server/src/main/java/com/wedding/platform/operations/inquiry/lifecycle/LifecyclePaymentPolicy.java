@@ -16,13 +16,32 @@ public class LifecyclePaymentPolicy implements LinkedReservationPolicy {
  private final InquiryQuoteRepository quotes;
  private final InquiryServiceRequestRepository requests;
  private final ReservationOrderRepository orders;
+ /**
+  * 构造生命周期支付策略。
+  *
+  * @param leads 线索
+  * @param lifecycles 咨询生命周期仓储
+  * @param quotes 报价
+  * @param requests 请求
+  * @param orders 预约订单仓储
+  */
  public LifecyclePaymentPolicy(ConsultationLeadRepository leads,InquiryLifecycleRepository lifecycles,
   InquiryQuoteRepository quotes,InquiryServiceRequestRepository requests,ReservationOrderRepository orders) {
   this.leads=leads;this.lifecycles=lifecycles;this.quotes=quotes;this.requests=requests;this.orders=orders;
  }
+ /**
+  * 加锁生命周期支付。
+  *
+  * @param inquiryId 咨询ID
+  */
  @Override public void lock(Long inquiryId) {
   leads.lockById(inquiryId).orElseThrow(()->new ApiException(HttpStatus.NOT_FOUND,"INQUIRY_NOT_FOUND","需求不存在"));
  }
+ /**
+  * 断言校验Payable。
+  *
+  * @param order 排序方向
+  */
  @Override public void assertPayable(ReservationOrder order) {
   if(order.getInquiryId()==null) return;
   var lead=leads.findByIdAndDeletedFalse(order.getInquiryId()).orElseThrow(()->invalid("需求已不可用"));

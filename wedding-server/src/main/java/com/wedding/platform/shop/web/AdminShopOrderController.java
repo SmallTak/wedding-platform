@@ -18,17 +18,33 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
+/** 管理端商城订单接口控制器，提供管理端商城订单相关的 HTTP 接口。 */
 @RestController
 @PreAuthorize("hasRole('ADMIN') and hasAuthority('/shop/products')")
 public class AdminShopOrderController {
     private final ShopOrderService orders;
     private final ShopPayConfigService payConfig;
 
+    /**
+     * 构造管理端商城订单控制器。
+     *
+     * @param orders 商城订单服务
+     * @param payConfig 支付配置
+     */
     public AdminShopOrderController(ShopOrderService orders, ShopPayConfigService payConfig) {
         this.orders = orders;
         this.payConfig = payConfig;
     }
 
+    /**
+     * 分页查询管理端商城订单列表。
+     *
+     * @param keyword 搜索关键词
+     * @param status 状态
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 对象
+     */
     @GetMapping("/api/admin/shop/orders")
     public Object list(
             @RequestParam(required = false) String keyword,
@@ -40,6 +56,15 @@ public class AdminShopOrderController {
         return orders.listPaged(keyword, status, page, size == null ? 20 : size);
     }
 
+    /**
+     * 查询状态。
+     *
+     * @param jwt 登录用户 JWT
+     * @param id ID
+     * @param request 订单状态请求参数
+     * @param servletRequest servlet请求
+     * @return 订单响应
+     */
     @PutMapping("/api/admin/shop/orders/{id}/status")
     public ShopOrderDtos.OrderResponse status(
             @AuthenticationPrincipal Jwt jwt,
@@ -50,6 +75,14 @@ public class AdminShopOrderController {
         return orders.updateStatus(userId(jwt), id, request.status(), clientIp(servletRequest));
     }
 
+    /**
+     * 标记已支付。
+     *
+     * @param jwt 登录用户 JWT
+     * @param id ID
+     * @param servletRequest servlet请求
+     * @return 订单响应
+     */
     @PostMapping("/api/admin/shop/orders/{id}/mark-paid")
     public ShopOrderDtos.OrderResponse markPaid(
             @AuthenticationPrincipal Jwt jwt,
@@ -59,11 +92,24 @@ public class AdminShopOrderController {
         return orders.adminMarkPaid(userId(jwt), id, clientIp(servletRequest));
     }
 
+    /**
+     * 支付配置。
+     *
+     * @return 支付配置响应
+     */
     @GetMapping("/api/admin/shop/pay-config")
     public ShopOrderDtos.PayConfigResponse payConfig() {
         return payConfig.config();
     }
 
+    /**
+     * 更新支付配置。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 支付配置请求参数
+     * @param servletRequest servlet请求
+     * @return 支付配置响应
+     */
     @PutMapping("/api/admin/shop/pay-config")
     public ShopOrderDtos.PayConfigResponse updatePayConfig(
             @AuthenticationPrincipal Jwt jwt,
@@ -73,6 +119,14 @@ public class AdminShopOrderController {
         return payConfig.update(userId(jwt), request, clientIp(servletRequest));
     }
 
+    /**
+     * 更新积分规则。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 积分规则请求参数
+     * @param servletRequest servlet请求
+     * @return 支付配置响应
+     */
     @PutMapping("/api/admin/shop/points-rule")
     public ShopOrderDtos.PayConfigResponse updatePointsRule(
             @AuthenticationPrincipal Jwt jwt,

@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+/** 系统用户实体，对应数据表 sys_user。 */
 @Getter
 @Setter
 @NoArgsConstructor

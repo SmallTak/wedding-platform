@@ -1,5 +1,8 @@
 <script>
 import { restoreSession } from './lib/api'
+/**
+ * 应用生命周期：每次 onShow（切回前台）静默恢复/续期登录会话，失败不打扰用户浏览。
+ */
 export default { onShow() { restoreSession().catch(() => {}) } }
 </script>
 <style>

@@ -22,6 +22,7 @@ import java.math.BigDecimal;
                 columnNames = "photo_id"
         )
 )
+/** 首页轮播图项实体，对应数据表 homepage_carousel_item。 */
 public class HomepageCarouselItem extends BaseBusinessEntity {
 
     @Column(name = "photo_id", nullable = false)

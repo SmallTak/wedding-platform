@@ -32,6 +32,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+/** 作品集照片业务服务，处理作品集照片相关业务逻辑。 */
 @Service
 public class CollectionPhotoService {
 
@@ -46,6 +47,18 @@ public class CollectionPhotoService {
     private final AuditLogService auditLogService;
     private final ReviewRevisionService reviewRevisionService;
 
+    /**
+     * 构造作品集照片服务。
+     *
+     * @param collectionRepository 作品集仓储
+     * @param collectionCreatorRepository 作品集创作者仓储
+     * @param photoRepository 照片仓储
+     * @param assetRepository 资源仓储
+     * @param userRepository 用户仓储
+     * @param storageService 存储服务
+     * @param auditLogService 审计日志服务
+     * @param reviewRevisionService 审核修订服务
+     */
     public CollectionPhotoService(
             WorkCollectionRepository collectionRepository,
             CollectionCreatorRepository collectionCreatorRepository,
@@ -66,6 +79,13 @@ public class CollectionPhotoService {
         this.reviewRevisionService = reviewRevisionService;
     }
 
+    /**
+     * 分页查询照片。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @return 照片Batch响应
+     */
     @Transactional(readOnly = true)
     public PhotoDtos.PhotoBatchResponse listPhotos(Long operatorId, Long collectionId) {
         SystemUser actor = getActor(operatorId);
@@ -74,6 +94,13 @@ public class CollectionPhotoService {
         return toResponse(collection);
     }
 
+    /**
+     * 校验并获取上传访问。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param editable 布尔值
+     */
     @Transactional(readOnly = true)
     public void requireUploadAccess(Long operatorId, Long collectionId, boolean editable) {
         SystemUser actor = getActor(operatorId);
@@ -121,6 +148,15 @@ public class CollectionPhotoService {
         return photo.getId();
     }
 
+    /**
+     * 上传作品集照片。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param files 文件列表
+     * @param ipAddress IP地址
+     * @return 照片Batch响应
+     */
     @Transactional
     public PhotoDtos.PhotoBatchResponse upload(
             Long operatorId,
@@ -190,6 +226,11 @@ public class CollectionPhotoService {
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            /**
+             * 请求完成后的清理处理。
+             *
+             * @param status 状态
+             */
             @Override
             public void afterCompletion(int status) {
                 if (status != STATUS_COMMITTED) {
@@ -199,6 +240,15 @@ public class CollectionPhotoService {
         });
     }
 
+    /**
+     * 重排作品集照片。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 重排照片请求参数
+     * @param ipAddress IP地址
+     * @return 照片Batch响应
+     */
     @Transactional
     public PhotoDtos.PhotoBatchResponse reorder(
             Long operatorId,
@@ -251,6 +301,15 @@ public class CollectionPhotoService {
         return toResponse(collection);
     }
 
+    /**
+     * 设置封面。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 已设置封面请求参数
+     * @param ipAddress IP地址
+     * @return 照片Batch响应
+     */
     @Transactional
     public PhotoDtos.PhotoBatchResponse setCover(
             Long operatorId,
@@ -279,6 +338,15 @@ public class CollectionPhotoService {
         return toResponse(collection);
     }
 
+    /**
+     * 设置对比分组。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 已设置对比分组请求参数
+     * @param ipAddress IP地址
+     * @return 照片Batch响应
+     */
     @Transactional
     public PhotoDtos.PhotoBatchResponse setCompareGroups(
             Long operatorId,
@@ -358,6 +426,16 @@ public class CollectionPhotoService {
         return toResponse(collection);
     }
 
+    /**
+     * 删除照片。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param photoId 照片ID
+     * @param version 版本号
+     * @param ipAddress IP地址
+     * @return 照片Batch响应
+     */
     @Transactional
     public PhotoDtos.PhotoBatchResponse deletePhoto(
             Long operatorId,

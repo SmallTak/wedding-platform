@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import java.util.HashSet;
 import java.util.Set;
 
+/** 本地管理端初始化器，初始化本地管理端相关内容。 */
 @Component
 @ConditionalOnProperty(prefix = "app.bootstrap.admin", name = "enabled", havingValue = "true")
 public class LocalAdminInitializer implements ApplicationRunner {
@@ -24,6 +25,15 @@ public class LocalAdminInitializer implements ApplicationRunner {
     private final String mobile;
     private final String password;
 
+    /**
+     * 构造本地管理端初始化器。
+     *
+     * @param userRepository 用户仓储
+     * @param roleRepository 角色仓储
+     * @param passwordEncoder 密码编码器
+     * @param mobile 手机号
+     * @param password 密码
+     */
     public LocalAdminInitializer(
             SystemUserRepository userRepository,
             SystemRoleRepository roleRepository,
@@ -38,6 +48,11 @@ public class LocalAdminInitializer implements ApplicationRunner {
         this.password = password;
     }
 
+    /**
+     * 执行任务。
+     *
+     * @param args 应用Arguments
+     */
     @Override
     public void run(ApplicationArguments args) {
         if (userRepository.existsByAccountTypeAndDeletedFalse("ADMIN")) {

@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** 公开反馈业务服务，处理公开反馈相关业务逻辑。 */
 @Service
 public class PublicFeedbackService {
 
@@ -36,6 +37,14 @@ public class PublicFeedbackService {
     private final WorkCollectionRepository collectionRepository;
     private final SystemUserRepository userRepository;
 
+    /**
+     * 构造公开反馈服务。
+     *
+     * @param feedbackRepository 反馈仓储
+     * @param replyRepository 回复仓储
+     * @param collectionRepository 作品集仓储
+     * @param userRepository 用户仓储
+     */
     public PublicFeedbackService(
             CustomerFeedbackRepository feedbackRepository,
             FeedbackReplyRepository replyRepository,
@@ -48,6 +57,13 @@ public class PublicFeedbackService {
         this.userRepository = userRepository;
     }
 
+    /**
+     * 分页查询公开反馈列表。
+     *
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 反馈分页结果
+     */
     @Transactional(readOnly = true)
     public PublicFeedbackDtos.FeedbackPage list(int page, int size) {
         validatePage(page, size);
@@ -70,6 +86,12 @@ public class PublicFeedbackService {
         );
     }
 
+    /**
+     * 查询作品集反馈。
+     *
+     * @param collectionId 作品集ID
+     * @return 反馈列表
+     */
     @Transactional(readOnly = true)
     public List<PublicFeedbackDtos.Feedback> collectionFeedback(Long collectionId) {
         List<CustomerFeedback> feedback = feedbackRepository.findPublicFeedbackByCollection(
@@ -83,12 +105,24 @@ public class PublicFeedbackService {
         return feedback.stream().map(item -> toPublic(item, replies.get(item.getId()))).toList();
     }
 
+    /**
+     * 查询最新。
+     *
+     * @param size 每页条数
+     * @return 反馈列表
+     */
     @Transactional(readOnly = true)
     public List<PublicFeedbackDtos.Feedback> latest(int size) {
         int limitedSize = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
         return list(0, limitedSize).content();
     }
 
+    /**
+     * 查询按ID列表。
+     *
+     * @param ids ID列表
+     * @return 反馈列表
+     */
     @Transactional(readOnly = true)
     public List<PublicFeedbackDtos.Feedback> byIds(List<Long> ids) {
         if (ids.isEmpty()) {
@@ -119,6 +153,12 @@ public class PublicFeedbackService {
                 .orElse("评价 #" + feedbackId);
     }
 
+    /**
+     * 判断是否公开反馈。
+     *
+     * @param feedbackId 反馈ID
+     * @return 判断结果
+     */
     @Transactional(readOnly = true)
     public boolean isPublicFeedback(Long feedbackId) {
         return feedbackRepository.findByIdAndDeletedFalse(feedbackId).filter(this::isPublic).isPresent();

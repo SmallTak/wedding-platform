@@ -11,6 +11,11 @@ const trackedPublicRoutes = new Set([
   'reviews',
 ])
 
+/**
+ * 等待目标页面内容就绪：监听页面 aria-busy 结束或节点卸载，最多等 16 秒兜底，
+ * 供滚动恢复时避免在骨架屏阶段就定位导致位置错乱。
+ * @returns {Promise<void>} 内容就绪或超时后 resolve
+ */
 function waitForPageContent() {
   const page = document.querySelector('.site-shell[aria-busy="true"]')
   if (!page) return Promise.resolve()
@@ -106,6 +111,10 @@ const router = createRouter({
       meta: { title: '页面未找到' },
     },
   ],
+  /**
+   * 滚动行为：后退恢复或锚点跳转时先等页面内容就绪再定位；
+   * 导航已切换时放弃本次滚动，其余情况回到顶部。
+   */
   async scrollBehavior(to, from, savedPosition) {
     if (savedPosition || to.hash) {
       await nextTick()
@@ -118,6 +127,10 @@ const router = createRouter({
   },
 })
 
+/**
+ * 客户中心路由守卫：访客页（登录/注册）在已登录时跳回客户中心；
+ * 受保护页未登录跳登录并带回跳地址；资料未完善时强制先去账号设置。
+ */
 router.beforeEach(async (to) => {
   const auth = useCustomerAuthStore(pinia)
 
@@ -152,6 +165,9 @@ router.beforeEach(async (to) => {
   return true
 })
 
+/**
+ * 路由后置处理：按路由 meta 更新页面标题，并对首页/详情/评价页上报全站访问埋点。
+ */
 router.afterEach((to) => {
   document.title = `${to.meta.title || '重要场合 找糖诗'} | 糖诗美学`
   if (trackedPublicRoutes.has(to.name)) {

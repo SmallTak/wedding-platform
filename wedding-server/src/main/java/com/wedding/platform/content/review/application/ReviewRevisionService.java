@@ -46,6 +46,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** 审核修订业务服务，处理审核修订相关业务逻辑。 */
 @Service
 public class ReviewRevisionService {
 
@@ -85,6 +86,21 @@ public class ReviewRevisionService {
     private final MediaAssetRepository assetRepository;
     private final ObjectMapper objectMapper;
 
+    /**
+     * 构造审核修订服务。
+     *
+     * @param taskRepository 任务仓储
+     * @param itemRepository 项仓储
+     * @param actionRepository 操作仓储
+     * @param categoryRepository 分类仓储
+     * @param tagRepository 标签仓储
+     * @param collectionTagRepository 作品集标签仓储
+     * @param collectionCreatorRepository 作品集创作者仓储
+     * @param userRepository 用户仓储
+     * @param photoRepository 照片仓储
+     * @param assetRepository 资源仓储
+     * @param objectMapper 对象映射器
+     */
     public ReviewRevisionService(
             ReviewTaskRepository taskRepository,
             ReviewItemRepository itemRepository,
@@ -111,6 +127,14 @@ public class ReviewRevisionService {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * 提交作品集。
+     *
+     * @param collection 集合
+     * @param photos 照片
+     * @param operatorId operatorID
+     * @return 审核任务
+     */
     @Transactional
     public ReviewTask submitCollection(
             WorkCollection collection,
@@ -132,6 +156,12 @@ public class ReviewRevisionService {
         );
     }
 
+    /**
+     * 确保作品集Baseline。
+     *
+     * @param collection 集合
+     * @param photos 照片
+     */
     @Transactional
     public void ensureCollectionBaseline(WorkCollection collection, List<CollectionPhoto> photos) {
         if (taskRepository.findTopByTargetTypeAndTargetIdOrderByRevisionNoDesc(
@@ -154,6 +184,13 @@ public class ReviewRevisionService {
         );
     }
 
+    /**
+     * 取消待处理提交。
+     *
+     * @param targetType 目标类型
+     * @param targetId 目标ID
+     * @param operatorId operatorID
+     */
     @Transactional
     public void cancelPendingSubmission(ReviewTargetType targetType, Long targetId, Long operatorId) {
         List<ReviewTask> tasks = taskRepository
@@ -182,6 +219,13 @@ public class ReviewRevisionService {
         }
     }
 
+    /**
+     * 标记照片已移除。
+     *
+     * @param collectionId 作品集ID
+     * @param photoId 照片ID
+     * @param operatorId operatorID
+     */
     @Transactional
     public void markPhotoRemoved(Long collectionId, Long photoId, Long operatorId) {
         itemRepository.findCurrentBusinessItem(
@@ -202,6 +246,17 @@ public class ReviewRevisionService {
                 });
     }
 
+    /**
+     * 审核项。
+     *
+     * @param targetType 目标类型
+     * @param targetId 目标ID
+     * @param itemType 项类型
+     * @param itemIds 项ID列表
+     * @param decision 审核Decision
+     * @param reason 原因说明
+     * @param reviewerId reviewerID
+     */
     @Transactional
     public void reviewItems(
             ReviewTargetType targetType,
@@ -253,6 +308,16 @@ public class ReviewRevisionService {
         selected.stream().map(ReviewItem::getTaskId).distinct().forEach(this::refreshTaskStatus);
     }
 
+    /**
+     * 审核全部待处理字段。
+     *
+     * @param targetType 目标类型
+     * @param targetId 目标ID
+     * @param decision 审核Decision
+     * @param reason 原因说明
+     * @param reviewerId reviewerID
+     * @return 长整型数值列表
+     */
     @Transactional
     public List<Long> reviewAllPendingFields(
             ReviewTargetType targetType,
@@ -273,6 +338,14 @@ public class ReviewRevisionService {
         return pendingIds;
     }
 
+    /**
+     * 获取当前项。
+     *
+     * @param targetType 目标类型
+     * @param targetId 目标ID
+     * @param itemType 项类型
+     * @return 审核项列表
+     */
     @Transactional(readOnly = true)
     public List<ReviewItem> currentItems(
             ReviewTargetType targetType,
@@ -282,6 +355,14 @@ public class ReviewRevisionService {
         return itemRepository.findCurrentItemsByType(targetType, targetId, itemType);
     }
 
+    /**
+     * 查询全部Required字段已通过。
+     *
+     * @param targetType 目标类型
+     * @param targetId 目标ID
+     * @param requiredKeys required键
+     * @return 是否成功
+     */
     @Transactional(readOnly = true)
     public boolean allRequiredFieldsApproved(
             ReviewTargetType targetType,
@@ -294,6 +375,13 @@ public class ReviewRevisionService {
         return requiredKeys.stream().allMatch(key -> ReviewItemStatus.APPROVED == statuses.get(key));
     }
 
+    /**
+     * 审核修订相关操作。
+     *
+     * @param targetType 目标类型
+     * @param targetId 目标ID
+     * @return 审核History响应
+     */
     @Transactional(readOnly = true)
     public ReviewDtos.ReviewHistoryResponse history(ReviewTargetType targetType, Long targetId) {
         List<ReviewTask> tasks = taskRepository
@@ -727,12 +815,31 @@ public class ReviewRevisionService {
         return value == null ? "未填写" : String.valueOf(value);
     }
 
+    /**
+     * Snapshot记录。
+     *
+     * @param payload 载荷
+     */
     private record Snapshot(Map<String, Object> payload) {
     }
 
+    /**
+     * 照片Snapshot记录。
+     *
+     * @param businessId 业务ID
+     * @param snapshot 参数
+     */
     private record PhotoSnapshot(Long businessId, Snapshot snapshot) {
     }
 
+    /**
+     * 待处理项记录。
+     *
+     * @param itemType 项类型
+     * @param businessId 业务ID
+     * @param fieldKey 字段键
+     * @param snapshotJson snapshotJSON
+     */
     private record PendingItem(
             ReviewItemType itemType,
             Long businessId,

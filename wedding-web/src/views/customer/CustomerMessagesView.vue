@@ -46,6 +46,10 @@ watch(unreadOnly, () => {
   loadNotifications()
 })
 
+/**
+ * 分页加载客户站内消息（可只看未读），并用接口返回的未读数同步角标。
+ * @returns {Promise<void>}
+ */
 async function loadNotifications() {
   loading.value = true
   errorMessage.value = ''
@@ -66,6 +70,11 @@ async function loadNotifications() {
   }
 }
 
+/**
+ * 把单条消息标记为已读并同步未读角标；版本冲突时刷新列表并提示重操作。
+ * @param {Object} item 消息记录
+ * @returns {Promise<boolean>} 是否标记成功（已读或新标记成功为 true）
+ */
 async function markRead(item) {
   if (item.readAt) return true
   if (saving.value) return false
@@ -90,6 +99,10 @@ async function markRead(item) {
   }
 }
 
+/**
+ * 一键把全部消息标记为已读并刷新列表。
+ * @returns {Promise<void>}
+ */
 async function markAllRead() {
   if (!unreadCount.value || saving.value) return
   saving.value = true
@@ -105,6 +118,11 @@ async function markAllRead() {
   }
 }
 
+/**
+ * 打开消息：先标记已读，再按关联业务跳转到对应页面。
+ * @param {Object} item 消息记录
+ * @returns {Promise<void>}
+ */
 async function openNotification(item) {
   const read = await markRead(item)
   if (!read) return
@@ -112,21 +130,40 @@ async function openNotification(item) {
   if (destination) await router.push(destination)
 }
 
+/**
+ * 按消息关联类型算跳转目标（评价类去我的评价），无目标返回 null。
+ * @param {Object} item 消息记录
+ * @returns {Object|null} 路由对象或 null
+ */
 function destinationFor(item) {
   if (item.relatedType === 'FEEDBACK') return { name: 'customer-feedback' }
   return null
 }
 
+/**
+ * 按消息关联类型返回跳转按钮文案。
+ * @param {Object} item 消息记录
+ * @returns {string} 按钮文案
+ */
 function destinationLabel(item) {
   return item.relatedType === 'FEEDBACK' ? '查看评价记录' : '查看详情'
 }
 
+/**
+ * 切换消息分页（越界忽略）。
+ * @param {number} nextPage 目标页码（0 起）
+ */
 function changePage(nextPage) {
   if (nextPage < 0 || nextPage >= totalPages.value) return
   page.value = nextPage
   loadNotifications()
 }
 
+/**
+ * 把消息时间格式化为中文日期时间（年月日时分），空值返回空串。
+ * @param {*} value 日期时间字符串/时间戳
+ * @returns {string} 格式化后的日期时间
+ */
 function formatDate(value) {
   if (!value) return ''
   return new Intl.DateTimeFormat('zh-CN', {

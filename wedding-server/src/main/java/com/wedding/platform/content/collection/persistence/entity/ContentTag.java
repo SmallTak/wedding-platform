@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 内容标签实体，对应数据表 content_tag。 */
 @Getter
 @Setter
 @NoArgsConstructor

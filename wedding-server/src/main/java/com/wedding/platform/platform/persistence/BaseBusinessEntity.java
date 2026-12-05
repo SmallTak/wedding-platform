@@ -13,6 +13,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 基础业务实体。 */
 @Getter
 @Setter
 @MappedSuperclass

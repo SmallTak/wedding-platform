@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.concurrent.TimeUnit;
 
+/** 头像接口控制器，提供头像相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api")
 public class AvatarController {
@@ -27,12 +28,26 @@ public class AvatarController {
     private final AccountService accountService;
     private final MediaStorage mediaStorage;
 
+    /**
+     * 构造头像控制器。
+     *
+     * @param storageService 存储服务
+     * @param accountService 账号服务
+     * @param mediaStorage 媒体存储
+     */
     public AvatarController(AvatarStorageService storageService, AccountService accountService, MediaStorage mediaStorage) {
         this.mediaStorage = mediaStorage;
         this.storageService = storageService;
         this.accountService = accountService;
     }
 
+    /**
+     * 上传头像。
+     *
+     * @param jwt 登录用户 JWT
+     * @param file 文件
+     * @return 头像响应
+     */
     @PostMapping(path = "/account/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public AvatarResponse upload(
             @AuthenticationPrincipal Jwt jwt,
@@ -43,6 +58,13 @@ public class AvatarController {
         return new AvatarResponse(storageService.store(userId, file));
     }
 
+    /**
+     * 查询头像。
+     *
+     * @param userId 用户ID
+     * @param fileName 文件名称
+     * @return 资源响应
+     */
     @GetMapping("/public/avatars/{userId}/{fileName:.+}")
     public ResponseEntity<Resource> avatar(
             @PathVariable Long userId,
@@ -71,6 +93,11 @@ public class AvatarController {
         return MediaType.IMAGE_JPEG;
     }
 
+    /**
+     * 头像响应记录。
+     *
+     * @param path 路径
+     */
     public record AvatarResponse(String path) {
     }
 }

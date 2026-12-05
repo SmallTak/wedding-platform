@@ -43,10 +43,27 @@ async function load(reset = false) {
     items.value = reset ? data.content : [...items.value, ...data.content]; total.value = data.totalElements; pages.value = data.totalPages; page.value++
   } catch (e) { if (sequence === generation) error.value = e.message } finally { if (sequence === generation) loading.value = false }
 }
+/**
+ * 加载作品分类列表供筛选 chips 使用，失败时置空。
+ */
 async function loadCategories() { try { categories.value = await request('/public/content/categories') } catch { categories.value = [] } }
+/**
+ * 切换收藏筛选分类并重新从第一页加载。
+ * @param {number|string|null} id 分类 id，null 表示全部
+ */
 function pickCategory(id) { categoryId.value = id; load(true) }
+/**
+ * 页面显示时初始化：未登录直接返回；已登录并行加载收藏列表、全局收藏 ids 与分类。
+ */
 async function initialize() { if (!session.token) return; await Promise.all([load(true), refreshFavorites().catch(notify), loadCategories()]) }
+/**
+ * 未登录状态点登录：走微信登录后重新初始化收藏页。
+ */
 async function signIn() { try { await ensureLogin(); await initialize() } catch (e) { notify(e) } }
+/**
+ * 取消收藏某作品，成功后刷新收藏列表。
+ * @param {number|string} id 作品 id
+ */
 async function remove(id) { if (await setFavorite(id, false)) await load(true) }
 onShow(initialize)
 onReachBottom(() => { if (page.value < pages.value) load() })

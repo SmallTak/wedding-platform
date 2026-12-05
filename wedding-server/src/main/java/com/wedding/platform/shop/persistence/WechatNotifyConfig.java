@@ -12,6 +12,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 微信通知配置实体，对应数据表 wechat_notify_config。 */
 @Getter
 @Setter
 @NoArgsConstructor

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** 客户收藏业务服务，处理客户收藏相关业务逻辑。 */
 @Service
 public class CustomerFavoriteService {
     /** 首次收藏奖励积分（只发一次，金额集中在此方便调整）。 */
@@ -28,23 +29,78 @@ public class CustomerFavoriteService {
     private final AccountService accounts;
     private final ShopService shop;
 
+    /**
+     * 构造客户收藏服务。
+     *
+     * @param favorites 收藏
+     * @param collections 公开作品集服务
+     * @param users 系统用户仓储
+     * @param accounts 账号
+     * @param shop 商城
+     */
     public CustomerFavoriteService(CustomerFavoriteRepository favorites, PublicCollectionService collections,
                                    SystemUserRepository users, AccountService accounts, ShopService shop) {
         this.favorites = favorites; this.collections = collections; this.users = users; this.accounts = accounts;
         this.shop = shop;
     }
+    /**
+     * 项记录。
+     *
+     * @param collectionId 作品集ID
+     * @param collection 作品集汇总
+     * @param available 是否可用
+     * @param favoritedAt favorited时间
+     */
     public record Item(Long collectionId, CollectionSummary collection, boolean available, Instant favoritedAt) {}
+    /**
+     * 收藏分页记录。
+     *
+     * @param content 内容
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param totalElements 总记录数
+     * @param totalPages 总页数
+     */
     public record FavoritePage(List<Item> content, int page, int size, long totalElements, int totalPages) {}
+    /**
+     * 状态记录。
+     *
+     * @param collectionId 作品集ID
+     * @param favorited 布尔值
+     */
     public record State(Long collectionId, boolean favorited) {}
 
+    /**
+     * 查询ID列表。
+     *
+     * @param userId 用户ID
+     * @return 长整型数值列表
+     */
     @Transactional(readOnly = true)
     public List<Long> ids(Long userId) { accounts.getUser(userId); return favorites.activeIds(userId); }
 
+    /**
+     * 分页查询客户收藏列表。
+     *
+     * @param userId 用户ID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 收藏分页结果
+     */
     @Transactional(readOnly = true)
     public FavoritePage list(Long userId, int page, int size) {
         return list(userId, page, size, null);
     }
 
+    /**
+     * 分页查询客户收藏列表。
+     *
+     * @param userId 用户ID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param categoryId 分类ID
+     * @return 收藏分页结果
+     */
     @Transactional(readOnly = true)
     public FavoritePage list(Long userId, int page, int size, Long categoryId) {
         accounts.getUser(userId);
@@ -62,6 +118,14 @@ public class CustomerFavoriteService {
         return new FavoritePage(items, page, size, result.getTotalElements(), result.getTotalPages());
     }
 
+    /**
+     * 设置客户收藏。
+     *
+     * @param userId 用户ID
+     * @param collectionId 作品集ID
+     * @param enabled 是否启用
+     * @return 状态
+     */
     @Transactional
     public State set(Long userId, Long collectionId, boolean enabled) {
         // Serialize writes for an account, including the first insert and retries from two devices.

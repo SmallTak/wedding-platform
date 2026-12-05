@@ -27,6 +27,10 @@ onMounted(async () => {
   await Promise.all([loadCategories(), loadFavorites()])
 })
 
+/**
+ * 加载分类下拉选项，失败时置空不阻塞收藏列表。
+ * @returns {Promise<void>}
+ */
 async function loadCategories() {
   try {
     const { data } = await publicApi.categories()
@@ -36,6 +40,10 @@ async function loadCategories() {
   }
 }
 
+/**
+ * 分页加载我的收藏（可按分类筛选），并同步刷新收藏 id 缓存。
+ * @returns {Promise<void>}
+ */
 async function loadFavorites() {
   loading.value = true
   errorMessage.value = ''
@@ -56,26 +64,48 @@ async function loadFavorites() {
   }
 }
 
+/**
+ * 切换收藏分页（越界忽略）。
+ * @param {number} nextPage 目标页码（0 起）
+ */
 function changePage(nextPage) {
   if (nextPage < 0 || nextPage >= totalPages.value) return
   page.value = nextPage
   loadFavorites()
 }
 
+/**
+ * 按当前分类筛选重新加载收藏（回到第一页）。
+ */
 function runFilter() {
   page.value = 0
   loadFavorites()
 }
 
+/**
+ * 取消收藏指定作品集，成功后刷新当前收藏列表。
+ * @param {number|string} collectionId 作品集 id
+ * @returns {Promise<void>}
+ */
 async function removeFavorite(collectionId) {
   const result = await favoritesStore.toggle(collectionId)
   if (result.ok) loadFavorites()
 }
 
+/**
+ * 取收藏作品集的封面图地址（预览图优先，其次缩略图、原图）。
+ * @param {Object} item 收藏记录
+ * @returns {string|undefined} 封面图地址
+ */
 function coverOf(item) {
   return item.collection?.coverPreviewUrl || item.collection?.coverThumbnailUrl || item.collection?.coverOriginalUrl
 }
 
+/**
+ * 以跨域匿名方式加载一张图片并返回 Image 对象，供灵感册拼图绘制。
+ * @param {string} url 图片地址
+ * @returns {Promise<HTMLImageElement>} 加载完成的图片对象
+ */
 function loadImage(url) {
   return new Promise((resolve, reject) => {
     const img = new Image()
@@ -86,6 +116,11 @@ function loadImage(url) {
   })
 }
 
+/**
+ * 生成灵感册拼图：取前 9 件可用收藏封面在 canvas 上拼成 3 列长图并生成下载地址，
+ * 可用收藏或成功加载图片不足 6 件时提示无法生成。
+ * @returns {Promise<void>}
+ */
 async function generateInspiration() {
   if (generating.value || !canGenerateInspiration.value) return
   generating.value = true

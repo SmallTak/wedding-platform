@@ -36,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 安全配置类。 */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {

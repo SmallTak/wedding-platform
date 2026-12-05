@@ -21,6 +21,10 @@ const statusFilter = ref('')
 const categoryFilter = ref('')
 const dialogVisible = ref(false)
 const editingId = ref(null)
+/**
+ * 生成空白商品表单（新建与编辑回填的基底）。
+ * @returns {Object} 空白商品表单对象
+ */
 const emptyForm = () => ({
   version: null,
   name: '',
@@ -62,6 +66,10 @@ watch(redemptionQuery, () => {
 
 onMounted(load)
 
+/**
+ * 并行加载商品、分类与兑换记录（页面首次与变更后刷新共用）。
+ * @returns {Promise<void>}
+ */
 async function load() {
   loading.value = true
   try {
@@ -74,6 +82,10 @@ async function load() {
   }
 }
 
+/**
+ * 按关键词/分类/状态与分页加载商品列表。
+ * @returns {Promise<void>}
+ */
 async function loadProducts() {
   const { data } = await shopApi.products({
     page: productPage.value - 1,
@@ -86,6 +98,10 @@ async function loadProducts() {
   productTotal.value = data.totalElements || 0
 }
 
+/**
+ * 按关键词与分页加载积分兑换记录。
+ * @returns {Promise<void>}
+ */
 async function loadRedemptions() {
   const { data } = await shopApi.redemptions({
     page: redemptionPage.value - 1,
@@ -96,38 +112,65 @@ async function loadRedemptions() {
   redemptionTotal.value = data.totalElements || 0
 }
 
+/**
+ * 商品筛选变更后回到第一页重新加载。
+ */
 function onProductFilterChange() {
   productPage.value = 1
   loadProducts()
 }
 
+/**
+ * 切换商品分页并重新加载。
+ * @param {number} next 目标页码（1 起）
+ */
 function onProductPageChange(next) {
   productPage.value = next
   loadProducts()
 }
 
+/**
+ * 切换商品每页条数并回到第一页重新加载。
+ * @param {number} next 每页条数
+ */
 function onProductSizeChange(next) {
   productPageSize.value = next
   productPage.value = 1
   loadProducts()
 }
 
+/**
+ * 切换兑换记录分页并重新加载。
+ * @param {number} next 目标页码（1 起）
+ */
 function onRedemptionPageChange(next) {
   redemptionPage.value = next
   loadRedemptions()
 }
 
+/**
+ * 切换兑换记录每页条数并回到第一页重新加载。
+ * @param {number} next 每页条数
+ */
 function onRedemptionSizeChange(next) {
   redemptionPageSize.value = next
   redemptionPage.value = 1
   loadRedemptions()
 }
 
+/**
+ * 取商品主图列表（新字段优先，旧单图字段兜底成单元素数组）。
+ * @param {Object} product 商品对象
+ * @returns {Array} 主图路径数组
+ */
 function galleryOf(product) {
   if (product.imagePaths?.length) return product.imagePaths
   return product.imagePath ? [product.imagePath] : []
 }
 
+/**
+ * 打开新建商品弹窗并重置表单（默认选第一个分类）。
+ */
 function openCreate() {
   editingId.value = null
   Object.assign(form, emptyForm())
@@ -138,22 +181,38 @@ function openCreate() {
   dialogVisible.value = true
 }
 
+/**
+ * 取商品详情图列表（无详情图时返回空数组）。
+ * @param {Object} product 商品对象
+ * @returns {Array} 详情图路径数组
+ */
 function detailGalleryOf(product) {
   return product.detailImagePaths || []
 }
 
+/**
+ * 打开新建商品分类弹窗（排序默认排到末尾）。
+ */
 function openCreateCategory() {
   editingCategoryId.value = null
   Object.assign(categoryForm, { version: null, name: '', sortOrder: categories.value.length, status: 'ACTIVE' })
   categoryDialogVisible.value = true
 }
 
+/**
+ * 打开编辑商品分类弹窗并回填分类资料。
+ * @param {Object} category 待编辑分类
+ */
 function openEditCategory(category) {
   editingCategoryId.value = category.id
   Object.assign(categoryForm, { version: category.version, name: category.name, sortOrder: category.sortOrder, status: category.status })
   categoryDialogVisible.value = true
 }
 
+/**
+ * 保存商品分类：名称必填，编辑时带版本号，成功后刷新页面数据。
+ * @returns {Promise<void>}
+ */
 async function saveCategory() {
   if (!categoryForm.name.trim()) {
     ElMessage.warning('请填写分类名称')
@@ -176,6 +235,11 @@ async function saveCategory() {
   }
 }
 
+/**
+ * 确认后删除商品分类（其下商品自动移到其他分类），成功后刷新页面数据。
+ * @param {Object} category 待删除分类
+ * @returns {Promise<void>}
+ */
 async function removeCategory(category) {
   try {
     await ElMessageBox.confirm(`确认删除分类「${category.name}」？该分类下的商品会自动移到其他分类。`, '删除分类', { type: 'warning' })
@@ -189,6 +253,11 @@ async function removeCategory(category) {
   }
 }
 
+/**
+ * 组装商品分类行操作（编辑/删除）。
+ * @param {Object} category 分类对象
+ * @returns {Array} 行操作配置数组
+ */
 function categoryActions(category) {
   return [
     { key: 'edit', label: '编辑', icon: Pencil, primary: true, onClick: () => openEditCategory(category) },
@@ -196,10 +265,19 @@ function categoryActions(category) {
   ]
 }
 
+/**
+ * 给商品表单新增一行空规格（价格默认跟随商品价、排序排到末尾）。
+ */
 function addVariant() {
   form.variants.push({ id: null, name: '', price: form.price || 1, stock: 0, sortOrder: form.variants.length, status: 'ACTIVE', imagePath: '' })
 }
 
+/**
+ * 上传指定规格的图片并保存路径到该规格行。
+ * @param {number} index 规格行下标
+ * @param {Event} event 文件 input 的 change 事件
+ * @returns {Promise<void>}
+ */
 async function uploadVariantImage(index, event) {
   const file = event.target.files?.[0]
   event.target.value = ''
@@ -212,10 +290,19 @@ async function uploadVariantImage(index, event) {
   }
 }
 
+/**
+ * 删除指定规格行。
+ * @param {number} index 规格行下标
+ */
 function removeVariant(index) {
   form.variants.splice(index, 1)
 }
 
+/**
+ * 切换商品上架/下架（带版本号），成功后刷新页面数据。
+ * @param {Object} product 目标商品
+ * @returns {Promise<void>}
+ */
 async function toggleStatus(product) {
   const target = product.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
   try {
@@ -227,6 +314,10 @@ async function toggleStatus(product) {
   }
 }
 
+/**
+ * 打开编辑商品弹窗：回填商品资料、主图/详情图与多规格（复制一份避免改到列表原数据）。
+ * @param {Object} product 待编辑商品
+ */
 function openEdit(product) {
   editingId.value = product.id
   Object.assign(form, {
@@ -250,6 +341,11 @@ function openEdit(product) {
   dialogVisible.value = true
 }
 
+/**
+ * 把商品主图在表单中前/后移一位（首张即封面展示图）。
+ * @param {number} index 主图下标
+ * @param {number} step 移动步长（-1 前移、1 后移）
+ */
 function moveImage(index, step) {
   const next = index + step
   if (next < 0 || next >= form.imagePaths.length) return
@@ -261,6 +357,14 @@ function moveImage(index, step) {
 
 const dragOver = ref('')
 
+/**
+ * 批量上传图片到指定图集：按剩余名额截断、逐张上传并去重，超限时提示多出的未上传。
+ * @param {File[]} files 待上传文件
+ * @param {Array} target 目标图集路径数组（主图或详情图）
+ * @param {number} limit 图集上限张数
+ * @param {string} limitMessage 超限提示文案
+ * @returns {Promise<void>}
+ */
 async function uploadImageFiles(files, target, limit, limitMessage) {
   const room = limit - target.length
   if (!files.length || room <= 0) {
@@ -282,28 +386,49 @@ async function uploadImageFiles(files, target, limit, limitMessage) {
   }
 }
 
+/**
+ * 文件选择上传商品主图（上限 8 张）。
+ * @param {Event} event 文件 input 的 change 事件
+ */
 function uploadImages(event) {
   const files = [...(event.target.files || [])]
   event.target.value = ''
   uploadImageFiles(files, form.imagePaths, 8, '最多 8 张图片')
 }
 
+/**
+ * 文件选择上传商品详情图（上限 12 张）。
+ * @param {Event} event 文件 input 的 change 事件
+ */
 function uploadDetailImages(event) {
   const files = [...(event.target.files || [])]
   event.target.value = ''
   uploadImageFiles(files, form.detailImagePaths, 12, '详情图片最多 12 张')
 }
 
+/**
+ * 拖放上传商品主图（上限 8 张），并清除拖放高亮。
+ * @param {DragEvent} event 拖放事件
+ */
 function onDropImages(event) {
   dragOver.value = ''
   uploadImageFiles([...(event.dataTransfer?.files || [])], form.imagePaths, 8, '最多 8 张图片')
 }
 
+/**
+ * 拖放上传商品详情图（上限 12 张），并清除拖放高亮。
+ * @param {DragEvent} event 拖放事件
+ */
 function onDropDetailImages(event) {
   dragOver.value = ''
   uploadImageFiles([...(event.dataTransfer?.files || [])], form.detailImagePaths, 12, '详情图片最多 12 张')
 }
 
+/**
+ * 把商品详情图在表单中前/后移一位。
+ * @param {number} index 详情图下标
+ * @param {number} step 移动步长（-1 前移、1 后移）
+ */
 function moveDetailImage(index, step) {
   const next = index + step
   if (next < 0 || next >= form.detailImagePaths.length) return
@@ -313,6 +438,10 @@ function moveDetailImage(index, step) {
   form.detailImagePaths = paths
 }
 
+/**
+ * 保存商品：名称/主图/规格名与价格校验后组装提交（有规格时商品价取最低规格价、库存取规格之和）。
+ * @returns {Promise<void>}
+ */
 async function saveProduct() {
   if (!form.name.trim()) {
     ElMessage.warning('请填写商品名称')
@@ -378,6 +507,11 @@ async function saveProduct() {
   }
 }
 
+/**
+ * 确认后删除商品（已有兑换记录保留名称快照），成功后刷新页面数据。
+ * @param {Object} product 待删除商品
+ * @returns {Promise<void>}
+ */
 async function removeProduct(product) {
   try {
     await ElMessageBox.confirm(`确认删除「${product.name}」？已有兑换记录仍保留商品名称。`, '删除商品', { type: 'warning' })
@@ -391,6 +525,11 @@ async function removeProduct(product) {
   }
 }
 
+/**
+ * 核销兑换单（标记已取货），成功后刷新页面数据。
+ * @param {Object} order 兑换单
+ * @returns {Promise<void>}
+ */
 async function verify(order) {
   try {
     await shopApi.verify(order.id)
@@ -401,6 +540,11 @@ async function verify(order) {
   }
 }
 
+/**
+ * 确认后取消兑换单（服务端退回积分与库存），成功后刷新页面数据。
+ * @param {Object} order 兑换单
+ * @returns {Promise<void>}
+ */
 async function cancel(order) {
   try {
     await ElMessageBox.confirm(`取消后会退回 ${order.pointsCost} 积分和 1 件库存。`, '取消兑换', { type: 'warning' })
@@ -414,6 +558,11 @@ async function cancel(order) {
   }
 }
 
+/**
+ * 组装商品行操作（编辑/上下架/删除）。
+ * @param {Object} product 商品对象
+ * @returns {Array} 行操作配置数组
+ */
 function productActions(product) {
   return [
     { key: 'edit', label: '编辑', icon: Pencil, primary: true, onClick: () => openEdit(product) },
@@ -421,6 +570,11 @@ function productActions(product) {
     { key: 'delete', label: '删除', icon: Trash2, danger: true, onClick: () => removeProduct(product) },
   ]
 }
+/**
+ * 组装兑换单行操作（仅待自取时提供核销/取消）。
+ * @param {Object} order 兑换单
+ * @returns {Array} 行操作配置数组
+ */
 function redemptionActions(order) {
   if (order.status !== 'PENDING_PICKUP') return []
   return [

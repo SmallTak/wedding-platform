@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import java.time.Instant;
 
+/** 咨询客户事件实体，对应数据表 inquiry_customer_event。 */
 @Getter @Setter @Entity @Table(name="inquiry_customer_event")
 public class InquiryCustomerEvent {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

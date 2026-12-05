@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 系统角色实体，对应数据表 system_role。 */
 @Getter
 @Setter
 @NoArgsConstructor

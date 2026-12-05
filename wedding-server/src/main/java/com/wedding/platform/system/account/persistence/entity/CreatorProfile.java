@@ -12,6 +12,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 创作者资料实体，对应数据表 creator_profile。 */
 @Getter
 @Setter
 @NoArgsConstructor

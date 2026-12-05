@@ -39,6 +39,10 @@ const dialogTitle = computed(() => `${editingId.value ? '编辑' : '新建'}分�
 
 onMounted(loadData)
 
+/**
+ * 加载全部作品分类（列表在前端按排序与关键词过滤分页）。
+ * @returns {Promise<void>}
+ */
 async function loadData() {
   loading.value = true
   try {
@@ -51,6 +55,9 @@ async function loadData() {
   }
 }
 
+/**
+ * 把分类表单重置为空白新建状态。
+ */
 function resetForm() {
   Object.assign(form, {
     version: null,
@@ -61,12 +68,19 @@ function resetForm() {
   })
 }
 
+/**
+ * 打开新建分类弹窗。
+ */
 function openCreateDialog() {
   editingId.value = null
   resetForm()
   dialogVisible.value = true
 }
 
+/**
+ * 打开编辑分类弹窗并回填分类资料。
+ * @param {Object} item 待编辑分类
+ */
 function openEditDialog(item) {
   editingId.value = item.id
   Object.assign(form, {
@@ -79,6 +93,10 @@ function openEditDialog(item) {
   dialogVisible.value = true
 }
 
+/**
+ * 保存分类：名称必填，编辑时带版本号与状态；版本冲突时关弹窗刷新列表。
+ * @returns {Promise<void>}
+ */
 async function saveItem() {
   if (!form.name.trim()) {
     ElMessage.warning('请输入分类名称')
@@ -112,6 +130,11 @@ async function saveItem() {
   }
 }
 
+/**
+ * 确认后删除分类（带版本号），冲突时刷新列表。
+ * @param {Object} item 待删除分类
+ * @returns {Promise<void>}
+ */
 async function deleteItem(item) {
   try {
     await ElMessageBox.confirm(
@@ -139,6 +162,11 @@ async function deleteItem(item) {
     deletingId.value = null
   }
 }
+/**
+ * 组装分类行操作（编辑/删除）。
+ * @param {Object} item 分类对象
+ * @returns {Array} 行操作配置数组
+ */
 function categoryActions(item) {
   return [
     { key: 'edit', label: '编辑分类', shortLabel: '编辑', icon: Pencil, primary: true, onClick: () => openEditDialog(item) },

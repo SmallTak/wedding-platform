@@ -22,6 +22,7 @@ import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
 
+/** 预约业务服务，处理预约相关业务逻辑。 */
 @Service
 public class ReservationService {
     private final ReservationOrderRepository orders;
@@ -35,6 +36,21 @@ public class ReservationService {
     private final AuditLogService audit;
     private final ObjectMapper mapper;
     private final LinkedReservationPolicy linkedPolicy;
+    /**
+     * 构造预约服务。
+     *
+     * @param orders 预约订单仓储
+     * @param settings 预约设置仓储
+     * @param users 系统用户仓储
+     * @param identities 微信身份仓储
+     * @param collections 作品集仓储
+     * @param catalog 服务目录服务
+     * @param gateway 支付网关
+     * @param wechat 微信配置属性
+     * @param audit 审计日志服务
+     * @param mapper 对象映射器
+     * @param linkedPolicy 关联预约策略
+     */
     public ReservationService(ReservationOrderRepository orders, ReservationSettingsRepository settings,
         SystemUserRepository users, WechatIdentityRepository identities, WorkCollectionRepository collections,
         ServiceCatalogService catalog, PaymentGateway gateway, WechatProperties wechat, AuditLogService audit, ObjectMapper mapper,
@@ -43,12 +59,30 @@ public class ReservationService {
         this.catalog=catalog;this.gateway=gateway;this.wechat=wechat;this.audit=audit;this.mapper=mapper;
         this.linkedPolicy=linkedPolicy;
     }
+    /**
+     * 获取预约设置。
+     *
+     * @return 设置
+     */
     @Transactional(readOnly=true)
     public Settings settings() {
         var s=config(); return new Settings(s.getVersion(),s.getEnabled(),s.getAmountFen(),s.getPaymentLabel(),s.getTerms(),gateway.ready());
     }
+    /**
+     * 查询管理端设置。
+     *
+     * @param admin 管理员用户ID
+     * @return 设置
+     */
     @Transactional(readOnly=true)
     public Settings adminSettings(Long admin) { requireUser(admin,"ADMIN");return settings(); }
+    /**
+     * 更新设置。
+     *
+     * @param admin 管理员用户ID
+     * @param request 更新设置参数
+     * @return 设置
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Settings updateSettings(Long admin, UpdateSettings request) {
         requireUser(admin,"ADMIN");var s=config();version(s.getVersion(),request.version());
@@ -57,6 +91,13 @@ public class ReservationService {
         s.setEnabled(request.enabled());s.setAmountFen(request.amountFen());s.setPaymentLabel(request.paymentLabel().trim());s.setTerms(request.terms().trim());
         settings.saveAndFlush(s);log(admin,"ADMIN","UPDATE_SETTINGS",1L,"更新预约收款设置");return settings();
     }
+    /**
+     * 创建预约。
+     *
+     * @param customer 客户
+     * @param request 请求参数
+     * @return 订单
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Order create(Long customer, Create request) {
         requireUser(customer,"CUSTOMER");
@@ -99,6 +140,13 @@ public class ReservationService {
         LocalDate eventDate, String locationText, String requirements, String referencesJson,
         int amountFen, String terms) { }
 
+    /**
+     * 创建关联预约。
+     *
+     * @param customer 客户
+     * @param request 关联创建参数
+     * @return 订单
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Order createLinked(Long customer, LinkedCreate request) {
         requireUser(customer,"CUSTOMER");linkedPolicy.lock(request.inquiryId());
@@ -170,6 +218,13 @@ public class ReservationService {
         return linkedOrders(inquiryId);
     }
 
+    /**
+     * 发起预约支付。
+     *
+     * @param customer 客户
+     * @param no 编号
+     * @return 键值映射结果
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Map<String,String> payment(Long customer,String no) {
         requireUser(customer,"CUSTOMER");var o=owned(customer,no);requirePaymentEnabled();
@@ -180,6 +235,16 @@ public class ReservationService {
         o.setPaymentStarted(true);orders.saveAndFlush(o);
         return gateway.prepay(o.getOrderNo(),o.getServiceLabel()+"·"+o.getPaymentLabel(),o.getAmountFen(),openId(customer),o.getExpiresAt());
     }
+    /**
+     * 分页查询预约列表。
+     *
+     * @param user 用户
+     * @param admin 是否管理端
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param status 状态
+     * @return 订单分页结果
+     */
     @Transactional(readOnly=true)
     public OrderPage list(Long user,boolean admin,int page,int size,String status) {
         requireUser(user,admin?"ADMIN":"CUSTOMER");
@@ -192,6 +257,13 @@ public class ReservationService {
         },PageRequest.of(page,size,Sort.by(Sort.Direction.DESC,"createdAt","id")));
         return new OrderPage(result.getContent().stream().map(this::dto).toList(),page,size,result.getTotalElements(),result.getTotalPages());
     }
+    /**
+     * 查询预约提交记录。
+     *
+     * @param customer 客户
+     * @param requestId 请求ID
+     * @return 订单
+     */
     @Transactional(readOnly=true)
     public Order submission(Long customer,String requestId) {
         requireUser(customer,"CUSTOMER");
@@ -201,16 +273,42 @@ public class ReservationService {
         return dto(existing);
     }
 
+    /**
+     * 查询预约详情。
+     *
+     * @param user 用户
+     * @param admin 是否管理端
+     * @param no 编号
+     * @return 订单
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Order detail(Long user,boolean admin,String no) {
         requireUser(user,admin?"ADMIN":"CUSTOMER");return dto(admin?order(no):owned(user,no));
     }
+    /**
+     * 同步预约。
+     *
+     * @param user 用户
+     * @param admin 是否管理端
+     * @param no 编号
+     * @return 订单
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Order sync(Long user,boolean admin,String no) {
         requireUser(user,admin?"ADMIN":"CUSTOMER");var o=admin?order(no):owned(user,no);reconcile(o);return dto(o);
     }
+    /**
+     * 对账预约。
+     *
+     * @param no 编号
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void reconcile(String no) { reconcile(order(no)); }
+    /**
+     * 标记对账尝试。
+     *
+     * @param no 编号
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void markReconciliationAttempt(String no) {
         // Commit the queue rotation separately so a permanently failing order cannot starve later orders.
@@ -232,6 +330,13 @@ public class ReservationService {
         }
         o.setUpdatedAt(Instant.now());orders.saveAndFlush(o);
     }
+    /**
+     * 取消预约。
+     *
+     * @param customer 客户
+     * @param no 编号
+     * @return 订单
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Order cancel(Long customer,String no) {
         requireUser(customer,"CUSTOMER");var o=owned(customer,no);
@@ -242,6 +347,14 @@ public class ReservationService {
         if("SUCCESS".equals(p.state())) { applyPayment(o,p);orders.saveAndFlush(o);return dto(o); }
         gateway.close(no);o.setStatus("CLOSED");orders.saveAndFlush(o);log(customer,"CUSTOMER","CANCEL",o.getId(),"关闭未支付预约");return dto(o);
     }
+    /**
+     * 申请退款。
+     *
+     * @param customer 客户
+     * @param no 编号
+     * @param reason 原因说明
+     * @return 订单
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Order requestRefund(Long customer,String no,String reason) {
         requireUser(customer,"CUSTOMER");var o=owned(customer,no);
@@ -250,6 +363,14 @@ public class ReservationService {
         o.setStatus("REFUND_REQUESTED");o.setRefundReason(reason.trim());o.setRefundReviewNote(null);
         orders.saveAndFlush(o);log(customer,"CUSTOMER","REQUEST_REFUND",o.getId(),reason.trim());return dto(o);
     }
+    /**
+     * 审核退款。
+     *
+     * @param admin 管理员用户ID
+     * @param no 编号
+     * @param request 请求参数
+     * @return 订单
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Order reviewRefund(Long admin,String no,Review request) {
         requireUser(admin,"ADMIN");var o=order(no);version(o.getVersion(),request.version());
@@ -261,6 +382,14 @@ public class ReservationService {
         // Refund intent commits before the reconciler calls WeChat, with a stable refund number for retries.
         return dto(o);
     }
+    /**
+     * 更新预约进度。
+     *
+     * @param admin 管理员用户ID
+     * @param no 编号
+     * @param request 请求参数
+     * @return 订单
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Order progress(Long admin,String no,Progress request) {
         requireUser(admin,"ADMIN");var o=order(no);version(o.getVersion(),request.version());
@@ -269,6 +398,11 @@ public class ReservationService {
         o.setProgress(request.progress());o.setProgressNote(request.note().trim());o.setUpdatedBy(admin);orders.saveAndFlush(o);
         log(admin,"ADMIN","UPDATE_PROGRESS",o.getId(),request.progress()+": "+request.note());return dto(o);
     }
+    /**
+     * 接收支付。
+     *
+     * @param p 支付
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void receivePayment(PaymentGateway.Payment p) {
         if(!"SUCCESS".equals(p.state())) throw error(HttpStatus.BAD_REQUEST,"INVALID_PAYMENT_STATE","支付通知状态无效");
@@ -286,6 +420,11 @@ public class ReservationService {
         o.setTransactionId(p.transactionId());o.setPaidAt(p.paidAt());o.setStatus("PAID");
         log(null,"SYSTEM","PAYMENT_CONFIRMED",o.getId(),"微信支付确认到账");
     }
+    /**
+     * 接收退款。
+     *
+     * @param r 退款
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void receiveRefund(PaymentGateway.Refund r) {var o=order(r.orderNo());applyRefund(o,r);orders.saveAndFlush(o);}
     private void applyRefund(ReservationOrder o,PaymentGateway.Refund r) {

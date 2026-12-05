@@ -44,6 +44,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+/** 作品集图片存储业务服务，处理作品集图片存储相关业务逻辑。 */
 @Service
 public class CollectionImageStorageService {
 
@@ -65,6 +66,20 @@ public class CollectionImageStorageService {
     private final BufferedImage watermarkImage;
     private final BrandedImagePathResolver brandedImagePathResolver;
 
+    /**
+     * 构造作品集图片存储服务。
+     *
+     * @param storageRoot 存储根
+     * @param originalsDirectory originals目录
+     * @param previewsDirectory previews目录
+     * @param thumbnailsDirectory thumbnails目录
+     * @param previewMaxWidth 预览最大宽度
+     * @param thumbnailMaxWidth 缩略图最大宽度
+     * @param brandedMaxWidth 品牌化最大宽度
+     * @param watermarkResource 水印资源
+     * @param brandedImagePathResolver 品牌化图片路径解析器
+     * @param mediaStorage 媒体存储
+     */
     public CollectionImageStorageService(
             @Value("${app.storage.root}") String storageRoot,
             @Value("${app.storage.originals:originals}") String originalsDirectory,
@@ -90,6 +105,12 @@ public class CollectionImageStorageService {
         this.brandedImagePathResolver = brandedImagePathResolver;
     }
 
+    /**
+     * 存储作品集图片存储。
+     *
+     * @param file 文件
+     * @return 已存储图片
+     */
     public StoredImage store(MultipartFile file) {
         return store(file, null, null);
     }
@@ -175,17 +196,69 @@ public class CollectionImageStorageService {
         }
     }
 
+    /**
+     * 路径Multipart文件记录。
+     *
+     * @param path 路径
+     * @param originalName 原图名称
+     * @param size 每页条数
+     */
     private record PathMultipartFile(Path path, String originalName, long size) implements MultipartFile {
+        /**
+         * 获取名称。
+         *
+         * @return 字符串结果
+         */
         public String getName() { return "files"; }
+        /**
+         * 获取原图Filename。
+         *
+         * @return 字符串结果
+         */
         public String getOriginalFilename() { return originalName; }
+        /**
+         * 获取内容类型。
+         *
+         * @return 字符串结果
+         */
         public String getContentType() { return "application/octet-stream"; }
+        /**
+         * 判断是否空。
+         *
+         * @return 判断结果
+         */
         public boolean isEmpty() { return size == 0; }
+        /**
+         * 获取大小。
+         *
+         * @return 数值结果
+         */
         public long getSize() { return size; }
+        /**
+         * 获取Bytes。
+         *
+         * @return byte数组
+         */
         public byte[] getBytes() throws IOException { return Files.readAllBytes(path); }
+        /**
+         * 获取输入流。
+         *
+         * @return 输入流
+         */
         public InputStream getInputStream() throws IOException { return Files.newInputStream(path); }
+        /**
+         * 转移目标。
+         *
+         * @param destination 目的地
+         */
         public void transferTo(java.io.File destination) throws IOException { Files.copy(path, destination.toPath()); }
     }
 
+    /**
+     * 作品集图片存储相关操作。
+     *
+     * @param image 图片
+     */
     public void cleanup(StoredImage image) {
         if (image != null) {
             cleanupObjects(List.of(image.originalPath(), image.brandedPath(), image.previewPath(), image.thumbnailPath()));
@@ -202,6 +275,12 @@ public class CollectionImageStorageService {
         }
     }
 
+    /**
+     * 回填品牌化图片。
+     *
+     * @param overwrite 布尔值
+     * @return 品牌化回填结果
+     */
     public BrandedBackfillResult backfillBrandedImages(boolean overwrite) {
         if (mediaStorage.isCos()) throw new IllegalStateException("Backfill local images before COS migration");
         Path originalsRoot = resolveStoragePath(originalsDirectory);
@@ -604,9 +683,32 @@ public class CollectionImageStorageService {
         return name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png");
     }
 
+    /**
+     * 已解码图片记录。
+     *
+     * @param image 图片
+     * @param mimeType mime类型
+     * @param width 整型数值
+     * @param height 整型数值
+     */
     private record DecodedImage(BufferedImage image, String mimeType, int width, int height) {
     }
 
+    /**
+     * 已存储图片记录。
+     *
+     * @param originalName 原图名称
+     * @param storageName 存储名称
+     * @param mimeType mime类型
+     * @param fileSize 文件大小
+     * @param width 整型数值
+     * @param height 整型数值
+     * @param originalPath 原图路径
+     * @param brandedPath 品牌化路径
+     * @param previewPath 预览路径
+     * @param thumbnailPath 缩略图路径
+     * @param checksum 校验和
+     */
     public record StoredImage(
             String originalName,
             String storageName,
@@ -622,6 +724,12 @@ public class CollectionImageStorageService {
     ) {
     }
 
+    /**
+     * 品牌化回填结果记录。
+     *
+     * @param generated 已生成
+     * @param skipped 整型数值
+     */
     public record BrandedBackfillResult(int generated, int skipped) {
     }
 }

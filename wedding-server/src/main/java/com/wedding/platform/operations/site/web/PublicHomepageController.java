@@ -9,16 +9,28 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** 公开首页接口控制器，提供公开首页相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api/public/home")
 public class PublicHomepageController {
 
     private final HomepageService homepageService;
 
+    /**
+     * 构造公开首页控制器。
+     *
+     * @param homepageService 首页服务
+     */
     public PublicHomepageController(HomepageService homepageService) {
         this.homepageService = homepageService;
     }
 
+    /**
+     * 查询首页。
+     *
+     * @param ifNoneMatch if无Match
+     * @return 公开首页响应
+     */
     @GetMapping
     public ResponseEntity<HomepageDtos.PublicHomepage> homepage(
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch

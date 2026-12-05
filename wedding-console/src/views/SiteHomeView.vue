@@ -73,6 +73,10 @@ const activeLimit = computed(() => limits[activeTab.value])
 
 onMounted(loadSettings)
 
+/**
+ * 并行加载首页运营三块配置：精选评价、作品轮播与关于文案（只保留评价类推荐项）。
+ * @returns {Promise<void>}
+ */
 async function loadSettings() {
   loading.value = true
   try {
@@ -98,10 +102,20 @@ async function loadSettings() {
   }
 }
 
+/**
+ * 按照片 id 查找已选轮播项，未选返回 undefined。
+ * @param {number} photoId 照片 id
+ * @returns {Object|undefined} 轮播项或 undefined
+ */
 function carouselItemFor(photoId) {
   return carouselItems.value.find((item) => item.photoId === photoId)
 }
 
+/**
+ * 勾选/取消轮播候选照片：新增时校验最多 5 张，并带默认焦点与排序加入已选。
+ * @param {Object} candidate 候选照片
+ * @param {boolean} selected 是否勾选
+ */
 function toggleCarouselCandidate(candidate, selected) {
   const existing = carouselItemFor(candidate.photoId)
   if (!selected && existing) {
@@ -134,14 +148,28 @@ function toggleCarouselCandidate(candidate, selected) {
   }
 }
 
+/**
+ * 从已选轮播中移除指定项。
+ * @param {Object} item 轮播项
+ */
 function removeCarouselItem(item) {
   carouselItems.value = carouselItems.value.filter((candidate) => candidate !== item)
 }
 
+/**
+ * 判断轮播候选是否禁用（未选且已选满 5 张时禁用）。
+ * @param {Object} candidate 候选照片
+ * @returns {boolean} 是否禁用
+ */
 function carouselCandidateDisabled(candidate) {
   return !carouselPhotoIds.value.has(candidate.photoId) && carouselItems.value.length >= 5
 }
 
+/**
+ * 生成轮播预览图的背景样式（图片地址与焦点对齐位置）。
+ * @param {Object} item 轮播项
+ * @returns {Object} 背景样式对象
+ */
 function carouselPreviewStyle(item) {
   const imageUrl = item.previewUrl || item.thumbnailUrl
   return {
@@ -150,6 +178,11 @@ function carouselPreviewStyle(item) {
   }
 }
 
+/**
+ * 生成轮播焦点标记的位置样式（按焦点百分比定位）。
+ * @param {Object} item 轮播项
+ * @returns {Object} 位置样式对象
+ */
 function carouselFocusPointStyle(item) {
   return {
     left: `${Number(item.focalX)}%`,
@@ -157,6 +190,11 @@ function carouselFocusPointStyle(item) {
   }
 }
 
+/**
+ * 把轮播失效原因枚举转成中文提示，未知原因给通用文案。
+ * @param {string} reason 失效原因枚举
+ * @returns {string} 失效提示文案
+ */
 function carouselInvalidText(reason) {
   return {
     COLLECTION_NOT_AVAILABLE: '作品已删除或不存在',
@@ -167,6 +205,11 @@ function carouselInvalidText(reason) {
   }[reason] || '作品当前不可用于首页轮播'
 }
 
+/**
+ * 拼轮播项的地点与日期文案，都没有时显示占位提示。
+ * @param {Object} item 轮播项
+ * @returns {string} 地点日期文案
+ */
 function carouselDateLocation(item) {
   return [
     item.locationText,
@@ -174,6 +217,11 @@ function carouselDateLocation(item) {
   ].filter(Boolean).join(' · ') || '未填写作品集地点和日期'
 }
 
+/**
+ * 把轮播项排序重排为 10、20、30… 的间隔序号，便于后续插入与拖拽。
+ * @param {Array} items 轮播项数组（按目标顺序）
+ * @returns {Array} 重排后的轮播项数组
+ */
 function normalizeCarouselOrder(items) {
   return items.map((item, index) => ({
     ...item,
@@ -181,6 +229,11 @@ function normalizeCarouselOrder(items) {
   }))
 }
 
+/**
+ * 把轮播项上/下移一位并重排序号（越界忽略）。
+ * @param {Object} item 轮播项
+ * @param {number} direction 移动方向（-1 上移、1 下移）
+ */
 function moveCarouselItem(item, direction) {
   const items = [...orderedCarouselItems.value]
   const index = items.findIndex((candidate) => candidate.photoId === item.photoId)
@@ -191,12 +244,22 @@ function moveCarouselItem(item, direction) {
   carouselItems.value = normalizeCarouselOrder(items)
 }
 
+/**
+ * 开始拖拽轮播项：记录被拖照片 id 并写入拖拽数据。
+ * @param {Object} item 轮播项
+ * @param {DragEvent} event 拖拽事件
+ */
 function startCarouselDrag(item, event) {
   draggingPhotoId.value = item.photoId
   event.dataTransfer.effectAllowed = 'move'
   event.dataTransfer.setData('text/plain', String(item.photoId))
 }
 
+/**
+ * 放下拖拽的轮播项：把被拖项移到目标项位置并重排序号。
+ * @param {Object} targetItem 放下位置的目标轮播项
+ * @param {DragEvent} event 拖拽事件
+ */
 function dropCarouselItem(targetItem, event) {
   event.preventDefault()
   const sourceId = Number(event.dataTransfer.getData('text/plain'))
@@ -211,16 +274,29 @@ function dropCarouselItem(targetItem, event) {
   draggingPhotoId.value = null
 }
 
+/**
+ * 结束轮播拖拽并清除拖拽状态。
+ */
 function finishCarouselDrag() {
   draggingPhotoId.value = null
 }
 
+/**
+ * 按目标 id 查找当前页签下已配置的推荐项，未配置返回 undefined。
+ * @param {number} targetId 目标内容 id
+ * @returns {Object|undefined} 推荐配置项或 undefined
+ */
 function featureFor(targetId) {
   return configured.value.find(
     (item) => item.targetType === activeTab.value && item.targetId === targetId,
   )
 }
 
+/**
+ * 勾选/取消精选评价候选：新增时校验当前类型上限，并按顺序追加配置。
+ * @param {Object} candidate 候选评价
+ * @param {boolean} selected 是否勾选
+ */
 function toggleCandidate(candidate, selected) {
   const existing = featureFor(candidate.id)
   if (!selected && existing) {
@@ -242,10 +318,20 @@ function toggleCandidate(candidate, selected) {
   }
 }
 
+/**
+ * 判断候选是否禁用（未选且已达当前类型上限时禁用）。
+ * @param {Object} candidate 候选评价
+ * @returns {boolean} 是否禁用
+ */
 function candidateDisabled(candidate) {
   return !featureFor(candidate.id) && selectedCount.value >= activeLimit.value
 }
 
+/**
+ * 生成候选标题文案（评价类显示客户与创作者，其余显示标题）。
+ * @param {Object} candidate 候选内容
+ * @returns {string} 标题文案
+ */
 function candidateTitle(candidate) {
   if (activeTab.value === 'FEEDBACK') {
     return `${candidate.customerDisplayName} · ${candidate.creatorDisplayName || '创作者'}`
@@ -253,10 +339,19 @@ function candidateTitle(candidate) {
   return candidate.title
 }
 
+/**
+ * 生成候选副文案（评价内容）。
+ * @param {Object} candidate 候选内容
+ * @returns {string} 副文案
+ */
 function candidateMeta(candidate) {
   return candidate.content
 }
 
+/**
+ * 发布首页轮播配置：按当前顺序重排序号后整体提交，并以服务端结果刷新候选与已选。
+ * @returns {Promise<void>}
+ */
 async function saveCarousel() {
   carouselSaving.value = true
   try {
@@ -282,10 +377,18 @@ async function saveCarousel() {
   }
 }
 
+/**
+ * 移除一条已失效的首页推荐配置（保存时一并生效）。
+ * @param {Object} item 失效推荐项
+ */
 function removeInvalidFeature(item) {
   configured.value = configured.value.filter((candidate) => candidate !== item)
 }
 
+/**
+ * 发布首页精选评价配置：过滤失效项后整体提交，并以服务端结果刷新配置。
+ * @returns {Promise<void>}
+ */
 async function saveFeatures() {
   saving.value = true
   try {
@@ -308,6 +411,10 @@ async function saveFeatures() {
     saving.value = false
   }
 }
+/**
+ * 发布首页关于文案：介绍必填，带版本号提交并同步最新文案与版本号。
+ * @returns {Promise<void>}
+ */
 async function saveAbout() {
   const summary = aboutSummary.value.trim()
   if (!summary) {
@@ -331,6 +438,11 @@ async function saveAbout() {
   }
 }
 
+/**
+ * 组装轮播项行操作（上移/下移/移除），首尾项禁用对应方向。
+ * @param {Object} item 轮播项
+ * @returns {Array} 行操作配置数组
+ */
 function carouselActions(item) {
   return [
     { key: 'up', label: '上移', icon: ArrowUp, disabled: orderedCarouselItems.value[0] === item, onClick: () => moveCarouselItem(item, -1) },

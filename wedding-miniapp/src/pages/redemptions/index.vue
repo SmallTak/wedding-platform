@@ -4,6 +4,9 @@ import { onShow } from '@dcloudio/uni-app'
 import { session, request, ensureLogin, notify } from '../../lib/api'
 const orders = ref([]), loading = ref(false), error = ref(''), busyId = ref(null)
 const labels = { PENDING_PICKUP: '待自取', REDEEMED: '已取货', CANCELLED: '已取消' }
+/**
+ * 加载我的兑换单列表（/customer/shop/redemptions）；未登录时清空列表。
+ */
 async function load() {
   if (!session.token) { orders.value = []; return }
   loading.value = true; error.value = ''
@@ -11,8 +14,18 @@ async function load() {
   catch (e) { error.value = e.message }
   finally { loading.value = false }
 }
+/**
+ * 未登录点登录：微信登录后重新加载兑换单。
+ */
 async function signIn() { try { await ensureLogin(); await load() } catch (e) { notify(e) } }
+/**
+ * 无兑换单时跳回甄选 tab 页逛逛。
+ */
 function openShop() { uni.switchTab({ url: '/pages/shop/index' }) }
+/**
+ * 取消兑换单：先弹确认（提示积分/库存退回、取货码失效），确认后调 cancel 接口、提示并刷新列表；busyId 防重复操作。
+ * @param {object} order 要取消的兑换单
+ */
 function cancel(order) {
   if (busyId.value) return
   uni.showModal({

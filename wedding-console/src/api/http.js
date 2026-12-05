@@ -8,6 +8,9 @@ const http = axios.create({
   timeout: 15000,
 })
 
+/**
+ * 请求拦截：每次请求前从 localStorage 读取后台令牌并注入 Authorization 头。
+ */
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
@@ -16,6 +19,9 @@ http.interceptors.request.use((config) => {
   return config
 })
 
+/**
+ * 响应拦截：非登录请求返回 401 时清除本地令牌与用户信息并跳转登录页，避免停留在失效会话。
+ */
 http.interceptors.response.use(
   (response) => response,
   (error) => {

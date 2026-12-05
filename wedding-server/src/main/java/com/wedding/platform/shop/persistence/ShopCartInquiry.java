@@ -12,6 +12,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
+/** 商城购物车咨询实体，对应数据表 shop_cart_inquiry。 */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,8 +20,10 @@ import java.math.BigDecimal;
 @Table(name = "shop_cart_inquiry")
 public class ShopCartInquiry extends BaseBusinessEntity {
 
+    /** 状态枚举。 */
     public enum Status { PENDING, CONTACTED, DONE, CANCELLED }
 
+    /** 通知状态枚举。 */
     public enum NotifyStatus { SKIPPED, SENT, FAILED }
 
     @Column(name = "order_no", nullable = false, unique = true, length = 32)

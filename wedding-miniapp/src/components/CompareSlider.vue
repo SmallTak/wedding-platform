@@ -17,6 +17,10 @@ let startY = 0
 let lastX = 0
 let lockAxis = '' // '' 未定 / 'x' 横向拖动 / 'y' 竖向滚动
 
+/**
+ * 测量滑块容器在页面中的位置与宽度并缓存（rectCache），供触摸坐标换算对比比例；测量后可回调。
+ * @param {Function} [callback] 测量完成回调，参数为缓存的 rect
+ */
 function measure(callback) {
   uni.createSelectorQuery().in(instance)
     .select('.compare-slider')
@@ -30,11 +34,18 @@ function measure(callback) {
     .exec()
 }
 
+/**
+ * 按触摸横坐标把对比线位置换算成 0~1 比例（相对容器左边缘/宽度，越界钳制）。
+ * @param {number} clientX 触摸点的 clientX
+ */
 function applyRatio(clientX) {
   if (!rectCache || !rectCache.width) return
   ratio.value = Math.min(1, Math.max(0, (clientX - rectCache.left) / rectCache.width))
 }
 
+/**
+ * 停止首次进入时的自动轻晃动画定时器（用户开始触摸或组件卸载时调用）。
+ */
 function stopWiggle() {
   if (wiggleTimer) {
     clearInterval(wiggleTimer)
@@ -42,6 +53,10 @@ function stopWiggle() {
   }
 }
 
+/**
+ * 触摸开始：停掉轻晃、记录起点坐标并重新测量容器，为后续判方向做准备。
+ * @param {object} event touchstart 事件
+ */
 function onTouchStart(event) {
   stopWiggle()
   const touch = event.touches?.[0]
@@ -53,6 +68,10 @@ function onTouchStart(event) {
   measure()
 }
 
+/**
+ * 触摸移动：先按位移判方向（阈值 8px）——横向锁定拖对比线，竖向放行给页面滚动（见文件内注释）。
+ * @param {object} event touchmove 事件
+ */
 function onTouchMove(event) {
   const touch = event.touches?.[0]
   if (!touch) return
@@ -67,12 +86,18 @@ function onTouchMove(event) {
   // lockAxis === 'y' 时什么都不做，页面正常下滑
 }
 
+/**
+ * 触摸结束：若是没滑动的点按，把对比线移到点按位置；最后重置方向锁定。
+ */
 function onTouchEnd() {
   // 没滑动过的点按：抬手时把对比线移到点按位置
   if (!lockAxis) applyRatio(lastX)
   lockAxis = ''
 }
 
+/**
+ * 挂载后先测量容器，再自动轻晃一次对比线（steps 序列），提示用户可左右拖动。
+ */
 onMounted(() => {
   measure()
   // 首次进入自动轻晃一次提示可拖动

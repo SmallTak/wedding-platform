@@ -32,11 +32,22 @@ public class WechatSubscribeClient {
     private volatile String cachedToken;
     private volatile Instant tokenExpiresAt = Instant.EPOCH;
 
+    /**
+     * 构造微信订阅客户端。
+     *
+     * @param properties 微信配置属性
+     * @param mapper 对象映射器
+     */
     public WechatSubscribeClient(WechatProperties properties, ObjectMapper mapper) {
         this.properties = properties;
         this.mapper = mapper;
     }
 
+    /**
+     * 查询已配置。
+     *
+     * @return 是否成功
+     */
     public boolean configured() {
         return !properties.getAppId().isBlank() && !properties.getAppSecret().isBlank();
     }

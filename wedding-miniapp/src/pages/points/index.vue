@@ -20,6 +20,9 @@ watch(() => session.generation, () => {
   loading.value = false
 }, { flush: 'sync' })
 
+/**
+ * 积分页余额文案：按未登录/加载失败/加载中/已加载展示余额或对应提示。
+ */
 const balanceText = computed(() => {
   if (!session.token) return '登录后查看余额、消费和变动'
   if (error.value) return '余额暂未加载'
@@ -27,11 +30,21 @@ const balanceText = computed(() => {
   return `余额 ${balance.value}`
 })
 
+/**
+ * 积分变动带符号格式化：正数加 + 号，负数与 0 原样输出。
+ * @param {number|string} delta 积分变动值
+ * @returns {string} 如 "+10" / "-5"
+ */
 function signed(delta) {
   const value = Number(delta) || 0
   return value > 0 ? `+${value}` : String(value)
 }
 
+/**
+ * 格式化积分/兑换时间：兼容后端数组时间 [年,月,日,时,分] 与标准时间字符串，统一转 "YYYY-MM-DD HH:mm"。
+ * @param {Array|string} value 时间值
+ * @returns {string} 格式化时间，无法解析返回空字符串
+ */
 function when(value) {
   if (Array.isArray(value) && value.length >= 3) {
     const [year, month, day, hour = 0, minute = 0] = value
@@ -42,11 +55,23 @@ function when(value) {
   return stamp(date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes())
 }
 
+/**
+ * 把年月日时分拼成补零的 "YYYY-MM-DD HH:mm" 字符串。
+ * @param {number} year 年
+ * @param {number} month 月
+ * @param {number} day 日
+ * @param {number} hour 时
+ * @param {number} minute 分
+ * @returns {string} 格式化时间
+ */
 function stamp(year, month, day, hour, minute) {
   const pad = (n) => String(n).padStart(2, '0')
   return `${year}-${pad(month)}-${pad(day)} ${pad(hour)}:${pad(minute)}`
 }
 
+/**
+ * 加载积分页数据：并行取积分余额、积分流水与兑换单；用 generation 防换号后旧结果覆盖。
+ */
 async function load() {
   if (!session.token) return
   const current = ++generation
@@ -69,6 +94,9 @@ async function load() {
   }
 }
 
+/**
+ * 未登录点登录：微信登录后重新加载积分数据。
+ */
 async function signIn() {
   try { await ensureLogin(); await load() } catch (e) { notify(e) }
 }

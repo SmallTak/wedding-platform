@@ -9,21 +9,57 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+/** 商城订单数据访问接口，负责商城订单的持久化与查询。 */
 public interface ShopOrderRepository extends JpaRepository<ShopOrder, Long> {
 
+    /**
+     * 按订单编号判断是否存在商城订单。
+     *
+     * @param orderNo 订单编号
+     * @return 是否成功
+     */
     boolean existsByOrderNo(String orderNo);
 
+    /**
+     * 按订单编号查询商城订单。
+     *
+     * @param orderNo 订单编号
+     * @return 商城订单（可能为空）
+     */
     Optional<ShopOrder> findByOrderNo(String orderNo);
 
+    /**
+     * 按订单编号加锁查询商城订单。
+     *
+     * @param orderNo 订单编号
+     * @return 商城订单（可能为空）
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from ShopOrder o where o.orderNo = :orderNo")
     Optional<ShopOrder> lockByOrderNo(@Param("orderNo") String orderNo);
 
+    /**
+     * 按ID加锁查询商城订单。
+     *
+     * @param id ID
+     * @return 商城订单（可能为空）
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from ShopOrder o where o.id = :id")
     Optional<ShopOrder> lockById(@Param("id") Long id);
 
+    /**
+     * 按已删除False订单按已创建时间Desc查询查询全部。
+     *
+     * @return 商城订单列表
+     */
     List<ShopOrder> findAllByDeletedFalseOrderByCreatedAtDesc();
 
+    /**
+     * 按用户ID和已删除False订单按已创建时间Desc查询查询全部。
+     *
+     * @param userId 用户ID
+     * @return 商城订单列表
+     */
     List<ShopOrder> findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(Long userId);
 }

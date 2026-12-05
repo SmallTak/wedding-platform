@@ -15,6 +15,11 @@ import java.util.Set;
 public final class CosMediaMigrationTool {
     private static final Set<String> DIRECTORIES = Set.of("originals", "branded", "previews", "thumbnails", "avatars");
 
+    /**
+     * 应用入口，启动 Spring Boot 应用。
+     *
+     * @param args 字符串
+     */
     public static void main(String[] args) throws Exception {
         boolean brandAssets = args.length == 2 && "--brand-assets".equals(args[0]);
         if (!brandAssets && (args.length < 1 || args.length > 2 || (args.length == 2 && !"--verify".equals(args[1])))) {

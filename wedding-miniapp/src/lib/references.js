@@ -1,18 +1,21 @@
 import { reactive } from 'vue'
+/**
+ * 作品浏览的全局筛选状态：items 参考图选择（持久化）、filter 首页带入的分类筛选、browseVersion 筛选版本号、pendingCategoryId 待跳作品页后生效的分类。
+ */
 export const selections = reactive({ items: uni.getStorageSync('wedding_references') || [], filter: null, browseVersion: 0, pendingCategoryId: null })
-export function toggleReference(work) {
-  const i = selections.items.findIndex(item => item.id === work.id)
-  if (i >= 0) selections.items.splice(i, 1)
-  else {
-    if (selections.items.length >= 12) throw new Error('最多选择 12 个参考作品')
-    selections.items.push({ id: work.id, title: work.title, coverPreviewUrl: work.coverPreviewUrl, category: work.category })
-  }
-  uni.setStorageSync('wedding_references', [...selections.items])
-}
+/**
+ * 从首页点某个项目时调用：记下待生效分类并跳到作品列表页，由作品页初始化时消费。
+ * @param {number|string} categoryId 项目/分类 id
+ */
 export function openCategory(categoryId) {
   selections.pendingCategoryId = categoryId || null
   uni.navigateTo({ url: '/pages/works/index' })
 }
+/**
+ * 从首页分组入口带筛选跳作品页：把分组的分类集合、子项分类与服务选项打包进 selections.filter，并递增版本号触发作品页刷新。
+ * @param {object} group 分组对象（含 label、categoryIds、options）
+ * @param {object|null} [item] 分组内具体子项，可为空
+ */
 export function browse(group, item = null) {
   selections.filter = group ? {
     label: group.label,
@@ -23,10 +26,4 @@ export function browse(group, item = null) {
   } : null
   selections.browseVersion++
   uni.navigateTo({ url: '/pages/works/index' })
-}
-export function book(serviceId = '', work = null) {
-  if (work && !selections.items.some(item => item.id === work.id) && selections.items.length < 12) toggleReference(work)
-  const categoryId = work?.category?.id
-  if (!serviceId && categoryId) serviceId = selections.filter?.services.find(item => item.categoryId === categoryId)?.id || ''
-  uni.navigateTo({ url: `/pages/booking/index?serviceId=${encodeURIComponent(serviceId)}${work ? `&sourceId=${work.id}` : ''}` })
 }

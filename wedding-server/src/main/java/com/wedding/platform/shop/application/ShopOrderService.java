@@ -77,6 +77,26 @@ public class ShopOrderService {
     private final ObjectMapper mapper;
     private final AuditLogService audit;
 
+    /**
+     * 构造商城订单服务。
+     *
+     * @param orders 商城订单仓储
+     * @param products 商品
+     * @param variants 规格
+     * @param users 系统用户仓储
+     * @param profiles 资料
+     * @param identities 微信身份仓储
+     * @param notifyConfigs 通知配置
+     * @param receivers 接收人
+     * @param accounts 账号
+     * @param ledger 流水
+     * @param subscribeClient 订阅客户端
+     * @param gateway 支付网关
+     * @param wechatProperties 微信配置属性
+     * @param payConfig 支付配置
+     * @param mapper 对象映射器
+     * @param audit 审计日志服务
+     */
     public ShopOrderService(ShopOrderRepository orders, ShopProductRepository products,
                             ShopProductVariantRepository variants,
                             SystemUserRepository users, CustomerProfileRepository profiles,
@@ -103,6 +123,13 @@ public class ShopOrderService {
         this.audit = audit;
     }
 
+    /**
+     * 创建商城订单。
+     *
+     * @param userId 用户ID
+     * @param request 创建订单请求参数
+     * @return 订单响应
+     */
     @Transactional
     public ShopOrderDtos.OrderResponse create(long userId, ShopOrderDtos.CreateOrderRequest request) {
         customer(userId);
@@ -176,11 +203,24 @@ public class ShopOrderService {
         return present(order);
     }
 
+    /**
+     * 分页查询我的。
+     *
+     * @param userId 用户ID
+     * @return 订单响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopOrderDtos.OrderResponse> listMine(long userId) {
         return orders.findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(userId).stream().map(this::present).toList();
     }
 
+    /**
+     * 查询商城订单详情。
+     *
+     * @param requesterId requesterID
+     * @param id ID
+     * @return 订单响应
+     */
     @Transactional(readOnly = true)
     public ShopOrderDtos.OrderResponse detail(long requesterId, long id) {
         ShopOrder order = orders.findById(id)
@@ -224,6 +264,13 @@ public class ShopOrderService {
         return present(order);
     }
 
+    /**
+     * 取消商城订单。
+     *
+     * @param userId 用户ID
+     * @param id ID
+     * @return 订单响应
+     */
     @Transactional
     public ShopOrderDtos.OrderResponse cancel(long userId, long id) {
         ShopOrder order = lockOwned(userId, id);
@@ -272,11 +319,25 @@ public class ShopOrderService {
         return present(order);
     }
 
+    /**
+     * 分页查询全部商城订单。
+     *
+     * @return 订单响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopOrderDtos.OrderResponse> listAll() {
         return orders.findAllByDeletedFalseOrderByCreatedAtDesc().stream().map(this::present).toList();
     }
 
+    /**
+     * 分页查询Paged。
+     *
+     * @param keyword 搜索关键词
+     * @param status 状态
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 订单响应分页结果
+     */
     @Transactional(readOnly = true)
     public PageResponse<ShopOrderDtos.OrderResponse> listPaged(String keyword, String status, int page, int size) {
         List<ShopOrderDtos.OrderResponse> filtered = listAll().stream()
@@ -291,6 +352,15 @@ public class ShopOrderService {
         return PageResponse.of(filtered, page, size);
     }
 
+    /**
+     * 更新状态。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param status 状态
+     * @param ip IP地址
+     * @return 订单响应
+     */
     @Transactional
     public ShopOrderDtos.OrderResponse updateStatus(long operatorId, long id, String status, String ip) {
         ShopOrder order = orders.lockById(id)

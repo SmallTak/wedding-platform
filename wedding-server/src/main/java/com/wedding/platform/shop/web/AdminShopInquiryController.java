@@ -20,20 +20,40 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** 管理端商城咨询接口控制器，提供管理端商城咨询相关的 HTTP 接口。 */
 @RestController
 @PreAuthorize("hasRole('ADMIN') and hasAuthority('/shop/products')")
 public class AdminShopInquiryController {
     private final ShopInquiryService inquiries;
 
+    /**
+     * 构造管理端商城咨询控制器。
+     *
+     * @param inquiries 咨询
+     */
     public AdminShopInquiryController(ShopInquiryService inquiries) {
         this.inquiries = inquiries;
     }
 
+    /**
+     * 分页查询管理端商城咨询列表。
+     *
+     * @return 咨询响应列表
+     */
     @GetMapping("/api/admin/shop/inquiries")
     public List<ShopInquiryDtos.InquiryResponse> list() {
         return inquiries.listAll();
     }
 
+    /**
+     * 查询状态。
+     *
+     * @param jwt 登录用户 JWT
+     * @param id ID
+     * @param request 状态请求参数
+     * @param servletRequest servlet请求
+     * @return 咨询响应
+     */
     @PutMapping("/api/admin/shop/inquiries/{id}/status")
     public ShopInquiryDtos.InquiryResponse status(
             @AuthenticationPrincipal Jwt jwt,
@@ -44,11 +64,24 @@ public class AdminShopInquiryController {
         return inquiries.updateStatus(userId(jwt), id, request.status(), clientIp(servletRequest));
     }
 
+    /**
+     * 获取管理端商城咨询配置。
+     *
+     * @return 通知配置响应
+     */
     @GetMapping("/api/admin/shop/notify-config")
     public ShopInquiryDtos.NotifyConfigResponse config() {
         return inquiries.notifyConfig();
     }
 
+    /**
+     * 更新配置。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 通知配置请求参数
+     * @param servletRequest servlet请求
+     * @return 通知配置响应
+     */
     @PutMapping("/api/admin/shop/notify-config")
     public ShopInquiryDtos.NotifyConfigResponse updateConfig(
             @AuthenticationPrincipal Jwt jwt,
@@ -58,6 +91,13 @@ public class AdminShopInquiryController {
         return inquiries.updateNotifyConfig(userId(jwt), request, clientIp(servletRequest));
     }
 
+    /**
+     * 发送通知Qr编码。
+     *
+     * @param jwt 登录用户 JWT
+     * @param servletRequest servlet请求
+     * @return byte响应
+     */
     @GetMapping("/api/admin/shop/notify-qrcode")
     public ResponseEntity<byte[]> notifyQrCode(
             @AuthenticationPrincipal Jwt jwt,
@@ -77,11 +117,23 @@ public class AdminShopInquiryController {
         return MediaType.IMAGE_PNG;
     }
 
+    /**
+     * 查询接收人。
+     *
+     * @return 接收人响应列表
+     */
     @GetMapping("/api/admin/shop/notify-receivers")
     public List<ShopInquiryDtos.ReceiverResponse> receivers() {
         return inquiries.listReceivers();
     }
 
+    /**
+     * 删除接收人。
+     *
+     * @param jwt 登录用户 JWT
+     * @param id ID
+     * @param servletRequest servlet请求
+     */
     @DeleteMapping("/api/admin/shop/notify-receivers/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeReceiver(

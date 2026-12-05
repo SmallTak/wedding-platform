@@ -11,6 +11,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 积分账号实体，对应数据表 customer_point_account。 */
 @Getter
 @Setter
 @NoArgsConstructor

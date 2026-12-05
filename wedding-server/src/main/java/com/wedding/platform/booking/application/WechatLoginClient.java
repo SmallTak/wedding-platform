@@ -8,12 +8,25 @@ import java.net.*;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+/** 微信登录客户端，封装对微信登录外部接口的调用。 */
 @Component
 public class WechatLoginClient {
     private final WechatProperties properties;
     private final ObjectMapper mapper;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    /**
+     * 构造微信登录客户端。
+     *
+     * @param properties 微信配置属性
+     * @param mapper 对象映射器
+     */
     public WechatLoginClient(WechatProperties properties, ObjectMapper mapper) { this.properties=properties; this.mapper=mapper; }
+    /**
+     * 交换微信登录。
+     *
+     * @param code 编码
+     * @return 字符串结果
+     */
     public String exchange(String code) {
         if (properties.getAppId().isBlank() || properties.getAppSecret().isBlank())
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"WECHAT_LOGIN_UNAVAILABLE","微信登录尚未开通");

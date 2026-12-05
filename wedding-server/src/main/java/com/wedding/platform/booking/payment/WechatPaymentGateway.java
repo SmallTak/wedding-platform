@@ -19,6 +19,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Supplier;
 
+/** 微信支付网关，封装微信支付的外部调用。 */
 @Component
 public class WechatPaymentGateway implements PaymentGateway {
     private static final Logger log = LoggerFactory.getLogger(WechatPaymentGateway.class);
@@ -26,9 +27,19 @@ public class WechatPaymentGateway implements PaymentGateway {
     private static final DateTimeFormatter TIME_EXPIRE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
     private final WechatProperties properties;
     private volatile Clients clients;
+    /**
+     * 构造微信支付网关。
+     *
+     * @param properties 微信配置属性
+     */
     public WechatPaymentGateway(WechatProperties properties) { this.properties = properties; }
     /** 配置变更后调用：丢弃已建客户端，下次使用时按新配置重建。 */
     public synchronized void reload() { clients = null; }
+    /**
+     * 判断是否就绪。
+     *
+     * @return 是否成功
+     */
     public boolean ready() {
         if (!properties.isPayEnabled()) return false;
         return List.of(properties.getAppId(), properties.getMerchantId(), properties.getMerchantSerialNumber(),
@@ -54,6 +65,16 @@ public class WechatPaymentGateway implements PaymentGateway {
         }
         return clients;
     }
+    /**
+     * 预支付下单微信支付。
+     *
+     * @param no 编号
+     * @param description 描述
+     * @param fen 金额（分）
+     * @param openId 微信 OpenID
+     * @param expiry 过期时间
+     * @return 键值映射结果
+     */
     public Map<String,String> prepay(String no, String description, int fen, String openId, Instant expiry) {
         return call(() -> {
             PrepayRequest request = new PrepayRequest();
@@ -68,6 +89,12 @@ public class WechatPaymentGateway implements PaymentGateway {
                 "signType", result.getSignType(), "paySign", result.getPaySign());
         });
     }
+    /**
+     * 查询微信支付。
+     *
+     * @param no 编号
+     * @return 支付
+     */
     public Payment query(String no) {
         return call(() -> {
             var request = new QueryOrderByOutTradeNoRequest(); request.setMchid(properties.getMerchantId()); request.setOutTradeNo(no);
@@ -78,6 +105,11 @@ public class WechatPaymentGateway implements PaymentGateway {
             }
         });
     }
+    /**
+     * 关闭微信支付。
+     *
+     * @param no 编号
+     */
     public void close(String no) {
         call(() -> {
             var request = new CloseOrderRequest(); request.setMchid(properties.getMerchantId()); request.setOutTradeNo(no);
@@ -86,6 +118,15 @@ public class WechatPaymentGateway implements PaymentGateway {
             return null;
         });
     }
+    /**
+     * 申请微信支付退款。
+     *
+     * @param no 编号
+     * @param refundNo 退款单号
+     * @param fen 金额（分）
+     * @param reason 原因说明
+     * @return 退款
+     */
     public Refund refund(String no, String refundNo, int fen, String reason) {
         return call(() -> {
             var request = new CreateRequest(); request.setOutTradeNo(no); request.setOutRefundNo(refundNo);
@@ -95,6 +136,12 @@ public class WechatPaymentGateway implements PaymentGateway {
             request.setAmount(amount); return refund(clients().refunds().create(request));
         });
     }
+    /**
+     * 查询退款。
+     *
+     * @param no 编号
+     * @return 退款
+     */
     public Refund queryRefund(String no) {
         return call(() -> { var request = new QueryByOutRefundNoRequest(); request.setOutRefundNo(no);
             try { return refund(clients().refunds().queryByOutRefundNo(request)); }
@@ -104,9 +151,23 @@ public class WechatPaymentGateway implements PaymentGateway {
             }
         });
     }
+    /**
+     * 解析支付。
+     *
+     * @param headers 请求头
+     * @param body 字符串
+     * @return 支付
+     */
     public Payment parsePayment(Map<String,String> headers, String body) {
         return parse(headers, body, () -> payment(clients().parser().parse(params(headers,body), Transaction.class)));
     }
+    /**
+     * 解析退款。
+     *
+     * @param headers 请求头
+     * @param body 字符串
+     * @return 退款
+     */
     public Refund parseRefund(Map<String,String> headers, String body) {
         return parse(headers, body, () -> {
             var value = clients().parser().parse(params(headers,body), RefundNotification.class);
@@ -149,5 +210,12 @@ public class WechatPaymentGateway implements PaymentGateway {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "WECHAT_PAYMENT_ERROR", "微信支付暂未确认结果，请稍后刷新订单重试");
         }
     }
+    /**
+     * Clients记录。
+     *
+     * @param payments 支付
+     * @param refunds 退款服务
+     * @param parser 解析器
+     */
     private record Clients(JsapiServiceExtension payments, RefundService refunds, NotificationParser parser) { }
 }

@@ -12,6 +12,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 商城兑换实体，对应数据表 shop_redemption。 */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,6 +20,7 @@ import java.time.Instant;
 @Table(name = "shop_redemption")
 public class ShopRedemption extends BaseBusinessEntity {
 
+    /** 状态枚举。 */
     public enum Status { PENDING_PICKUP, REDEEMED, CANCELLED }
 
     @Column(name = "order_no", nullable = false, unique = true, length = 32)

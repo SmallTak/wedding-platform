@@ -11,6 +11,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 作品集标签实体，对应数据表 collection_tag。 */
 @Getter
 @Setter
 @NoArgsConstructor

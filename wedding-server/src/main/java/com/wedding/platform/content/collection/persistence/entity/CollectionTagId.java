@@ -10,6 +10,7 @@ import lombok.Setter;
 
 import java.io.Serializable;
 
+/** 作品集标签ID实体。 */
 @Getter
 @Setter
 @EqualsAndHashCode

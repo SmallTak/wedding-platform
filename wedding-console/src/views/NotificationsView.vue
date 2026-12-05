@@ -57,6 +57,10 @@ watch(unreadOnly, () => {
   loadNotifications()
 })
 
+/**
+ * 分页加载后台站内消息（可只看未读），并用接口返回的未读数同步角标。
+ * @returns {Promise<void>}
+ */
 async function loadNotifications() {
   loading.value = true
   errorMessage.value = ''
@@ -77,6 +81,11 @@ async function loadNotifications() {
   }
 }
 
+/**
+ * 把单条消息标记为已读并同步未读角标；版本冲突时刷新列表并提示重操作。
+ * @param {Object} item 消息记录
+ * @returns {Promise<boolean>} 是否标记成功（已读或新标记成功为 true）
+ */
 async function markRead(item) {
   if (item.readAt) return true
   if (saving.value) return false
@@ -101,6 +110,10 @@ async function markRead(item) {
   }
 }
 
+/**
+ * 一键把全部消息标记为已读并刷新列表。
+ * @returns {Promise<void>}
+ */
 async function markAllRead() {
   if (!notificationStore.unreadCount || saving.value) return
   saving.value = true
@@ -116,6 +129,11 @@ async function markAllRead() {
   }
 }
 
+/**
+ * 打开消息：先标记已读，再按关联业务跳转到对应页面。
+ * @param {Object} item 消息记录
+ * @returns {Promise<void>}
+ */
 async function openNotification(item) {
   const read = await markRead(item)
   if (!read) return
@@ -123,6 +141,11 @@ async function openNotification(item) {
   if (destination) await router.push(destination)
 }
 
+/**
+ * 按消息关联类型算跳转目标（创作者去作品集、管理员去审核中心等），无目标返回 null。
+ * @param {Object} item 消息记录
+ * @returns {Object|null} 路由对象或 null
+ */
 function destinationFor(item) {
   if (item.relatedType === 'COLLECTION_REVIEW') {
     return auth.user?.accountType === 'CREATOR' ? { name: 'collections' } : { name: 'reviews' }
@@ -137,10 +160,20 @@ function destinationFor(item) {
   return null
 }
 
+/**
+ * 判断是否为已下线的咨询类消息（页面据此隐藏跳转入口）。
+ * @param {Object} item 消息记录
+ * @returns {boolean} 是否为下线咨询消息
+ */
 function isRetiredInquiry(item) {
   return item.relatedType === 'INQUIRY' || item.type === 'CONSULTATION_NEW'
 }
 
+/**
+ * 按消息关联类型返回列表图标组件，默认铃铛。
+ * @param {Object} item 消息记录
+ * @returns {Object} 图标组件
+ */
 function iconFor(item) {
   if (item.relatedType === 'COLLECTION_REVIEW') return ShieldCheck
   if (item.relatedType === 'COLLECTION') return Images
@@ -149,11 +182,20 @@ function iconFor(item) {
   return Bell
 }
 
+/**
+ * 切换消息分页（越界忽略）。
+ * @param {number} nextPage 目标页码（0 起）
+ */
 function changePage(nextPage) {
   if (nextPage < 0 || nextPage >= totalPages.value) return
   page.value = nextPage
   loadNotifications()
 }
+/**
+ * 组装消息行操作（查看相关业务/标为已读），无跳转目标时隐藏查看。
+ * @param {Object} item 消息记录
+ * @returns {Array} 行操作配置数组
+ */
 function notificationActions(item) {
   return [
     { key: 'open', label: '查看相关业务', shortLabel: '查看', icon: ArrowUpRight, primary: true, visible: Boolean(destinationFor(item)), onClick: () => openNotification(item) },

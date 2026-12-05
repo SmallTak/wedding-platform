@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** 公开内容访问业务服务，处理公开内容访问相关业务逻辑。 */
 @Service
 public class PublicContentAccessService {
 
@@ -38,6 +39,15 @@ public class PublicContentAccessService {
     private final Duration ttl;
     private final ConcurrentHashMap<String, FailureState> failures = new ConcurrentHashMap<>();
 
+    /**
+     * 构造公开内容访问服务。
+     *
+     * @param jwtEncoder JWT编码器
+     * @param jwtDecoder JWT解码器
+     * @param passwordEncoder 密码编码器
+     * @param issuer 字符串
+     * @param ttl 时长
+     */
     public PublicContentAccessService(
             JwtEncoder jwtEncoder,
             JwtDecoder jwtDecoder,
@@ -52,11 +62,28 @@ public class PublicContentAccessService {
         this.ttl = ttl;
     }
 
+    /**
+     * 编码密码。
+     *
+     * @param password 密码
+     * @return 字符串结果
+     */
     public String encodePassword(String password) {
         validatePassword(password);
         return passwordEncoder.encode(password);
     }
 
+    /**
+     * 解锁公开内容访问。
+     *
+     * @param contentType 内容类型
+     * @param contentId 内容ID
+     * @param contentVersion 内容版本
+     * @param passwordHash 密码哈希
+     * @param password 密码
+     * @param clientAddress 客户端地址
+     * @return Issued会话
+     */
     public IssuedSession unlock(
             ContentType contentType,
             Long contentId,
@@ -78,6 +105,15 @@ public class PublicContentAccessService {
         return issue(contentType, contentId, contentVersion);
     }
 
+    /**
+     * 判断是否有效。
+     *
+     * @param token 令牌
+     * @param contentType 内容类型
+     * @param contentId 内容ID
+     * @param contentVersion 内容版本
+     * @return 判断结果
+     */
     public boolean isValid(
             String token,
             ContentType contentType,
@@ -162,13 +198,27 @@ public class PublicContentAccessService {
         });
     }
 
+    /** 内容类型枚举。 */
     public enum ContentType {
         COLLECTION
     }
 
+    /**
+     * Issued会话记录。
+     *
+     * @param value 字符串
+     * @param expiresAt 过期时间
+     * @param ttl 时长
+     */
     public record IssuedSession(String value, Instant expiresAt, Duration ttl) {
     }
 
+    /**
+     * 失败状态记录。
+     *
+     * @param failures 整型数值
+     * @param resetAt 已重置时间
+     */
     private record FailureState(int failures, Instant resetAt) {
     }
 }

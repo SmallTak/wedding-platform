@@ -64,6 +64,11 @@ onUnmounted(() => {
   if (activePhotoIndex.value !== null) document.body.style.overflow = previousOverflow
 })
 
+/**
+ * 加载作品集详情：成功后上报作品集访问埋点；密码作品集未解锁时切到密码门，
+ * 404 提示未公开/已下架，其余错误可重试。
+ * @returns {Promise<void>}
+ */
 async function loadCollection() {
   loading.value = true
   errorMessage.value = ''
@@ -87,6 +92,11 @@ async function loadCollection() {
   }
 }
 
+/**
+ * 提交访问密码解锁密码作品集，成功后重新加载详情；限流与密码错误分别提示。
+ * @param {string} password 用户输入的访问密码
+ * @returns {Promise<void>}
+ */
 async function unlockCollection(password) {
   accessLoading.value = true
   accessError.value = ''
@@ -102,19 +112,33 @@ async function unlockCollection(password) {
   }
 }
 
+/**
+ * 在大图预览中切换到指定下标的照片（越界时循环）。
+ * @param {number} index 目标照片下标
+ */
 function showPhoto(index) {
   if (!photos.value.length) return
   openPreview((index + photos.value.length) % photos.value.length)
 }
 
+/**
+ * 预览中切换到下一张照片。
+ */
 function showNextPhoto() {
   if (activePhotoIndex.value !== null) showPhoto(activePhotoIndex.value + 1)
 }
 
+/**
+ * 预览中切换到上一张照片。
+ */
 function showPrevPhoto() {
   if (activePhotoIndex.value !== null) showPhoto(activePhotoIndex.value - 1)
 }
 
+/**
+ * 预览键盘操作：Esc 关闭、左右键切图、Tab 在预览按钮间循环聚焦。
+ * @param {KeyboardEvent} event 键盘事件
+ */
 function handleLightboxKeydown(event) {
   if (['Escape', 'ArrowRight', 'ArrowLeft'].includes(event.key)) event.preventDefault()
   if (event.key === 'Escape') closePreview()
@@ -134,6 +158,10 @@ function handleLightboxKeydown(event) {
   }
 }
 
+/**
+ * 记录触摸起点，供滑动切图判断方向。
+ * @param {TouchEvent} event 触摸事件
+ */
 function handleTouchStart(event) {
   const touch = event.changedTouches?.[0]
   if (!touch) return
@@ -141,6 +169,10 @@ function handleTouchStart(event) {
   touchStartY = touch.clientY
 }
 
+/**
+ * 触摸结束时按横向滑动距离与方向切换上一张/下一张（竖向滑动不触发）。
+ * @param {TouchEvent} event 触摸事件
+ */
 function handleTouchEnd(event) {
   const touch = event.changedTouches?.[0]
   if (!touch) return
@@ -151,6 +183,11 @@ function handleTouchEnd(event) {
   }
 }
 
+/**
+ * 打开大图预览：记录触发元素与页面滚动状态、锁定背景滚动，首次打开时聚焦关闭按钮。
+ * @param {number} index 要预览的照片下标
+ * @returns {Promise<void>}
+ */
 async function openPreview(index) {
   const photo = photos.value[index]
   if (!photo) return
@@ -171,6 +208,10 @@ async function openPreview(index) {
   }
 }
 
+/**
+ * 关闭大图预览：恢复页面滚动，并把焦点还给打开预览的触发元素。
+ * @returns {Promise<void>}
+ */
 async function closePreview() {
   activePhotoIndex.value = null
   activePhotoUrl.value = ''
@@ -179,6 +220,9 @@ async function closePreview() {
   if (previewTrigger?.isConnected) previewTrigger.focus({ preventScroll: true })
 }
 
+/**
+ * 大图加载失败后重试（重置加载状态并递增尝试计数触发重新加载）。
+ */
 function retryPhoto() {
   photoLoading.value = true
   photoError.value = false
@@ -186,6 +230,9 @@ function retryPhoto() {
   lightbox.value?.querySelector('.lightbox-close')?.focus({ preventScroll: true })
 }
 
+/**
+ * 大图加载失败回调：结束加载态并展示失败占位。
+ */
 function photoFailed() {
   photoLoading.value = false
   photoError.value = true

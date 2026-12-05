@@ -12,11 +12,18 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.function.Supplier;
 
+/** 首页缓存，缓存首页相关内容。 */
 @Component
 public class HomepageCache {
 
     private volatile CacheEntry<HomepageDtos.PublicHomepage> publicHomepage;
 
+    /**
+     * 查询公开首页。
+     *
+     * @param loader 加载器
+     * @return 缓存Entry
+     */
     public CacheEntry<HomepageDtos.PublicHomepage> publicHomepage(
             Supplier<HomepageDtos.PublicHomepage> loader
     ) {
@@ -35,10 +42,12 @@ public class HomepageCache {
         }
     }
 
+    /** invalidate之后提交。 */
     public void invalidateAfterCommit() {
         if (TransactionSynchronizationManager.isSynchronizationActive()
                 && TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                /** 之后提交。 */
                 @Override
                 public void afterCommit() {
                     invalidate();
@@ -49,6 +58,7 @@ public class HomepageCache {
         invalidate();
     }
 
+    /** 首页相关操作。 */
     public void invalidate() {
         synchronized (this) {
             publicHomepage = null;
@@ -65,8 +75,20 @@ public class HomepageCache {
         }
     }
 
+    /**
+     * 缓存Entry记录。
+     *
+     * @param body 请求体
+     * @param eTag e标签
+     */
     public record CacheEntry<T>(T body, String eTag) {
 
+        /**
+         * 缓存Entry相关操作。
+         *
+         * @param ifNoneMatch if无Match
+         * @return 是否成功
+         */
         public boolean matches(String ifNoneMatch) {
             if (ifNoneMatch == null || ifNoneMatch.isBlank()) {
                 return false;

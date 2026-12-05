@@ -40,6 +40,14 @@ public class ShopPayConfigService {
     private final PaymentGateway gateway;
     private final AuditLogService audit;
 
+    /**
+     * 构造商城支付配置服务。
+     *
+     * @param configs 配置
+     * @param properties 微信配置属性
+     * @param gateway 支付网关
+     * @param audit 审计日志服务
+     */
     public ShopPayConfigService(ShopPayConfigRepository configs, WechatProperties properties,
                                 PaymentGateway gateway, AuditLogService audit) {
         this.configs = configs;
@@ -57,6 +65,11 @@ public class ShopPayConfigService {
         }
     }
 
+    /**
+     * 获取商城支付配置配置。
+     *
+     * @return 支付配置响应
+     */
     @Transactional(readOnly = true)
     public ShopOrderDtos.PayConfigResponse config() {
         ShopPayConfig config = configs.findById(CONFIG_ID).orElse(null);
@@ -107,6 +120,14 @@ public class ShopPayConfigService {
         return config();
     }
 
+    /**
+     * 更新积分规则。
+     *
+     * @param operatorId operatorID
+     * @param pointsPerYuan 积分每Yuan
+     * @param ip IP地址
+     * @return 支付配置响应
+     */
     @Transactional
     public ShopOrderDtos.PayConfigResponse updatePointsRule(long operatorId, BigDecimal pointsPerYuan, String ip) {
         ShopPayConfig config = loadOrCreate();
@@ -117,6 +138,15 @@ public class ShopPayConfigService {
         return config();
     }
 
+    /**
+     * 上传键。
+     *
+     * @param operatorId operatorID
+     * @param kind 种类
+     * @param file 文件
+     * @param ip IP地址
+     * @return 支付配置响应
+     */
     @Transactional
     public ShopOrderDtos.PayConfigResponse uploadKey(long operatorId, String kind, MultipartFile file, String ip) {
         if (file == null || file.isEmpty()) {

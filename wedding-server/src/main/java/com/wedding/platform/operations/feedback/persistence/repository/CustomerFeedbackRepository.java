@@ -15,10 +15,31 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+/** 客户反馈数据访问接口，负责客户反馈的持久化与查询。 */
 public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedback, Long> {
 
+    /**
+     * 按ID和未删除查询客户反馈。
+     *
+     * @param id ID
+     * @return 客户反馈（可能为空）
+     */
     Optional<CustomerFeedback> findByIdAndDeletedFalse(Long id);
 
+    /**
+     * 查询全部反馈。
+     *
+     * @param reviewStatus 审核状态
+     * @param publishStatus 发布状态
+     * @param collectionId 作品集ID
+     * @param keyword 搜索关键词
+     * @param createdFrom 已创建来源
+     * @param createdTo 已创建目标
+     * @param pendingStatus 待处理状态
+     * @param rejectedStatus 已驳回状态
+     * @param pageable 分页参数
+     * @return 客户反馈分页结果
+     */
     @Query("""
             SELECT feedback
             FROM CustomerFeedback feedback
@@ -50,6 +71,18 @@ public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedba
             Pageable pageable
     );
 
+    /**
+     * 查询创作者反馈。
+     *
+     * @param userId 用户ID
+     * @param reviewStatus 审核状态
+     * @param publishStatus 发布状态
+     * @param collectionId 作品集ID
+     * @param pendingStatus 待处理状态
+     * @param rejectedStatus 已驳回状态
+     * @param pageable 分页参数
+     * @return 客户反馈分页结果
+     */
     @Query("""
             SELECT feedback
             FROM CustomerFeedback feedback
@@ -75,6 +108,15 @@ public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedba
             Pageable pageable
     );
 
+    /**
+     * 查询客户反馈。
+     *
+     * @param customerUserId 客户用户ID
+     * @param reviewStatus 审核状态
+     * @param publishStatus 发布状态
+     * @param pageable 分页参数
+     * @return 客户反馈分页结果
+     */
     @Query("""
             SELECT feedback
             FROM CustomerFeedback feedback
@@ -91,6 +133,16 @@ public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedba
             Pageable pageable
     );
 
+    /**
+     * 查询公开反馈。
+     *
+     * @param reviewStatus 审核状态
+     * @param feedbackPublishStatus 反馈发布状态
+     * @param collectionPublishStatus 作品集发布状态
+     * @param visibility 可见性
+     * @param pageable 分页参数
+     * @return 客户反馈分页结果
+     */
     @Query("""
             SELECT feedback
             FROM CustomerFeedback feedback, WorkCollection collection
@@ -111,6 +163,16 @@ public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedba
             Pageable pageable
     );
 
+    /**
+     * 按作品集查询查询公开反馈。
+     *
+     * @param collectionId 作品集ID
+     * @param reviewStatus 审核状态
+     * @param feedbackPublishStatus 反馈发布状态
+     * @param collectionPublishStatus 作品集发布状态
+     * @param visibility 可见性
+     * @return 客户反馈列表
+     */
     @Query("""
             SELECT feedback
             FROM CustomerFeedback feedback, WorkCollection collection
@@ -131,5 +193,10 @@ public interface CustomerFeedbackRepository extends JpaRepository<CustomerFeedba
             @Param("collectionPublishStatus") PublishStatus collectionPublishStatus,
             @Param("visibility") ContentVisibility visibility
     );
+    /**
+     * 按未删除统计数量客户反馈。
+     *
+     * @return 数量
+     */
     long countByDeletedFalse();
 }

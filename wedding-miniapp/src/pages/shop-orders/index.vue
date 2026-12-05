@@ -7,6 +7,9 @@ import { money } from '../../lib/cart'
 const orders = ref([]), loading = ref(false), error = ref('')
 const labels = { UNPAID: '待支付', PAID: '已支付', COMPLETED: '已完成', CANCELLED: '已取消' }
 
+/**
+ * 加载我的甄选订单列表（/customer/shop/orders）；未登录时清空列表。
+ */
 async function load() {
   if (!session.token) { orders.value = []; return }
   loading.value = true; error.value = ''
@@ -15,10 +18,25 @@ async function load() {
   finally { loading.value = false }
 }
 
+/**
+ * 未登录点登录：微信登录后重新加载订单列表。
+ */
 async function signIn() { try { await ensureLogin(); await load() } catch (e) { notify(e) } }
+/**
+ * 从订单列表跳购物车页（注意本页的 openCart 与 lib/cart.js 的同名函数相互独立）。
+ */
 function openCart() { uni.navigateTo({ url: '/pages/cart/index' }) }
+/**
+ * 点击订单跳订单详情页。
+ * @param {object} order 订单对象
+ */
 function openDetail(order) { uni.navigateTo({ url: `/pages/shop-order/index?id=${order.id}` }) }
 
+/**
+ * 把订单时间格式化为 "YYYY-MM-DD HH:mm"（本地时区、补零），空值/非法返回空字符串。
+ * @param {string} value 时间字符串
+ * @returns {string} 格式化时间
+ */
 function formatTime(value) {
   if (!value) return ''
   const date = new Date(value)

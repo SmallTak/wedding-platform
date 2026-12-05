@@ -13,6 +13,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 微信通知接收人实体，对应数据表 wechat_notify_receiver。 */
 @Getter
 @Setter
 @NoArgsConstructor

@@ -6,9 +6,15 @@ import { money } from '../../lib/cart'
 const products = ref([]), categories = ref([]), loading = ref(false), error = ref('')
 const loaded = ref(false)
 const activeCategory = ref(null)
+/**
+ * 甄选列表当前可见商品：未选分类时全部，选了分类按 categoryId 过滤。
+ */
 const visibleProducts = computed(() => activeCategory.value == null
   ? products.value
   : products.value.filter(product => product.categoryId === activeCategory.value))
+/**
+ * 加载甄选商品与分类（并行请求，分类失败兜底空数组不阻塞商品展示），成功后置 loaded。
+ */
 async function load() {
   loading.value = true; error.value = ''
   try {
@@ -22,7 +28,15 @@ async function load() {
   } catch (e) { error.value = e.message }
   finally { loading.value = false }
 }
+/**
+ * 点击商品跳商品详情页。
+ * @param {object} product 商品对象
+ */
 function openProduct(product) { uni.navigateTo({ url: `/pages/product/index?id=${product.id}` }) }
+/**
+ * 切换甄选分类筛选（只改本地 activeCategory，不重新请求）。
+ * @param {number|string|null} id 分类 id，null 表示全部
+ */
 function selectCategory(id) { activeCategory.value = id }
 // 只在首次进入时请求；从详情返回时页面实例保留，直接恢复原列表与滚动位置，不再重拉、不闪 loading
 onLoad(() => { if (!loaded.value) load() })

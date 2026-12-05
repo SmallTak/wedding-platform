@@ -21,6 +21,10 @@ const publishLabels = { UNPUBLISHED: '未公开', PUBLISHED: '已公开', OFFLIN
 
 onMounted(loadFeedback)
 
+/**
+ * 分页加载我的评价记录（可按审核状态筛选）。
+ * @returns {Promise<void>}
+ */
 async function loadFeedback() {
   loading.value = true
   errorMessage.value = ''
@@ -40,17 +44,29 @@ async function loadFeedback() {
   }
 }
 
+/**
+ * 切换评价记录分页（越界忽略）。
+ * @param {number} nextPage 目标页码（0 起）
+ */
 function changePage(nextPage) {
   if (nextPage < 0 || nextPage >= totalPages.value) return
   page.value = nextPage
   loadFeedback()
 }
 
+/**
+ * 按当前审核状态筛选重新加载评价记录（回到第一页）。
+ */
 function runFilter() {
   page.value = 0
   loadFeedback()
 }
 
+/**
+ * 把日期值格式化为中文日期，空值返回空串。
+ * @param {*} value 日期字符串/时间戳
+ * @returns {string} 格式化后的日期
+ */
 function formatDate(value) {
   return value ? new Intl.DateTimeFormat('zh-CN').format(new Date(value)) : ''
 }

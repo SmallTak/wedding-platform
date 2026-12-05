@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 专业角色实体，对应数据表 professional_role。 */
 @Getter
 @Setter
 @NoArgsConstructor

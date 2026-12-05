@@ -111,6 +111,10 @@ const router = createRouter({
   ],
 })
 
+/**
+ * 后台路由守卫：公开页已登录时跳回工作台/完善页；未登录跳登录并带回跳地址；
+ * 资料未完善强制去完善页；无权限跳操作指引页。
+ */
 router.beforeEach(async (to) => {
   const auth = useAuthStore(pinia)
   if (to.meta.public) {
@@ -139,6 +143,9 @@ router.beforeEach(async (to) => {
   return true
 })
 
+/**
+ * 路由后置处理：按路由 meta 更新页面标题。
+ */
 router.afterEach((to) => {
   document.title = `${to.meta.title || '工作台'} | 糖诗美学`
 })

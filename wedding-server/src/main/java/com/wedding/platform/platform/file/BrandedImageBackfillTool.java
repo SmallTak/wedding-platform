@@ -1,10 +1,16 @@
 package com.wedding.platform.platform.file;
 
+/** 品牌化图片回填工具类，提供品牌化图片回填相关工具方法。 */
 public final class BrandedImageBackfillTool {
 
     private BrandedImageBackfillTool() {
     }
 
+    /**
+     * 应用入口，启动 Spring Boot 应用。
+     *
+     * @param args 字符串
+     */
     public static void main(String[] args) {
         if (args.length < 1 || args.length > 2) {
             throw new IllegalArgumentException(

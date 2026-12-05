@@ -22,6 +22,7 @@ import lombok.Setter;
                 columnNames = {"target_type", "target_id"}
         )
 )
+/** 首页特性实体，对应数据表 homepage_feature。 */
 public class HomepageFeature extends BaseBusinessEntity {
 
     @Enumerated(EnumType.STRING)

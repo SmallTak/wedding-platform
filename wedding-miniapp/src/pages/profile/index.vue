@@ -8,6 +8,9 @@ const form = reactive({ ...defaults })
 const loading = ref(false), saving = ref(false), uploading = ref(false), error = ref(''), ready = ref(false)
 let owner = ''
 watch(() => session.generation, () => { ready.value = false; Object.assign(form, defaults) }, { flush: 'sync' })
+/**
+ * 加载个人资料到表单：刷新 /auth/me 后回填昵称/头像/手机号/城市/生日/版本；期间换号丢弃结果，ready 标记表单可编辑。
+ */
 async function load() {
   if (!session.token || loading.value) return
   loading.value = true; ready.value = false; error.value = ''; const ownerGeneration = session.generation
@@ -18,7 +21,14 @@ async function load() {
     owner = ownerGeneration; ready.value = true
   } catch (e) { error.value = e.message } finally { loading.value = false }
 }
+/**
+ * 未登录点登录：微信登录后重新加载资料。
+ */
 async function signIn() { try { await ensureLogin(); await load() } catch (e) { notify(e) } }
+/**
+ * 头像选择回调（微信 chooseAvatar 或 H5 相册选图统一走这里）：上传头像并在仍是同一账号时回填 avatarPath。
+ * @param {object} event 含 detail.avatarUrl 的事件
+ */
 async function chooseAvatar(event) {
   if (uploading.value || saving.value || !ready.value) return
   uploading.value = true
@@ -26,8 +36,15 @@ async function chooseAvatar(event) {
   catch (e) { notify(e) } finally { uploading.value = false }
 }
 // #ifdef H5
+/**
+ * H5 端选头像：调相册选一张压缩图，复用 chooseAvatar 的上传逻辑（仅 H5 编译，见 #ifdef）。
+ */
 function chooseLocalAvatar() { uni.chooseImage({ count: 1, sizeType: ['compressed'], success: result => chooseAvatar({ detail: { avatarUrl: result.tempFilePaths[0] } }) }) }
 // #endif
+/**
+ * 保存个人资料：校验昵称必填、手机号格式、生日不能是未来日期后提交 PUT；成功同步 session 并返回，409 版本冲突时置表单不可编辑并展示错误。
+ * @param {object} event 表单提交事件（含 detail.value）
+ */
 async function save(event) {
   if (saving.value || uploading.value || !ready.value || owner !== session.generation) return
   const nickname = (event.detail.value.nickname ?? form.nickname).trim()

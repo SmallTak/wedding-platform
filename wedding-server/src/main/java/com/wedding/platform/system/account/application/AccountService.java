@@ -31,6 +31,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/** 账号业务服务，处理账号相关业务逻辑。 */
 @Service
 public class AccountService {
 
@@ -45,6 +46,20 @@ public class AccountService {
     private final AuditLogService auditLogService;
     private final HomepageCache homepageCache;
 
+    /**
+     * 构造账号服务。
+     *
+     * @param userRepository 用户仓储
+     * @param roleRepository 角色仓储
+     * @param professionalRoleRepository 专业角色仓储
+     * @param creatorProfileRepository 创作者资料仓储
+     * @param customerProfileRepository 客户资料仓储
+     * @param permissionRepository 权限仓储
+     * @param passwordEncoder 密码编码器
+     * @param jwtService JWT服务
+     * @param auditLogService 审计日志服务
+     * @param homepageCache 首页缓存
+     */
     public AccountService(
             SystemUserRepository userRepository,
             SystemRoleRepository roleRepository,
@@ -69,6 +84,13 @@ public class AccountService {
         this.homepageCache = homepageCache;
     }
 
+    /**
+     * 登录。
+     *
+     * @param request 登录请求参数
+     * @param ipAddress IP地址
+     * @return 登录响应
+     */
     @Transactional(noRollbackFor = ApiException.class)
     public AccountDtos.LoginResponse login(AccountDtos.LoginRequest request, String ipAddress) {
         SystemUser user = userRepository.findByMobileAndDeletedFalse(request.mobile()).orElse(null);
@@ -90,6 +112,13 @@ public class AccountService {
         return new AccountDtos.LoginResponse(token.value(), token.expiresAt(), toResponse(user, permissions));
     }
 
+    /**
+     * 注册客户。
+     *
+     * @param request 注册客户请求参数
+     * @param ipAddress IP地址
+     * @return 登录响应
+     */
     @Transactional
     public AccountDtos.LoginResponse registerCustomer(
             AccountDtos.RegisterCustomerRequest request,
@@ -135,12 +164,25 @@ public class AccountService {
         return new AccountDtos.LoginResponse(token.value(), token.expiresAt(), toResponse(user, permissions));
     }
 
+    /**
+     * 获取电流用户。
+     *
+     * @param userId 用户ID
+     * @return 账号响应
+     */
     @Transactional(readOnly = true)
     public AccountDtos.AccountResponse getCurrentUser(Long userId) {
         SystemUser user = getUser(userId);
         return toResponse(user, permissions(userId));
     }
 
+    /**
+     * 变更密码。
+     *
+     * @param userId 用户ID
+     * @param request 变更密码请求参数
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse changePassword(Long userId, AccountDtos.ChangePasswordRequest request) {
         SystemUser user = getUser(userId);
@@ -157,6 +199,13 @@ public class AccountService {
         return toResponse(user, permissions(userId));
     }
 
+    /**
+     * 更新资料。
+     *
+     * @param userId 用户ID
+     * @param request 更新资料请求参数
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse updateProfile(Long userId, AccountDtos.UpdateProfileRequest request) {
         SystemUser user = getUser(userId);
@@ -183,6 +232,13 @@ public class AccountService {
         return toResponse(user, permissions(userId));
     }
 
+    /**
+     * 更新客户资料。
+     *
+     * @param userId 用户ID
+     * @param request 更新客户资料请求参数
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse updateCustomerProfile(
             Long userId,
@@ -234,6 +290,11 @@ public class AccountService {
         return toResponse(user, permissions(userId));
     }
 
+    /**
+     * 分页查询创作者。
+     *
+     * @return 账号响应列表
+     */
     @Transactional(readOnly = true)
     public List<AccountDtos.AccountResponse> listCreators() {
         return userRepository.findAllByAccountTypeAndDeletedFalseOrderByCreatedAtDesc("CREATOR").stream()
@@ -241,6 +302,14 @@ public class AccountService {
                 .toList();
     }
 
+    /**
+     * 分页查询创作者Paged。
+     *
+     * @param keyword 搜索关键词
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 账号响应分页结果
+     */
     @Transactional(readOnly = true)
     public PageResponse<AccountDtos.AccountResponse> listCreatorsPaged(String keyword, int page, int size) {
         List<AccountDtos.AccountResponse> filtered = listCreators().stream()
@@ -256,6 +325,11 @@ public class AccountService {
         return PageResponse.of(filtered, page, size);
     }
 
+    /**
+     * 分页查询客户。
+     *
+     * @return 账号响应列表
+     */
     @Transactional(readOnly = true)
     public List<AccountDtos.AccountResponse> listCustomers() {
         return userRepository.findAllByAccountTypeAndDeletedFalseOrderByCreatedAtDesc("CUSTOMER").stream()
@@ -263,6 +337,14 @@ public class AccountService {
                 .toList();
     }
 
+    /**
+     * 分页查询客户Paged。
+     *
+     * @param keyword 搜索关键词
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 账号响应分页结果
+     */
     @Transactional(readOnly = true)
     public PageResponse<AccountDtos.AccountResponse> listCustomersPaged(String keyword, int page, int size) {
         List<AccountDtos.AccountResponse> filtered = listCustomers().stream()
@@ -271,6 +353,14 @@ public class AccountService {
         return PageResponse.of(filtered, page, size);
     }
 
+    /**
+     * 创建创作者。
+     *
+     * @param operatorId operatorID
+     * @param request 创建创作者请求参数
+     * @param ipAddress IP地址
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse createCreator(
             Long operatorId,
@@ -304,6 +394,15 @@ public class AccountService {
         return toResponse(user, permissions(user.getId()));
     }
 
+    /**
+     * 更新创作者状态。
+     *
+     * @param operatorId operatorID
+     * @param creatorId 创作者ID
+     * @param status 状态
+     * @param ipAddress IP地址
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse updateCreatorStatus(Long operatorId, Long creatorId, String status, String ipAddress) {
         SystemUser user = getCreator(creatorId);
@@ -314,6 +413,15 @@ public class AccountService {
         return toResponse(user, permissions(creatorId));
     }
 
+    /**
+     * 更新创作者角色。
+     *
+     * @param operatorId operatorID
+     * @param creatorId 创作者ID
+     * @param request 更新创作者角色请求参数
+     * @param ipAddress IP地址
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse updateCreatorRoles(
             Long operatorId,
@@ -343,6 +451,15 @@ public class AccountService {
         return toResponse(user, permissions(creatorId));
     }
 
+    /**
+     * 重置创作者密码。
+     *
+     * @param operatorId operatorID
+     * @param creatorId 创作者ID
+     * @param password 密码
+     * @param ipAddress IP地址
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse resetCreatorPassword(Long operatorId, Long creatorId, String password, String ipAddress) {
         SystemUser user = getCreator(creatorId);
@@ -353,6 +470,15 @@ public class AccountService {
         return toResponse(user, permissions(creatorId));
     }
 
+    /**
+     * 更新客户状态。
+     *
+     * @param operatorId operatorID
+     * @param customerId 客户ID
+     * @param status 状态
+     * @param ipAddress IP地址
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse updateCustomerStatus(
             Long operatorId,
@@ -368,6 +494,15 @@ public class AccountService {
         return toResponse(user, permissions(customerId));
     }
 
+    /**
+     * 重置客户密码。
+     *
+     * @param operatorId operatorID
+     * @param customerId 客户ID
+     * @param password 密码
+     * @param ipAddress IP地址
+     * @return 账号响应
+     */
     @Transactional
     public AccountDtos.AccountResponse resetCustomerPassword(
             Long operatorId,
@@ -384,6 +519,14 @@ public class AccountService {
         return toResponse(user, permissions(customerId));
     }
 
+    /**
+     * 删除创作者。
+     *
+     * @param operatorId operatorID
+     * @param creatorId 创作者ID
+     * @param version 版本号
+     * @param ipAddress IP地址
+     */
     @Transactional
     public void deleteCreator(
             Long operatorId,
@@ -406,6 +549,11 @@ public class AccountService {
         homepageCache.invalidateAfterCommit();
     }
 
+    /**
+     * 分页查询专业角色。
+     *
+     * @return 专业角色响应列表
+     */
     @Transactional(readOnly = true)
     public List<AccountDtos.ProfessionalRoleResponse> listProfessionalRoles() {
         return professionalRoleRepository.findAllByStatusAndDeletedFalseOrderBySortOrderAsc("ACTIVE").stream()
@@ -413,6 +561,12 @@ public class AccountService {
                 .toList();
     }
 
+    /**
+     * 获取用户。
+     *
+     * @param userId 用户ID
+     * @return 系统用户
+     */
     public SystemUser getUser(Long userId) {
         return userRepository.findById(userId)
                 .filter(user -> !Boolean.TRUE.equals(user.getDeleted()))

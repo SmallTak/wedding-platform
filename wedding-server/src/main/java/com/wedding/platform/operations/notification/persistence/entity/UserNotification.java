@@ -12,6 +12,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 用户通知实体，对应数据表 user_notification。 */
 @Getter
 @Setter
 @NoArgsConstructor

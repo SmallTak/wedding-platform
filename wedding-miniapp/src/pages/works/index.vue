@@ -8,11 +8,25 @@ import WorkCard from '../../components/WorkCard.vue'
 const categories = ref([]), works = ref([]), selected = ref(null), page = ref(0), pages = ref(0), loading = ref(false), error = ref(''), keyword = ref('')
 const appliedKeyword = ref('')
 let generation = 0, filterKey = ''
+/**
+ * 作品页可用分类：有首页带入筛选时只保留筛选内的分类，否则全部的分类。
+ */
 const available = computed(() => selections.filter ? categories.value.filter(c => selections.filter.categoryIds.includes(c.id)) : categories.value)
+/**
+ * 作品列表标题：优先当前选中分类名，其次筛选子项名/分组名，最后兜底「糖诗妆造」。
+ */
 const resultTitle = computed(() => categories.value.find(c => c.id === selected.value)?.name
   || (selected.value === selections.filter?.categoryId && selections.filter?.categoryLabel)
   || selections.filter?.label || '糖诗妆造')
+/**
+ * 当前筛选指纹：把 browseVersion 与 filter 序列化，用来判断从首页带入的筛选是否变化、是否需要重拉。
+ * @returns {string} JSON 字符串指纹
+ */
 const currentFilterKey = () => JSON.stringify([selections.browseVersion, selections.filter])
+/**
+ * 分页加载作品列表（每页 12，带关键词与分类）：reset 时从第一页重拉；筛选无可用分类或选中分类不存在时直接置空；generation 防旧结果覆盖。
+ * @param {boolean} [reset] 是否重置到第一页
+ */
 async function load(reset = false) {
   if (loading.value && !reset) return
   const sequence = reset ? ++generation : generation
@@ -27,6 +41,9 @@ async function load(reset = false) {
     works.value = reset ? result.content : [...works.value, ...result.content]; pages.value = result.totalPages; page.value++
   } catch (e) { if (sequence === generation) error.value = e.message } finally { if (sequence === generation) loading.value = false }
 }
+/**
+ * 作品页初始化：先拉分类，再处理首页带入的待生效分类（pendingCategoryId）或筛选变化（filterKey 变化），决定选中分类并按需重拉列表。
+ */
 async function initialize() {
   try {
     categories.value = await request('/public/content/categories')
@@ -51,11 +68,31 @@ async function initialize() {
     } else if (!works.value.length || (selected.value && !categories.value.some(category => category.id === selected.value))) await load(true)
   } catch (e) { error.value = e.message }
 }
+/**
+ * 执行搜索：把输入框关键词 trim 后设为已应用关键词，并从第一页重拉。
+ */
 function search() { appliedKeyword.value = keyword.value.trim(); load(true) }
+/**
+ * 键盘确认搜索：同步输入框最新值后执行 search。
+ * @param {object} event 输入确认事件（含 detail.value）
+ */
 function confirmSearch(event) { keyword.value = event.detail.value; search() }
+/**
+ * 清空关键词并重新搜索。
+ */
 function clearSearch() { keyword.value = ''; search() }
+/**
+ * 切换作品分类并重新搜索。
+ * @param {number|string|null} id 分类 id
+ */
 function select(id) { selected.value = id; search() }
+/**
+ * 清除首页带入的分组筛选与选中分类，回到全部作品并重新搜索。
+ */
 function clear() { selections.filter = null; filterKey = currentFilterKey(); selected.value = null; clearSearch() }
+/**
+ * 加载失败后重试：分类还没拉到就走完整 initialize，否则按当前列表是否为空决定重拉方式。
+ */
 async function retry() { if (!categories.value.length) { filterKey = ''; await initialize() } else await load(!works.value.length) }
 onShow(initialize)
 onShow(() => refreshFavorites().catch(() => {}))

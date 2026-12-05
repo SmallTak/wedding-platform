@@ -11,6 +11,11 @@ import java.util.*;
 
 /** Explicit deployment step; retain all unrelated bucket rules and back up the original configuration. */
 public final class CosUploadCorsTool {
+    /**
+     * 应用入口，启动 Spring Boot 应用。
+     *
+     * @param args 字符串
+     */
     public static void main(String[] args) throws Exception {
         if (args.length != 2 || !Set.of("--apply", "--restore").contains(args[0])) {
             throw new IllegalArgumentException("Usage: CosUploadCorsTool --apply|--restore <cors-backup.json>");

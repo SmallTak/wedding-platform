@@ -13,6 +13,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+/** 商城订单实体，对应数据表 shop_order。 */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -20,8 +21,10 @@ import java.time.Instant;
 @Table(name = "shop_order")
 public class ShopOrder extends BaseBusinessEntity {
 
+    /** 状态枚举。 */
     public enum Status { UNPAID, PAID, COMPLETED, CANCELLED }
 
+    /** 通知状态枚举。 */
     public enum NotifyStatus { SKIPPED, SENT, FAILED }
 
     @Column(name = "order_no", nullable = false, unique = true, length = 32)

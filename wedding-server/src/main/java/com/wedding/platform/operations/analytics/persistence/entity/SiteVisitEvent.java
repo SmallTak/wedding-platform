@@ -28,6 +28,7 @@ import java.time.LocalDate;
                 columnNames = {"event_type", "target_id", "visitor_hash", "session_bucket"}
         )
 )
+/** 站点访问事件实体，对应数据表 site_visit_event。 */
 public class SiteVisitEvent {
 
     @Id

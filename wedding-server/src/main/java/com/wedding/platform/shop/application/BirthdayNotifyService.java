@@ -43,6 +43,17 @@ public class BirthdayNotifyService {
     private final WechatProperties wechatProperties;
     private final AuditLogService audit;
 
+    /**
+     * 构造生日通知服务。
+     *
+     * @param configs 配置
+     * @param users 系统用户仓储
+     * @param profiles 资料
+     * @param identities 微信身份仓储
+     * @param subscribeClient 订阅客户端
+     * @param wechatProperties 微信配置属性
+     * @param audit 审计日志服务
+     */
     public BirthdayNotifyService(WechatNotifyConfigRepository configs, SystemUserRepository users,
                                  CustomerProfileRepository profiles, WechatIdentityRepository identities,
                                  WechatSubscribeClient subscribeClient, WechatProperties wechatProperties,
@@ -56,6 +67,11 @@ public class BirthdayNotifyService {
         this.audit = audit;
     }
 
+    /**
+     * 获取生日通知配置。
+     *
+     * @return 生日配置响应
+     */
     @Transactional(readOnly = true)
     public ShopDtos.BirthdayConfigResponse config() {
         WechatNotifyConfig config = configs.findById(CONFIG_ID).orElse(null);
@@ -65,11 +81,24 @@ public class BirthdayNotifyService {
                 StringUtils.hasText(blessing) ? blessing : DEFAULT_BLESSING);
     }
 
+    /**
+     * 查询生日模板ID。
+     *
+     * @return 字符串结果
+     */
     @Transactional(readOnly = true)
     public String birthdayTemplateId() {
         return configs.findById(CONFIG_ID).map(WechatNotifyConfig::getBirthdayTemplateId).orElse(null);
     }
 
+    /**
+     * 更新配置。
+     *
+     * @param operatorId operatorID
+     * @param request 生日配置请求参数
+     * @param ip IP地址
+     * @return 生日配置响应
+     */
     @Transactional
     public ShopDtos.BirthdayConfigResponse updateConfig(long operatorId, ShopDtos.BirthdayConfigRequest request, String ip) {
         WechatNotifyConfig config = configs.findById(CONFIG_ID).orElseGet(() -> {
@@ -84,6 +113,14 @@ public class BirthdayNotifyService {
         return config();
     }
 
+    /**
+     * 发送Blessing。
+     *
+     * @param operatorId operatorID
+     * @param customerId 客户ID
+     * @param ip IP地址
+     * @return 生日发送响应
+     */
     @Transactional
     public ShopDtos.BirthdaySendResponse sendBlessing(long operatorId, long customerId, String ip) {
         SystemUser customer = users.findById(customerId).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))

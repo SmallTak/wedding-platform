@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
+/** 作品集照片接口控制器，提供作品集照片相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api/collections/{collectionId}")
 @PreAuthorize("hasAuthority('/content/collections')")
@@ -27,10 +28,22 @@ public class CollectionPhotoController {
 
     private final CollectionPhotoService photoService;
 
+    /**
+     * 构造作品集照片控制器。
+     *
+     * @param photoService 照片服务
+     */
     public CollectionPhotoController(CollectionPhotoService photoService) {
         this.photoService = photoService;
     }
 
+    /**
+     * 查询照片。
+     *
+     * @param jwt 登录用户 JWT
+     * @param collectionId 作品集ID
+     * @return 照片Batch响应
+     */
     @GetMapping("/photos")
     public PhotoDtos.PhotoBatchResponse photos(
             @AuthenticationPrincipal Jwt jwt,
@@ -39,6 +52,15 @@ public class CollectionPhotoController {
         return photoService.listPhotos(userId(jwt), collectionId);
     }
 
+    /**
+     * 上传作品集照片。
+     *
+     * @param jwt 登录用户 JWT
+     * @param collectionId 作品集ID
+     * @param files 文件列表
+     * @param servletRequest servlet请求
+     * @return 照片Batch响应
+     */
     @PostMapping(path = "/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public PhotoDtos.PhotoBatchResponse upload(
             @AuthenticationPrincipal Jwt jwt,
@@ -49,6 +71,15 @@ public class CollectionPhotoController {
         return photoService.upload(userId(jwt), collectionId, files, clientIp(servletRequest));
     }
 
+    /**
+     * 重排作品集照片。
+     *
+     * @param jwt 登录用户 JWT
+     * @param collectionId 作品集ID
+     * @param request 重排照片请求参数
+     * @param servletRequest servlet请求
+     * @return 照片Batch响应
+     */
     @PutMapping("/photos/order")
     public PhotoDtos.PhotoBatchResponse reorder(
             @AuthenticationPrincipal Jwt jwt,
@@ -59,6 +90,15 @@ public class CollectionPhotoController {
         return photoService.reorder(userId(jwt), collectionId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 设置封面。
+     *
+     * @param jwt 登录用户 JWT
+     * @param collectionId 作品集ID
+     * @param request 已设置封面请求参数
+     * @param servletRequest servlet请求
+     * @return 照片Batch响应
+     */
     @PutMapping("/cover")
     public PhotoDtos.PhotoBatchResponse setCover(
             @AuthenticationPrincipal Jwt jwt,
@@ -69,6 +109,15 @@ public class CollectionPhotoController {
         return photoService.setCover(userId(jwt), collectionId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 设置对比分组。
+     *
+     * @param jwt 登录用户 JWT
+     * @param collectionId 作品集ID
+     * @param request 已设置对比分组请求参数
+     * @param servletRequest servlet请求
+     * @return 照片Batch响应
+     */
     @PutMapping("/photos/compare")
     public PhotoDtos.PhotoBatchResponse setCompareGroups(
             @AuthenticationPrincipal Jwt jwt,
@@ -79,6 +128,16 @@ public class CollectionPhotoController {
         return photoService.setCompareGroups(userId(jwt), collectionId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 删除照片。
+     *
+     * @param jwt 登录用户 JWT
+     * @param collectionId 作品集ID
+     * @param photoId 照片ID
+     * @param version 版本号
+     * @param servletRequest servlet请求
+     * @return 照片Batch响应
+     */
     @DeleteMapping("/photos/{photoId}")
     public PhotoDtos.PhotoBatchResponse deletePhoto(
             @AuthenticationPrincipal Jwt jwt,

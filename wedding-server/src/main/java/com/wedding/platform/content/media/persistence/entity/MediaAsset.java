@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 媒体资源实体，对应数据表 media_asset。 */
 @Getter
 @Setter
 @NoArgsConstructor

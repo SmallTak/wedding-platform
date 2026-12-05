@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
+/** 账号设置过滤器，处理账号设置相关请求过滤。 */
 @Component
 public class AccountSetupFilter extends OncePerRequestFilter {
 
@@ -28,6 +29,11 @@ public class AccountSetupFilter extends OncePerRequestFilter {
 
     private final SystemUserRepository userRepository;
 
+    /**
+     * 构造账号设置过滤。
+     *
+     * @param userRepository 用户仓储
+     */
     public AccountSetupFilter(SystemUserRepository userRepository) {
         this.userRepository = userRepository;
     }

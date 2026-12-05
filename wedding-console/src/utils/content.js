@@ -160,11 +160,22 @@ const errorMessages = {
   WECHAT_PAYMENT_ERROR: '微信支付失败，请稍后重试',
 }
 
+/**
+ * 把接口错误转成用户可读的中文提示：优先按错误码查映射表，其次用服务端 message，最后用兜底文案。
+ * @param {Object} error axios 错误对象
+ * @param {string} [fallback] 无映射时的兜底提示，默认「操作失败」
+ * @returns {string} 可直接展示的中文提示
+ */
 export function apiErrorMessage(error, fallback = '操作失败') {
   const code = error.response?.data?.code
   return errorMessages[code] || error.response?.data?.message || fallback
 }
 
+/**
+ * 判断错误是否为乐观锁版本冲突，命中时调用方应刷新数据后重试。
+ * @param {Object} error axios 错误对象
+ * @returns {boolean} 是否为版本冲突
+ */
 export function isVersionConflict(error) {
   return [
     'VERSION_CONFLICT',
@@ -178,11 +189,21 @@ export function isVersionConflict(error) {
   ].includes(error.response?.data?.code)
 }
 
+/**
+ * 把日期值格式化为中文日期（年月日），空值显示「-」。
+ * @param {*} value 日期字符串/时间戳
+ * @returns {string} 格式化后的日期或「-」
+ */
 export function formatDate(value) {
   if (!value) return '-'
   return new Intl.DateTimeFormat('zh-CN').format(new Date(value))
 }
 
+/**
+ * 把日期时间值格式化为中文日期时间（年月日时分），空值显示「-」。
+ * @param {*} value 日期时间字符串/时间戳
+ * @returns {string} 格式化后的日期时间或「-」
+ */
 export function formatDateTime(value) {
   if (!value) return '-'
   return new Intl.DateTimeFormat('zh-CN', {
@@ -194,6 +215,11 @@ export function formatDateTime(value) {
   }).format(new Date(value))
 }
 
+/**
+ * 把字节数格式化为 B/KB/MB（保留一位小数），非有限数字显示「-」。
+ * @param {number} bytes 字节数
+ * @returns {string} 可读文件大小或「-」
+ */
 export function formatFileSize(bytes) {
   if (!Number.isFinite(bytes)) return '-'
   if (bytes < 1024) return `${bytes} B`
@@ -201,12 +227,18 @@ export function formatFileSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
+/**
+ * 作品集可见性枚举到中文标签的映射（隐藏/公开/密码访问）。
+ */
 export const visibilityLabels = {
   HIDDEN: '隐藏',
   PUBLIC: '公开',
   PASSWORD: '密码访问',
 }
 
+/**
+ * 作品集审核状态枚举到中文标签的映射。
+ */
 export const reviewStatusLabels = {
   DRAFT: '草稿',
   PENDING: '待审核',
@@ -215,6 +247,9 @@ export const reviewStatusLabels = {
   REJECTED: '已驳回',
 }
 
+/**
+ * 单项审核（字段/图片）状态枚举到中文标签的映射。
+ */
 export const reviewItemStatusLabels = {
   PENDING: '待审核',
   APPROVED: '已通过',
@@ -222,6 +257,9 @@ export const reviewItemStatusLabels = {
   REMOVED: '已移除',
 }
 
+/**
+ * 审核任务状态枚举到中文标签的映射。
+ */
 export const reviewTaskStatusLabels = {
   PENDING: '待审核',
   PARTIALLY_REJECTED: '部分驳回',
@@ -229,6 +267,9 @@ export const reviewTaskStatusLabels = {
   CANCELLED: '已撤回',
 }
 
+/**
+ * 发布状态枚举到中文标签的映射（未发布/可发布/已发布/已下架）。
+ */
 export const publishStatusLabels = {
   UNPUBLISHED: '未发布',
   READY: '可发布',
@@ -236,6 +277,11 @@ export const publishStatusLabels = {
   OFFLINE: '已下架',
 }
 
+/**
+ * 按状态值返回标签配色语义：成功类 positive、失败类 negative、进行中 warning，其余 neutral。
+ * @param {string} value 状态枚举值
+ * @returns {string} 配色语义：positive/negative/warning/neutral
+ */
 export function statusTone(value) {
   if (['ACTIVE', 'APPROVED', 'READY', 'PUBLISHED', 'PUBLIC', 'COMPLETED'].includes(value)) return 'positive'
   if (['REJECTED', 'PARTIALLY_REJECTED', 'DISABLED', 'INVALID'].includes(value)) return 'negative'

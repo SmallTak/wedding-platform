@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.Duration;
 import java.util.*;
 
+/** 照片上传业务服务，处理照片上传相关业务逻辑。 */
 @Service
 public class PhotoUploadService {
     private final JdbcTemplate jdbc;
@@ -25,6 +26,15 @@ public class PhotoUploadService {
     private final PermissionRepository permissions;
     private final MediaStorage storage;
 
+    /**
+     * 构造照片上传服务。
+     *
+     * @param jdbc Jdbc模板
+     * @param transactions 平台事务管理器
+     * @param photos 照片
+     * @param permissions 权限
+     * @param storage 存储
+     */
     public PhotoUploadService(JdbcTemplate jdbc, PlatformTransactionManager transactions,
                               CollectionPhotoService photos, PermissionRepository permissions, MediaStorage storage) {
         this.jdbc = jdbc;
@@ -34,10 +44,36 @@ public class PhotoUploadService {
         this.storage = storage;
     }
 
+    /**
+     * 岗位记录。
+     *
+     * @param id ID
+     * @param requestId 请求ID
+     * @param collectionId 作品集ID
+     * @param operatorId operatorID
+     * @param originalName 原图名称
+     * @param fileSize 文件大小
+     * @param contentType 内容类型
+     * @param contentMd5 内容Md5
+     * @param stagingPath staging路径
+     * @param status 状态
+     * @param photoId 照片ID
+     * @param failureMessage 失败消息
+     * @param createdAt 创建时间
+     * @param expiresAt 过期时间
+     * @param workerToken 工作线程令牌
+     * @param attempts 整型数值
+     * @param ipAddress IP地址
+     */
     public record Job(String id, String requestId, Long collectionId, Long operatorId, String originalName, long fileSize,
                       String contentType, String contentMd5, String stagingPath, String status, Long photoId,
                       String failureMessage, Instant createdAt, Instant expiresAt, String workerToken,
                       int attempts, String ipAddress) {
+        /**
+         * 查询响应。
+         *
+         * @return 岗位响应
+         */
         public PhotoUploadDtos.JobResponse response() {
             return new PhotoUploadDtos.JobResponse(id, requestId, originalName, fileSize, status, photoId,
                     failureMessage, createdAt, expiresAt);
@@ -53,6 +89,13 @@ public class PhotoUploadService {
 
     private static Timestamp ts(Instant time) { return Timestamp.from(time); }
 
+    /**
+     * 校验并获取访问。
+     *
+     * @param operator 长整型数值
+     * @param collection 长整型数值
+     * @param editable 布尔值
+     */
     public void requireAccess(Long operator, Long collection, boolean editable) {
         photos.requireUploadAccess(operator, collection, editable);
         if (!permissions.findResourcesByUserId(operator).contains("/content/collections")) {
@@ -60,6 +103,15 @@ public class PhotoUploadService {
         }
     }
 
+    /**
+     * 创建照片上传。
+     *
+     * @param operator 长整型数值
+     * @param collection 长整型数值
+     * @param request 创建请求参数
+     * @param ip IP地址
+     * @return 上传发放
+     */
     public PhotoUploadDtos.UploadGrant create(Long operator, Long collection, PhotoUploadDtos.CreateRequest request, String ip) {
         if (!storage.isCos()) throw new ApiException(HttpStatus.CONFLICT, "DIRECT_UPLOAD_UNAVAILABLE", "Direct upload requires COS");
         return transaction.execute(tx -> {
@@ -98,6 +150,14 @@ public class PhotoUploadService {
         });
     }
 
+    /**
+     * 续期照片上传。
+     *
+     * @param operator 长整型数值
+     * @param collection 长整型数值
+     * @param id ID
+     * @return 上传发放
+     */
     public PhotoUploadDtos.UploadGrant renew(Long operator, Long collection, String id) {
         requireAccess(operator, collection, true);
         return grant(owned(operator, collection, id));
@@ -113,6 +173,13 @@ public class PhotoUploadService {
                 Map.of("Content-Type", job.contentType(), "Content-MD5", job.contentMd5()), expiry);
     }
 
+    /**
+     * 分页查询照片上传列表。
+     *
+     * @param operator 长整型数值
+     * @param collection 长整型数值
+     * @return 岗位响应列表
+     */
     public List<PhotoUploadDtos.JobResponse> list(Long operator, Long collection) {
         requireAccess(operator, collection, false);
         return jdbc.query("""
@@ -122,11 +189,27 @@ public class PhotoUploadService {
                 """, MAPPER, operator, collection, ts(Instant.now())).stream().map(Job::response).toList();
     }
 
+    /**
+     * 获取照片上传。
+     *
+     * @param operator 长整型数值
+     * @param collection 长整型数值
+     * @param id ID
+     * @return 岗位响应
+     */
     public PhotoUploadDtos.JobResponse get(Long operator, Long collection, String id) {
         requireAccess(operator, collection, false);
         return owned(operator, collection, id).response();
     }
 
+    /**
+     * 完成照片上传。
+     *
+     * @param operator 长整型数值
+     * @param collection 长整型数值
+     * @param id ID
+     * @return 岗位响应
+     */
     public PhotoUploadDtos.JobResponse complete(Long operator, Long collection, String id) {
         requireAccess(operator, collection, true);
         Job job = owned(operator, collection, id);
@@ -141,6 +224,14 @@ public class PhotoUploadService {
         return find(id).response();
     }
 
+    /**
+     * 重试照片上传。
+     *
+     * @param operator 长整型数值
+     * @param collection 长整型数值
+     * @param id ID
+     * @return 岗位响应
+     */
     public PhotoUploadDtos.JobResponse retry(Long operator, Long collection, String id) {
         requireAccess(operator, collection, true);
         Job job = owned(operator, collection, id);
@@ -155,6 +246,13 @@ public class PhotoUploadService {
         return find(id).response();
     }
 
+    /**
+     * 取消照片上传。
+     *
+     * @param operator 长整型数值
+     * @param collection 长整型数值
+     * @param id ID
+     */
     public void cancel(Long operator, Long collection, String id) {
         requireAccess(operator, collection, false);
         owned(operator, collection, id);
@@ -165,6 +263,12 @@ public class PhotoUploadService {
                 """, ts(Instant.now()), id);
     }
 
+    /**
+     * 领取照片上传。
+     *
+     * @param token 令牌
+     * @return 岗位
+     */
     public Job claim(String token) {
         return transaction.execute(tx -> {
             Instant now = Instant.now();
@@ -187,11 +291,24 @@ public class PhotoUploadService {
         });
     }
 
+    /**
+     * 照片上传相关操作。
+     *
+     * @param id ID
+     * @param token 令牌
+     */
     public void heartbeat(String id, String token) {
         jdbc.update("UPDATE photo_upload_job SET lease_until=? WHERE id=? AND worker_token=? AND status='PROCESSING'",
                 ts(Instant.now().plusSeconds(300)), id, token);
     }
 
+    /**
+     * 照片上传相关操作。
+     *
+     * @param job 岗位
+     * @param image 图片
+     * @return 是否成功
+     */
     public boolean finish(Job job, CollectionImageStorageService.StoredImage image) {
         return Boolean.TRUE.equals(transaction.execute(tx -> {
             var locked = jdbc.query("SELECT * FROM photo_upload_job WHERE id=? FOR UPDATE", MAPPER, job.id()).get(0);
@@ -206,6 +323,12 @@ public class PhotoUploadService {
         }));
     }
 
+    /**
+     * 照片上传相关操作。
+     *
+     * @param job 岗位
+     * @param message 消息
+     */
     public void fail(Job job, String message) {
         jdbc.update("""
                 UPDATE photo_upload_job SET status='FAILED',failure_message=?,updated_at=?,lease_until=NULL

@@ -96,6 +96,10 @@ onBeforeRouteLeave(async () => {
   } catch { return false }
 })
 
+/**
+ * 并行加载作品集详情与照片批次并应用到页面（上传完成回调也走此刷新）。
+ * @returns {Promise<void>}
+ */
 async function loadData() {
   loading.value = true
   try {
@@ -112,6 +116,10 @@ async function loadData() {
   }
 }
 
+/**
+ * 把服务端照片批次应用到页面：照片、版本号、封面同步，并清掉排序脏标记、重建对比标记。
+ * @param {Object} batch 照片批次，含 photos、collectionVersion、coverPhotoId
+ */
 function applyBatch(batch) {
   photos.value = batch.photos
   collectionVersion.value = batch.collectionVersion
@@ -124,6 +132,9 @@ function applyBatch(batch) {
   syncCompareGroups()
 }
 
+/**
+ * 按服务端照片的对比分组/角色重建本地对比标记（页面编辑的初始状态）。
+ */
 function syncCompareGroups() {
   const marks = {}
   for (const photo of photos.value) {
@@ -171,10 +182,20 @@ const compareDirty = computed(() => {
   return JSON.stringify(normalize(serverGroups)) !== JSON.stringify(normalize(localGroups))
 })
 
+/**
+ * 取某张照片当前的本地对比标记（组号+妆前/妆后），未标记返回 null。
+ * @param {Object} photo 照片对象
+ * @returns {Object|null} 对比标记或 null
+ */
 function compareMarkOf(photo) {
   return compareMarks.value[photo.id] || null
 }
 
+/**
+ * 把照片加入指定对比组（或新建组）：目标角色被占时自动换另一角色，整组已满时提示先取消。
+ * @param {Object} photo 照片对象
+ * @param {number|string|null} value 组号、new 表示新建组，空表示取消标记
+ */
 function setCompareGroup(photo, value) {
   const marks = { ...compareMarks.value }
   if (value == null || value === '') {
@@ -206,6 +227,11 @@ function setCompareGroup(photo, value) {
   compareMarks.value = marks
 }
 
+/**
+ * 切换照片在组内的妆前/妆后角色：搭档占着目标角色时直接互换两张的角色。
+ * @param {Object} photo 照片对象
+ * @param {string} role 目标角色 BEFORE/AFTER
+ */
 function setCompareRole(photo, role) {
   const current = compareMarks.value[photo.id]
   if (!current || current.role === role) return
@@ -222,6 +248,10 @@ function setCompareRole(photo, role) {
   compareMarks.value = marks
 }
 
+/**
+ * 取消单张照片的对比标记；同组还剩一张时提示补齐或整组取消后才能保存。
+ * @param {Object} photo 照片对象
+ */
 function cancelCompareMark(photo) {
   const current = compareMarks.value[photo.id]
   if (!current) return
@@ -236,6 +266,10 @@ function cancelCompareMark(photo) {
   }
 }
 
+/**
+ * 整组取消对比标记（组内两张一起清掉）。
+ * @param {number} groupNo 对比组号
+ */
 function cancelCompareGroup(groupNo) {
   const marks = { ...compareMarks.value }
   let removed = 0
@@ -250,10 +284,19 @@ function cancelCompareGroup(groupNo) {
   ElMessage.success(`第 ${groupNo} 组已整组取消，点「保存对比图」生效`)
 }
 
+/**
+ * 按 id 在当前照片列表中查找照片，未找到返回 null。
+ * @param {number} id 照片 id
+ * @returns {Object|null} 照片对象或 null
+ */
 function photoById(id) {
   return photos.value.find((photo) => photo.id === id) || null
 }
 
+/**
+ * 保存对比图分组：先拦截缺图的不完整组，再带版本号提交，版本冲突时刷新页面数据。
+ * @returns {Promise<void>}
+ */
 async function saveCompareGroups() {
   if (savingCompare.value) return
   if (incompleteCompareGroups.value.length) {
@@ -280,6 +323,9 @@ async function saveCompareGroups() {
   }
 }
 
+/**
+ * 打开文件选择器（上传中、已发布锁定或排序未保存时先提示拦截）。
+ */
 function openFilePicker() {
   if (uploading.value) return
   if (publishedLocked.value) {
@@ -293,12 +339,21 @@ function openFilePicker() {
   fileInput.value?.click()
 }
 
+/**
+ * 处理文件选择结果：取出文件并清空 input 以便重复选同一文件，再走统一校验上传。
+ * @param {Event} event 文件 input 的 change 事件
+ * @returns {Promise<void>}
+ */
 async function handleFileSelection(event) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
   await processFiles(files)
 }
 
+/**
+ * 处理拖放文件：状态不允许上传时退回文件选择器的拦截提示，否则走统一校验上传。
+ * @param {DragEvent} event 拖放事件
+ */
 function onDropFiles(event) {
   dragOver.value = false
   if (uploading.value || publishedLocked.value || orderDirty.value) {
@@ -308,6 +363,11 @@ function onDropFiles(event) {
   processFiles(Array.from(event.dataTransfer?.files || []))
 }
 
+/**
+ * 上传前校验：单次最多 50 张、单张不超过 50MB、仅 JPEG/PNG，通过后交给上传组合式函数发送。
+ * @param {File[]} files 待上传文件
+ * @returns {Promise<void>}
+ */
 async function processFiles(files) {
   if (!files.length) return
   if (files.length > 50) {
@@ -326,6 +386,11 @@ async function processFiles(files) {
   await addFiles(files)
 }
 
+/**
+ * 把照片在本地列表中上/下移一位并标记排序未保存（保存后才提交服务端）。
+ * @param {number} index 照片当前下标
+ * @param {number} offset 移动步长（-1 上移、1 下移）
+ */
 function movePhoto(index, offset) {
   const target = index + offset
   if (target < 0 || target >= photos.value.length) return
@@ -336,6 +401,10 @@ function movePhoto(index, offset) {
   orderDirty.value = true
 }
 
+/**
+ * 带版本号提交当前照片顺序，成功后以服务端批次为准刷新页面。
+ * @returns {Promise<void>}
+ */
 async function savePhotoOrder() {
   savingOrder.value = true
   try {
@@ -352,6 +421,10 @@ async function savePhotoOrder() {
   }
 }
 
+/**
+ * 放弃未保存的本地排序，重新拉取服务端照片批次恢复原顺序。
+ * @returns {Promise<void>}
+ */
 async function discardOrder() {
   try {
     const { data } = await photoApi.list(collectionId)
@@ -361,6 +434,11 @@ async function discardOrder() {
   }
 }
 
+/**
+ * 把指定照片设为封面（排序未保存时先拦截），成功后以服务端批次刷新。
+ * @param {Object} photo 照片对象
+ * @returns {Promise<void>}
+ */
 async function setCover(photo) {
   if (orderDirty.value) {
     ElMessage.warning('请先保存或放弃当前图片排序')
@@ -381,6 +459,11 @@ async function setCover(photo) {
   }
 }
 
+/**
+ * 确认后从作品集移除照片（逻辑删除、文件保留），成功后以服务端批次刷新。
+ * @param {Object} photo 照片对象
+ * @returns {Promise<void>}
+ */
 async function deletePhoto(photo) {
   if (orderDirty.value) {
     ElMessage.warning('请先保存或放弃当前图片排序')
@@ -412,6 +495,10 @@ async function deletePhoto(photo) {
   }
 }
 
+/**
+ * 把作品集提交审核（前置条件由 canSubmit 把关），成功后同步作品集与照片批次。
+ * @returns {Promise<void>}
+ */
 async function submitForReview() {
   if (!canSubmit.value) return
   submitting.value = true
@@ -427,6 +514,10 @@ async function submitForReview() {
   }
 }
 
+/**
+ * 打开审核记录弹窗并拉取该作品集的审核详情，失败时关弹窗并提示。
+ * @returns {Promise<void>}
+ */
 async function openReviewDialog() {
   reviewDialogVisible.value = true
   reviewLoading.value = true
@@ -442,6 +533,12 @@ async function openReviewDialog() {
   }
 }
 
+/**
+ * 统一处理照片变更失败：版本冲突时先刷新页面数据，再展示中文错误提示。
+ * @param {Object} error axios 错误对象
+ * @param {string} fallback 兜底提示文案
+ * @returns {Promise<void>}
+ */
 async function handleMutationError(error, fallback) {
   if (isVersionConflict(error)) {
     await loadData()
@@ -449,9 +546,18 @@ async function handleMutationError(error, fallback) {
   ElMessage.error(apiErrorMessage(error, fallback))
 }
 
+/**
+ * 返回作品集列表页。
+ */
 function goBack() {
   router.push({ name: 'collections' })
 }
+/**
+ * 组装单张照片的行操作（设封面/上移/下移/移除），按锁定与上传状态禁用不可用项。
+ * @param {Object} photo 照片对象
+ * @param {number} index 照片当前下标
+ * @returns {Array} 行操作配置数组
+ */
 function photoActions(photo, index) {
   return [
     { key: 'cover', label: '设为封面', shortLabel: photo.id === coverPhotoId.value ? '已是封面' : '设为封面', icon: Star, primary: true, disabled: photo.id === coverPhotoId.value || publishedLocked.value || uploading.value || mutationId.value === photo.id, onClick: () => setCover(photo) },

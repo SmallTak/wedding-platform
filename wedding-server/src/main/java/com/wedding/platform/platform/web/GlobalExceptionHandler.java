@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
 
+/** 全局异常处理器，处理全局异常相关逻辑。 */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -44,6 +45,13 @@ public class GlobalExceptionHandler {
                 ));
     }
 
+    /**
+     * API错误记录。
+     *
+     * @param code 编码
+     * @param message 消息
+     * @param time 时间
+     */
     record ApiError(String code, String message, Instant time) {
     }
 }

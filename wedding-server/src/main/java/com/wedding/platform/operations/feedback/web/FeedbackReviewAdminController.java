@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** 反馈审核管理端接口控制器，提供反馈审核管理端相关的 HTTP 接口。 */
 @RestController
 @RequestMapping("/api/admin/feedback")
 @PreAuthorize("hasRole('ADMIN') and hasAuthority('/operations/feedback')")
@@ -21,10 +22,23 @@ public class FeedbackReviewAdminController {
 
     private final FeedbackService feedbackService;
 
+    /**
+     * 构造反馈审核管理端控制器。
+     *
+     * @param feedbackService 反馈服务
+     */
     public FeedbackReviewAdminController(FeedbackService feedbackService) {
         this.feedbackService = feedbackService;
     }
 
+    /**
+     * 删除反馈审核管理端。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param version 版本号
+     * @param servletRequest servlet请求
+     */
     @DeleteMapping("/{feedbackId}")
     public void delete(
             @AuthenticationPrincipal Jwt jwt,
@@ -35,6 +49,15 @@ public class FeedbackReviewAdminController {
         feedbackService.deleteByAdmin(userId(jwt), feedbackId, version, clientIp(servletRequest));
     }
 
+    /**
+     * 审核通过反馈审核管理端。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param request 版本请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PostMapping("/{feedbackId}/approve")
     public FeedbackDtos.FeedbackResponse approve(
             @AuthenticationPrincipal Jwt jwt,
@@ -45,6 +68,15 @@ public class FeedbackReviewAdminController {
         return feedbackService.approve(userId(jwt), feedbackId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 驳回反馈审核管理端。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param request Reject请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PostMapping("/{feedbackId}/reject")
     public FeedbackDtos.FeedbackResponse reject(
             @AuthenticationPrincipal Jwt jwt,
@@ -55,6 +87,15 @@ public class FeedbackReviewAdminController {
         return feedbackService.reject(userId(jwt), feedbackId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 反馈审核管理端相关操作。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param request Offline请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PostMapping("/{feedbackId}/offline")
     public FeedbackDtos.FeedbackResponse offline(
             @AuthenticationPrincipal Jwt jwt,
@@ -65,6 +106,15 @@ public class FeedbackReviewAdminController {
         return feedbackService.offline(userId(jwt), feedbackId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 反馈审核管理端相关操作。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param request 版本请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PostMapping("/{feedbackId}/republish")
     public FeedbackDtos.FeedbackResponse republish(
             @AuthenticationPrincipal Jwt jwt,
@@ -75,6 +125,15 @@ public class FeedbackReviewAdminController {
         return feedbackService.republish(userId(jwt), feedbackId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 通过回复。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param request 版本请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PostMapping("/{feedbackId}/reply/approve")
     public FeedbackDtos.FeedbackResponse approveReply(
             @AuthenticationPrincipal Jwt jwt,
@@ -85,6 +144,15 @@ public class FeedbackReviewAdminController {
         return feedbackService.approveReply(userId(jwt), feedbackId, request, clientIp(servletRequest));
     }
 
+    /**
+     * 拒绝回复。
+     *
+     * @param jwt 登录用户 JWT
+     * @param feedbackId 反馈ID
+     * @param request Reject请求参数
+     * @param servletRequest servlet请求
+     * @return 反馈响应
+     */
     @PostMapping("/{feedbackId}/reply/reject")
     public FeedbackDtos.FeedbackResponse rejectReply(
             @AuthenticationPrincipal Jwt jwt,

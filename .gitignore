@@ -14,3 +14,15 @@ tmp/
 *.log
 *.key
 deploy/certificates/
+
+# 品牌素材由 deploy/scripts/sync-brand-assets.sh 从 brand/ 同步生成，未被引用的副本不入库
+wedding-web/public/favicon.svg
+wedding-console/public/favicon.svg
+wedding-miniapp/public/favicon.svg
+wedding-web/src/assets/brand/mark-light.svg
+wedding-web/src/assets/brand/lockup-dark.png
+wedding-web/src/assets/brand/wordmark-colors.css
+wedding-console/src/assets/brand/mark-dark.svg
+wedding-console/src/assets/brand/mark-light.svg
+wedding-console/src/assets/brand/lockup-dark.png
+wedding-console/src/assets/brand/wordmark-colors.css

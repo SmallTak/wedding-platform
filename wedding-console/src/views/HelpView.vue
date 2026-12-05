@@ -66,6 +66,10 @@ const videos = ref([
 
 const activeVideo = ref('collection')
 
+/**
+ * 切换当前播放的操作指引视频。
+ * @param {string} id 视频标识
+ */
 function selectVideo(id) {
   activeVideo.value = id
 }

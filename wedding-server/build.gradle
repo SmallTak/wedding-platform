@@ -1,6 +1,6 @@
 plugins {
 	id 'java'
-	id 'org.springframework.boot' version '4.1.0'
+	id 'org.springframework.boot' version '4.1.3'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -27,7 +27,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
-	implementation 'com.qcloud:cos_api:5.6.227'
+	implementation 'com.qcloud:cos_api:5.6.283'
 	implementation 'com.github.wechatpay-apiv3:wechatpay-java:0.2.17'
 	implementation 'com.drewnoakes:metadata-extractor:2.20.0'
 	implementation 'org.flywaydb:flyway-mysql'
@@ -87,4 +87,11 @@ tasks.register('configureUploadCors', JavaExec) {
     mainClass = 'com.wedding.platform.platform.file.CosUploadCorsTool'
     args project.hasProperty('restoreCors') ? '--restore' : '--apply',
             project.findProperty('corsBackup') ?: '/tmp/wedding-upload-cors-backup.json'
+}
+
+// 漏洞修复：强制 okio 升到已修复版本（GHSA-w33c-445m-f8w7），okhttp 4.10 兼容 okio 3.x
+configurations.all {
+    resolutionStrategy {
+        force "com.squareup.okio:okio:3.9.1", "com.squareup.okio:okio-jvm:3.9.1"
+    }
 }

@@ -20,6 +20,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.function.Function;
 
+/** 服务目录业务服务，处理服务目录相关业务逻辑。 */
 @Service
 public class ServiceCatalogService {
     private final HomepageServiceCatalogRepository repository;
@@ -29,6 +30,16 @@ public class ServiceCatalogService {
     private final HomepageCache homepageCache;
     private final AuditLogService auditLog;
 
+    /**
+     * 构造服务目录服务。
+     *
+     * @param repository 首页服务目录仓储
+     * @param categoryRepository 分类仓储
+     * @param userRepository 用户仓储
+     * @param mapper 对象映射器
+     * @param homepageCache 首页缓存
+     * @param auditLog 审计日志
+     */
     public ServiceCatalogService(HomepageServiceCatalogRepository repository,
             ContentCategoryRepository categoryRepository, SystemUserRepository userRepository,
             ObjectMapper mapper, HomepageCache homepageCache, AuditLogService auditLog) {
@@ -40,12 +51,23 @@ public class ServiceCatalogService {
         this.auditLog = auditLog;
     }
 
+    /**
+     * 获取服务目录设置。
+     *
+     * @param adminId 管理端ID
+     * @return 设置
+     */
     @Transactional(readOnly = true)
     public ServiceCatalogDtos.Settings settings(Long adminId) {
         requireAdmin(adminId);
         return toSettings(catalog());
     }
 
+    /**
+     * 查询公开分组。
+     *
+     * @return 分组列表
+     */
     @Transactional(readOnly = true)
     public List<ServiceCatalogDtos.Group> publicGroups() {
         Set<Long> activeCategories = categoryRepository
@@ -60,12 +82,26 @@ public class ServiceCatalogService {
                 .toList();
     }
 
+    /**
+     * 查询参考分类。
+     *
+     * @param categoryId 分类ID
+     * @return 是否成功
+     */
     @Transactional(readOnly = true)
     public boolean referencesCategory(Long categoryId) {
         return groups(catalog()).stream().anyMatch(group -> group.categoryIds().contains(categoryId)
                 || group.options().stream().anyMatch(item -> categoryId.equals(item.categoryId())));
     }
 
+    /**
+     * 更新服务目录。
+     *
+     * @param adminId 管理端ID
+     * @param request 更新请求参数
+     * @param ip IP地址
+     * @return 设置
+     */
     @Transactional
     public ServiceCatalogDtos.Settings update(Long adminId, ServiceCatalogDtos.UpdateRequest request, String ip) {
         requireAdmin(adminId);

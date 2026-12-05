@@ -37,6 +37,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+/** 商城业务服务，处理商城相关业务逻辑。 */
 @Service
 public class ShopService {
     private static final int MAX_IMAGES = 8;
@@ -55,6 +56,19 @@ public class ShopService {
     private final SystemUserRepository users;
     private final AuditLogService audit;
 
+    /**
+     * 构造商城服务。
+     *
+     * @param products 商品
+     * @param images 图片
+     * @param categories 分类
+     * @param variants 规格
+     * @param redemptions 商城兑换仓储
+     * @param accounts 账号
+     * @param ledger 流水
+     * @param users 系统用户仓储
+     * @param audit 审计日志服务
+     */
     public ShopService(ShopProductRepository products, ShopProductImageRepository images,
                        ShopCategoryRepository categories, ShopProductVariantRepository variants,
                        ShopRedemptionRepository redemptions, PointAccountRepository accounts,
@@ -70,6 +84,12 @@ public class ShopService {
         this.audit = audit;
     }
 
+    /**
+     * 分页查询公开商城。
+     *
+     * @param categoryId 分类ID
+     * @return 商品响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.ProductResponse> listPublic(Long categoryId) {
         List<ShopProduct> items = categoryId == null
@@ -78,16 +98,34 @@ public class ShopService {
         return present(items);
     }
 
+    /**
+     * 分页查询公开分类。
+     *
+     * @return 分类响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.CategoryResponse> listPublicCategories() {
         return presentCategories(categories.findAllByStatusAndDeletedFalseOrderBySortOrderAscIdAsc("ACTIVE"));
     }
 
+    /**
+     * 分页查询管理端分类。
+     *
+     * @return 分类响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.CategoryResponse> listAdminCategories() {
         return presentCategories(categories.findAllByDeletedFalseOrderBySortOrderAscIdAsc());
     }
 
+    /**
+     * 创建分类。
+     *
+     * @param operatorId operatorID
+     * @param request 分类请求参数
+     * @param ip IP地址
+     * @return 分类响应
+     */
     @Transactional
     public ShopDtos.CategoryResponse createCategory(long operatorId, ShopDtos.CategoryRequest request, String ip) {
         ShopCategory category = new ShopCategory();
@@ -101,6 +139,15 @@ public class ShopService {
         return toCategoryResponse(category);
     }
 
+    /**
+     * 更新分类。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param request 分类请求参数
+     * @param ip IP地址
+     * @return 分类响应
+     */
     @Transactional
     public ShopDtos.CategoryResponse updateCategory(long operatorId, long id, ShopDtos.CategoryRequest request, String ip) {
         ShopCategory category = categories.lock(id).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
@@ -117,6 +164,14 @@ public class ShopService {
         return toCategoryResponse(category);
     }
 
+    /**
+     * 删除分类。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param version 版本号
+     * @param ip IP地址
+     */
     @Transactional
     public void deleteCategory(long operatorId, long id, long version, String ip) {
         ShopCategory category = categories.lock(id).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
@@ -163,11 +218,26 @@ public class ShopService {
                 .orElseThrow(() -> invalid("CATEGORY_NOT_FOUND", "还没有商品分类，请先建分类"));
     }
 
+    /**
+     * 分页查询管理端商城。
+     *
+     * @return 商品响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.ProductResponse> listAdmin() {
         return present(products.findAllByDeletedFalseOrderBySortOrderAscIdAsc());
     }
 
+    /**
+     * 分页查询管理端Paged。
+     *
+     * @param keyword 搜索关键词
+     * @param categoryId 分类ID
+     * @param status 状态
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 商品响应分页结果
+     */
     @Transactional(readOnly = true)
     public PageResponse<ShopDtos.ProductResponse> listAdminPaged(String keyword, Long categoryId, String status, int page, int size) {
         List<ShopDtos.ProductResponse> filtered = listAdmin().stream()
@@ -179,6 +249,12 @@ public class ShopService {
         return PageResponse.of(filtered, page, size);
     }
 
+    /**
+     * 查询公开商品。
+     *
+     * @param id ID
+     * @return 商品响应
+     */
     @Transactional(readOnly = true)
     public ShopDtos.ProductResponse publicProduct(long id) {
         ShopProduct product = products.findById(id)
@@ -187,6 +263,14 @@ public class ShopService {
         return product(product);
     }
 
+    /**
+     * 创建商城。
+     *
+     * @param operatorId operatorID
+     * @param request 商品请求参数
+     * @param ip IP地址
+     * @return 商品响应
+     */
     @Transactional
     public ShopDtos.ProductResponse create(long operatorId, ShopDtos.ProductRequest request, String ip) {
         ShopProduct product = new ShopProduct();
@@ -204,6 +288,15 @@ public class ShopService {
         return product(product);
     }
 
+    /**
+     * 更新商城。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param request 商品请求参数
+     * @param ip IP地址
+     * @return 商品响应
+     */
     @Transactional
     public ShopDtos.ProductResponse update(long operatorId, long id, ShopDtos.ProductRequest request, String ip) {
         ShopProduct product = products.lock(id).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
@@ -224,6 +317,14 @@ public class ShopService {
         return product(product);
     }
 
+    /**
+     * 删除商城。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param version 版本号
+     * @param ip IP地址
+     */
     @Transactional
     public void delete(long operatorId, long id, long version, String ip) {
         ShopProduct product = products.lock(id).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
@@ -239,6 +340,15 @@ public class ShopService {
         audit.record(operatorId, "ADMIN", "SHOP", "DELETE_PRODUCT", "SHOP_PRODUCT", id, product.getName(), ip);
     }
 
+    /**
+     * 更新状态。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param request 商品状态请求参数
+     * @param ip IP地址
+     * @return 商品响应
+     */
     @Transactional
     public ShopDtos.ProductResponse updateStatus(long operatorId, long id, ShopDtos.ProductStatusRequest request, String ip) {
         ShopProduct product = products.lock(id).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
@@ -254,6 +364,11 @@ public class ShopService {
         return product(product);
     }
 
+    /**
+     * 商城相关操作。
+     *
+     * @return 余额响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.BalanceResponse> balances() {
         return accounts.findAll().stream()
@@ -261,11 +376,23 @@ public class ShopService {
                 .toList();
     }
 
+    /**
+     * 查询余额。
+     *
+     * @param userId 用户ID
+     * @return 余额响应
+     */
     @Transactional(readOnly = true)
     public ShopDtos.BalanceResponse balance(long userId) {
         return new ShopDtos.BalanceResponse(userId, accounts.findById(userId).map(PointAccount::getBalance).orElse(0));
     }
 
+    /**
+     * 查询流水。
+     *
+     * @param userId 用户ID
+     * @return 流水Entry列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.LedgerEntry> ledger(long userId) {
         return ledger.findAllByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
@@ -275,6 +402,11 @@ public class ShopService {
                 .toList();
     }
 
+    /**
+     * 查询管理端流水。
+     *
+     * @return 管理端流水Entry列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.AdminLedgerEntry> adminLedger() {
         List<PointLedger> entries = ledger.findAllByOrderByCreatedAtDescIdDesc();
@@ -283,6 +415,14 @@ public class ShopService {
         return entries.stream().map(entry -> toAdminLedger(entry, people.get(entry.getUserId()))).toList();
     }
 
+    /**
+     * 查询管理端流水Paged。
+     *
+     * @param keyword 搜索关键词
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 管理端流水Entry分页结果
+     */
     @Transactional(readOnly = true)
     public PageResponse<ShopDtos.AdminLedgerEntry> adminLedgerPaged(String keyword, int page, int size) {
         List<ShopDtos.AdminLedgerEntry> filtered = adminLedger().stream()
@@ -291,6 +431,17 @@ public class ShopService {
         return PageResponse.of(filtered, page, size);
     }
 
+    /**
+     * 调整商城。
+     *
+     * @param operatorId operatorID
+     * @param userId 用户ID
+     * @param delta 整型数值
+     * @param reason 原因说明
+     * @param voucherPath 凭证路径
+     * @param ip IP地址
+     * @return 余额响应
+     */
     @Transactional
     public ShopDtos.BalanceResponse adjust(long operatorId, long userId, int delta, String reason, String voucherPath, String ip) {
         if (delta == 0) throw invalid("POINT_DELTA_INVALID", "积分变动不能为 0");
@@ -333,6 +484,13 @@ public class ShopService {
         return true;
     }
 
+    /**
+     * 兑换商城。
+     *
+     * @param userId 用户ID
+     * @param productId 商品ID
+     * @return 兑换响应
+     */
     @Transactional
     public ShopDtos.RedemptionResponse redeem(long userId, long productId) {
         customer(userId);
@@ -342,16 +500,35 @@ public class ShopService {
         throw conflict("REDEEM_OFFLINE", "积分兑换已改为线下办理，请到店咨询");
     }
 
+    /**
+     * 分页查询用于用户。
+     *
+     * @param userId 用户ID
+     * @return 兑换响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.RedemptionResponse> listForUser(long userId) {
         return redemptions.findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(userId).stream().map(this::redemption).toList();
     }
 
+    /**
+     * 分页查询全部商城。
+     *
+     * @return 兑换响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopDtos.RedemptionResponse> listAll() {
         return redemptions.findAllByDeletedFalseOrderByCreatedAtDesc().stream().map(this::redemption).toList();
     }
 
+    /**
+     * 分页查询RedemptionsPaged。
+     *
+     * @param keyword 搜索关键词
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 兑换响应分页结果
+     */
     @Transactional(readOnly = true)
     public PageResponse<ShopDtos.RedemptionResponse> listRedemptionsPaged(String keyword, int page, int size) {
         List<ShopDtos.RedemptionResponse> filtered = listAll().stream()
@@ -361,6 +538,14 @@ public class ShopService {
         return PageResponse.of(filtered, page, size);
     }
 
+    /**
+     * 验证商城。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param ip IP地址
+     * @return 兑换响应
+     */
     @Transactional
     public ShopDtos.RedemptionResponse verify(long operatorId, long id, String ip) {
         ShopRedemption redemption = pending(id);
@@ -372,6 +557,15 @@ public class ShopService {
         return redemption(redemptions.saveAndFlush(redemption));
     }
 
+    /**
+     * 取消商城。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param ownerOnly 布尔值
+     * @param ip IP地址
+     * @return 兑换响应
+     */
     @Transactional
     public ShopDtos.RedemptionResponse cancel(long operatorId, long id, boolean ownerOnly, String ip) {
         ShopRedemption redemption = pending(id);
@@ -397,6 +591,12 @@ public class ShopService {
         return redemption(redemptions.saveAndFlush(redemption));
     }
 
+    /**
+     * 查询图片路径。
+     *
+     * @param fileName 文件名称
+     * @return 字符串结果
+     */
     public String imagePath(String fileName) {
         YearMonth month = YearMonth.now(ZoneOffset.UTC);
         return "assets/" + month.getYear() + "/" + String.format("%02d", month.getMonthValue()) + "/" + fileName;

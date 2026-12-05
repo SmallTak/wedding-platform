@@ -50,19 +50,35 @@ watch(ledgerQuery, () => {
   ledgerSearchTimer = setTimeout(() => { ledgerPage.value = 1; loadLedger() }, 300)
 })
 
+/**
+ * 切换客户账号分页并重新加载。
+ * @param {number} next 目标页码（1 起）
+ */
 function onCustPageChange(next) {
   custPage.value = next
   loadCustomers()
 }
+/**
+ * 切换客户账号每页条数并回到第一页重新加载。
+ * @param {number} next 每页条数
+ */
 function onCustSizeChange(next) {
   custPageSize.value = next
   custPage.value = 1
   loadCustomers()
 }
+/**
+ * 切换积分流水分页并重新加载。
+ * @param {number} next 目标页码（1 起）
+ */
 function onLedgerPageChange(next) {
   ledgerPage.value = next
   loadLedger()
 }
+/**
+ * 切换积分流水每页条数并回到第一页重新加载。
+ * @param {number} next 每页条数
+ */
 function onLedgerSizeChange(next) {
   ledgerPageSize.value = next
   ledgerPage.value = 1
@@ -73,10 +89,18 @@ onMounted(async () => {
   await refresh()
 })
 
+/**
+ * 并行刷新客户账号、积分余额与积分流水（页面首次与手动刷新共用）。
+ * @returns {Promise<void>}
+ */
 async function refresh() {
   await Promise.all([loadCustomers(), loadBalances(), loadLedger()])
 }
 
+/**
+ * 加载全部客户积分余额并转成 id 到余额的映射；无积分权限（403）时静默跳过。
+ * @returns {Promise<void>}
+ */
 async function loadBalances() {
   try {
     const { data } = await shopApi.balances()
@@ -85,6 +109,10 @@ async function loadBalances() {
     if (error.response?.status !== 403) ElMessage.error(apiErrorMessage(error, '积分余额加载失败'))
   }
 }
+/**
+ * 按分页与关键词加载积分流水；无积分权限（403）时静默跳过。
+ * @returns {Promise<void>}
+ */
 async function loadLedger() {
   loadingLedger.value = true
   try {
@@ -101,6 +129,10 @@ async function loadLedger() {
     loadingLedger.value = false
   }
 }
+/**
+ * 按分页与关键词（防抖搜索）加载客户账号列表。
+ * @returns {Promise<void>}
+ */
 async function loadCustomers() {
   loadingAccounts.value = true
   try {
@@ -118,6 +150,11 @@ async function loadCustomers() {
   }
 }
 
+/**
+ * 确认后启用/停用客户账号（停用后登录立即失效），并就地同步列表行。
+ * @param {Object} customer 目标客户
+ * @returns {Promise<void>}
+ */
 async function toggleStatus(customer) {
   const status = customer.accountStatus === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
   const action = status === 'ACTIVE' ? '启用' : '停用'
@@ -140,6 +177,11 @@ async function toggleStatus(customer) {
   }
 }
 
+/**
+ * 弹窗输入 8–72 位临时密码后重置客户密码，客户下次登录必须修改。
+ * @param {Object} customer 目标客户
+ * @returns {Promise<void>}
+ */
 async function resetPassword(customer) {
   try {
     const { value } = await ElMessageBox.prompt(
@@ -163,12 +205,27 @@ async function resetPassword(customer) {
 }
 
 
+/**
+ * 把日期值格式化为中文日期，空值显示「-」。
+ * @param {*} value 日期字符串/时间戳
+ * @returns {string} 格式化后的日期或「-」
+ */
 function formatDate(value) {
   return value ? new Intl.DateTimeFormat('zh-CN').format(new Date(value)) : '-'
 }
+/**
+ * 取客户头像占位首字（昵称/姓名/手机号首字，兜底「客」）。
+ * @param {Object} customer 客户对象
+ * @returns {string} 首字
+ */
 function initial(customer) {
   return (customer.nickname || customer.displayName || customer.mobile || '客').slice(0, 1)
 }
+/**
+ * 判断出生日期的月日是否为今天（用于生日标记与祝福入口显隐）。
+ * @param {string} birthDate 出生日期字符串
+ * @returns {boolean} 是否为今日生日
+ */
 function isBirthdayToday(birthDate) {
   if (!birthDate) return false
   const parts = String(birthDate).slice(0, 10).split('-').map(Number)
@@ -176,12 +233,26 @@ function isBirthdayToday(birthDate) {
   const today = new Date()
   return parts[1] === today.getMonth() + 1 && parts[2] === today.getDate()
 }
+/**
+ * 取积分流水行头像占位首字（客户名/手机号首字，兜底「客」）。
+ * @param {Object} entry 流水记录
+ * @returns {string} 首字
+ */
 function ledgerInitial(entry) {
   return (entry.customerName || entry.mobile || '客').slice(0, 1)
 }
+/**
+ * 格式化积分变动：正数带加号，其余原样显示。
+ * @param {number} delta 积分变动值
+ * @returns {string} 格式化后的变动文案
+ */
 function formatDelta(delta) {
   return delta > 0 ? `+${delta}` : String(delta)
 }
+/**
+ * 拉取生日祝福配置并打开设置弹窗。
+ * @returns {Promise<void>}
+ */
 async function openBirthdaySettings() {
   try {
     const { data } = await customerAdminApi.birthdayConfig()
@@ -193,6 +264,10 @@ async function openBirthdaySettings() {
   }
 }
 
+/**
+ * 保存生日祝福模板与文案配置。
+ * @returns {Promise<void>}
+ */
 async function saveBirthdaySettings() {
   savingBirthday.value = true
   try {
@@ -209,6 +284,11 @@ async function saveBirthdaySettings() {
   }
 }
 
+/**
+ * 给指定客户发送生日祝福（防重复点击），结果用服务端提示文案反馈。
+ * @param {Object} customer 目标客户
+ * @returns {Promise<void>}
+ */
 async function sendBlessing(customer) {
   if (sendingBlessingId.value) return
   sendingBlessingId.value = customer.id
@@ -222,6 +302,10 @@ async function sendBlessing(customer) {
   }
 }
 
+/**
+ * 打开积分调整弹窗并重置调整表单（对象、变动、原因、凭证）。
+ * @param {Object} customer 目标客户
+ */
 function openPoints(customer) {
   pointForm.customerId = customer.id
   pointForm.name = customer.nickname || customer.displayName || customer.mobile
@@ -230,6 +314,11 @@ function openPoints(customer) {
   pointForm.voucherPath = ''
   pointDialog.value = true
 }
+/**
+ * 上传积分下发凭证图片并保存路径到表单（下发积分时必填）。
+ * @param {Event} event 文件 input 的 change 事件
+ * @returns {Promise<void>}
+ */
 async function uploadVoucher(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
@@ -245,6 +334,10 @@ async function uploadVoucher(event) {
     uploadingVoucher.value = false
   }
 }
+/**
+ * 提交积分调整：变动非零、原因必填，下发（正数）必须带凭证图；成功后更新余额并刷新流水。
+ * @returns {Promise<void>}
+ */
 async function savePoints() {
   if (!pointForm.delta) {
     ElMessage.warning('积分变动不能为 0')
@@ -275,6 +368,11 @@ async function savePoints() {
     savingPoints.value = false
   }
 }
+/**
+ * 组装客户行操作（重置密码/调整积分/启停）。
+ * @param {Object} customer 客户对象
+ * @returns {Array} 行操作配置数组
+ */
 function customerActions(customer) {
   return [
     { key: 'password', label: '重置密码', icon: KeyRound, primary: true, onClick: () => resetPassword(customer) },

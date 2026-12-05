@@ -13,6 +13,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 审核操作日志实体，对应数据表 review_action_log。 */
 @Getter
 @Setter
 @NoArgsConstructor

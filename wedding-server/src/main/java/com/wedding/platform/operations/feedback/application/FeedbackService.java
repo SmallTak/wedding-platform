@@ -33,6 +33,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 
+/** 反馈业务服务，处理反馈相关业务逻辑。 */
 @Service
 public class FeedbackService {
 
@@ -48,6 +49,18 @@ public class FeedbackService {
     private final AuditLogService auditLogService;
     private final HomepageCache homepageCache;
 
+    /**
+     * 构造反馈服务。
+     *
+     * @param feedbackRepository 反馈仓储
+     * @param replyRepository 回复仓储
+     * @param collectionRepository 作品集仓储
+     * @param collectionCreatorRepository 作品集创作者仓储
+     * @param userRepository 用户仓储
+     * @param notificationService 通知服务
+     * @param auditLogService 审计日志服务
+     * @param homepageCache 首页缓存
+     */
     public FeedbackService(
             CustomerFeedbackRepository feedbackRepository,
             FeedbackReplyRepository replyRepository,
@@ -68,6 +81,20 @@ public class FeedbackService {
         this.homepageCache = homepageCache;
     }
 
+    /**
+     * 分页查询反馈列表。
+     *
+     * @param userId 用户ID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param reviewStatus 审核状态
+     * @param publishStatus 发布状态
+     * @param collectionId 作品集ID
+     * @param keyword 搜索关键词
+     * @param createdFrom 已创建来源
+     * @param createdTo 已创建目标
+     * @return 反馈分页结果
+     */
     @Transactional(readOnly = true)
     public FeedbackDtos.FeedbackPage list(
             Long userId,
@@ -102,6 +129,12 @@ public class FeedbackService {
         );
     }
 
+    /**
+     * 查询选项。
+     *
+     * @param userId 用户ID
+     * @return 反馈选项
+     */
     @Transactional(readOnly = true)
     public FeedbackDtos.FeedbackOptions options(Long userId) {
         requireAdmin(userId);
@@ -118,6 +151,16 @@ public class FeedbackService {
         );
     }
 
+    /**
+     * 查询客户列表。
+     *
+     * @param customerId 客户ID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param reviewStatus 审核状态
+     * @param publishStatus 发布状态
+     * @return 反馈分页结果
+     */
     @Transactional(readOnly = true)
     public FeedbackDtos.FeedbackPage customerList(
             Long customerId,
@@ -146,6 +189,14 @@ public class FeedbackService {
         );
     }
 
+    /**
+     * 创建反馈。
+     *
+     * @param userId 用户ID
+     * @param request Upsert反馈请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse create(
             Long userId,
@@ -181,6 +232,15 @@ public class FeedbackService {
         return toResponse(feedback);
     }
 
+    /**
+     * 更新反馈。
+     *
+     * @param userId 用户ID
+     * @param feedbackId 反馈ID
+     * @param request Upsert反馈请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse update(
             Long userId,
@@ -224,6 +284,14 @@ public class FeedbackService {
         return toResponse(feedback);
     }
 
+    /**
+     * 撤回反馈。
+     *
+     * @param userId 用户ID
+     * @param feedbackId 反馈ID
+     * @param version 版本号
+     * @param ipAddress IP地址
+     */
     @Transactional
     public void withdraw(
             Long userId,
@@ -264,6 +332,14 @@ public class FeedbackService {
         );
     }
 
+    /**
+     * 按管理端删除反馈。
+     *
+     * @param userId 用户ID
+     * @param feedbackId 反馈ID
+     * @param version 版本号
+     * @param ipAddress IP地址
+     */
     @Transactional
     public void deleteByAdmin(
             Long userId,
@@ -300,6 +376,15 @@ public class FeedbackService {
         );
     }
 
+    /**
+     * 审核通过反馈。
+     *
+     * @param adminId 管理端ID
+     * @param feedbackId 反馈ID
+     * @param request 版本请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse approve(
             Long adminId,
@@ -341,6 +426,15 @@ public class FeedbackService {
         return toResponse(feedback);
     }
 
+    /**
+     * 驳回反馈。
+     *
+     * @param adminId 管理端ID
+     * @param feedbackId 反馈ID
+     * @param request Reject请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse reject(
             Long adminId,
@@ -376,6 +470,15 @@ public class FeedbackService {
         return toResponse(feedback);
     }
 
+    /**
+     * 反馈相关操作。
+     *
+     * @param adminId 管理端ID
+     * @param feedbackId 反馈ID
+     * @param request Offline请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse offline(
             Long adminId,
@@ -411,6 +514,15 @@ public class FeedbackService {
         return toResponse(feedback);
     }
 
+    /**
+     * 反馈相关操作。
+     *
+     * @param adminId 管理端ID
+     * @param feedbackId 反馈ID
+     * @param request 版本请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse republish(
             Long adminId,
@@ -447,6 +559,15 @@ public class FeedbackService {
         return toResponse(feedback);
     }
 
+    /**
+     * 查询upsert回复。
+     *
+     * @param adminId 管理端ID
+     * @param feedbackId 反馈ID
+     * @param request Upsert回复请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse upsertReply(
             Long adminId,
@@ -498,6 +619,15 @@ public class FeedbackService {
         return toResponse(feedback);
     }
 
+    /**
+     * 通过回复。
+     *
+     * @param adminId 管理端ID
+     * @param feedbackId 反馈ID
+     * @param request 版本请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse approveReply(
             Long adminId,
@@ -545,6 +675,15 @@ public class FeedbackService {
         return toResponse(feedback);
     }
 
+    /**
+     * 拒绝回复。
+     *
+     * @param adminId 管理端ID
+     * @param feedbackId 反馈ID
+     * @param request Reject请求参数
+     * @param ipAddress IP地址
+     * @return 反馈响应
+     */
     @Transactional
     public FeedbackDtos.FeedbackResponse rejectReply(
             Long adminId,

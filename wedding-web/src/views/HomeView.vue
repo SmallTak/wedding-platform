@@ -68,6 +68,10 @@ onBeforeUnmount(() => {
   stopWorkRotation()
 })
 
+/**
+ * 展开/收起顶部搜索框，展开时关闭菜单并聚焦搜索输入框。
+ * @returns {Promise<void>}
+ */
 async function toggleSearch() {
   searchOpen.value = !searchOpen.value
   menuOpen.value = false
@@ -77,11 +81,18 @@ async function toggleSearch() {
   }
 }
 
+/**
+ * 展开/收起移动端菜单，同时收起搜索框。
+ */
 function toggleMenu() {
   menuOpen.value = !menuOpen.value
   searchOpen.value = false
 }
 
+/**
+ * 页面级 Esc 处理：依次关闭搜索框或菜单，并把焦点还给触发按钮。
+ * @param {KeyboardEvent} event 键盘事件
+ */
 function handlePageKeydown(event) {
   if (event.key !== 'Escape') return
   if (searchOpen.value) {
@@ -101,6 +112,10 @@ watch(
   },
 )
 
+/**
+ * 查询官网服务状态并更新在线标记，失败按离线处理。
+ * @returns {Promise<void>}
+ */
 async function loadStatus() {
   try {
     const response = await publicApi.status()
@@ -110,6 +125,10 @@ async function loadStatus() {
   }
 }
 
+/**
+ * 加载作品分类列表，失败时清空并标记分类加载异常。
+ * @returns {Promise<void>}
+ */
 async function loadCategories() {
   try {
     const { data } = await publicApi.categories()
@@ -121,6 +140,10 @@ async function loadCategories() {
   }
 }
 
+/**
+ * 加载首页聚合数据（作品、评价、轮播、关于文案）并启动轮播，失败时展示加载错误。
+ * @returns {Promise<void>}
+ */
 async function loadHomepage() {
   loading.value = true
   loadError.value = ''
@@ -144,6 +167,9 @@ async function loadHomepage() {
   }
 }
 
+/**
+ * 启动首页作品轮播定时器（7.6 秒一张）：暂停态、悬停/聚焦中或不足两张时不启动。
+ */
 function startWorkRotation() {
   stopWorkRotation()
   const hero = heroSection.value
@@ -153,6 +179,9 @@ function startWorkRotation() {
   }, 7600)
 }
 
+/**
+ * 停止作品轮播定时器。
+ */
 function stopWorkRotation() {
   if (workTimer !== null) {
     window.clearInterval(workTimer)
@@ -160,25 +189,42 @@ function stopWorkRotation() {
   }
 }
 
+/**
+ * 暂停作品轮播（悬停/聚焦时调用）。
+ */
 function pauseWorkRotation() {
   stopWorkRotation()
 }
 
+/**
+ * 恢复作品轮播（下一帧重新按条件启动）。
+ */
 function resumeWorkRotation() {
   nextTick(startWorkRotation)
 }
 
+/**
+ * 切换轮播播放/暂停，并按新状态重设定时器。
+ */
 function toggleWorkRotation() {
   workPaused.value = !workPaused.value
   startWorkRotation()
 }
 
+/**
+ * 切换到指定轮播下标（越界循环）并重置轮播计时。
+ * @param {number} index 目标轮播下标
+ */
 function showWorkSlide(index) {
   if (!workSlides.value.length) return
   currentWorkIndex.value = (index + workSlides.value.length) % workSlides.value.length
   startWorkRotation()
 }
 
+/**
+ * 记录轮播区触摸起点，供滑动切换判断方向。
+ * @param {TouchEvent} event 触摸事件
+ */
 function handleTouchStart(event) {
   const touch = event.changedTouches?.[0]
   if (!touch) return
@@ -186,6 +232,10 @@ function handleTouchStart(event) {
   touchStartY = touch.clientY
 }
 
+/**
+ * 轮播区触摸结束时按横向滑动方向切换上一张/下一张。
+ * @param {TouchEvent} event 触摸事件
+ */
 function handleTouchEnd(event) {
   const touch = event.changedTouches?.[0]
   if (!touch) return
@@ -196,6 +246,10 @@ function handleTouchEnd(event) {
   }
 }
 
+/**
+ * 按当前关键词/分类加载作品列表（首页筛选结果），失败时展示加载错误。
+ * @returns {Promise<void>}
+ */
 async function loadCollections() {
   loading.value = true
   loadError.value = ''
@@ -215,6 +269,10 @@ async function loadCollections() {
   }
 }
 
+/**
+ * 执行关键词搜索：清空分类筛选、加载结果并滚动到作品区；空关键词等同清除筛选。
+ * @returns {Promise<void>}
+ */
 async function searchCollections() {
   if (loading.value) return
   searchOpen.value = false
@@ -229,12 +287,22 @@ async function searchCollections() {
   document.querySelector('#works')?.scrollIntoView({ behavior: 'smooth' })
 }
 
+/**
+ * 从服务项目入口按分类筛选作品并滚动到作品区。
+ * @param {number|string} categoryId 分类 id
+ * @returns {Promise<void>}
+ */
 async function openOffering(categoryId) {
   await selectCategory(categoryId)
   await nextTick()
   document.querySelector('#works')?.scrollIntoView({ behavior: 'smooth' })
 }
 
+/**
+ * 切换分类筛选：清空关键词，选「全部」时回首页数据、选具体分类时查该类作品。
+ * @param {number|string|null} categoryId 分类 id，null 表示全部
+ * @returns {Promise<void>}
+ */
 async function selectCategory(categoryId) {
   if (loading.value) return
   keyword.value = ''
@@ -244,6 +312,10 @@ async function selectCategory(categoryId) {
   else await loadCollections()
 }
 
+/**
+ * 清除关键词与分类筛选并恢复首页默认数据。
+ * @returns {Promise<void>}
+ */
 async function clearFilters() {
   if (loading.value) return
   keyword.value = ''
@@ -252,6 +324,11 @@ async function clearFilters() {
   await loadHomepage()
 }
 
+/**
+ * 把作品日期格式化为中文长日期（年月日），空值返回空串。
+ * @param {*} value 日期字符串
+ * @returns {string} 格式化后的日期
+ */
 function formatDate(value) {
   if (!value) return ''
   return new Intl.DateTimeFormat('zh-CN', {

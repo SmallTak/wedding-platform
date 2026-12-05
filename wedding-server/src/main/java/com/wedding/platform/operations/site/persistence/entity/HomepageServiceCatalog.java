@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 首页服务目录实体，对应数据表 homepage_service_catalog。 */
 @Getter
 @Setter
 @NoArgsConstructor

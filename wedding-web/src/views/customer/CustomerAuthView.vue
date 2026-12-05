@@ -38,6 +38,11 @@ watch(isRegister, () => {
   form.confirmPassword = ''
 })
 
+/**
+ * 提交登录或注册（按路由区分）：注册先校验两次密码一致，
+ * 成功后按是否需完善资料或回跳地址跳转，失败按错误码给中文提示。
+ * @returns {Promise<void>}
+ */
 async function submit() {
   if (submitting.value) return
   if (isRegister.value && form.password !== form.confirmPassword) {

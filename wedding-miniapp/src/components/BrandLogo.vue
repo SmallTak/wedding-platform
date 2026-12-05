@@ -1,4 +1,7 @@
 <script setup>
+/**
+ * 品牌 Logo 组件属性：compact 为 true 时只显示图形标（方形区域），否则显示横版完整 lockup。
+ */
 defineProps({ compact: Boolean })
 </script>
 <template>

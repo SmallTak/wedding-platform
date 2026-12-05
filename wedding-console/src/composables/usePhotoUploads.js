@@ -10,6 +10,11 @@ const labels = {
   FAILED: '处理失败', TRANSFER_FAILED: '上传中断', INTERRUPTED: '上传待确认', EXPIRED: '上传已过期',
 }
 
+/**
+ * 分片计算文件 MD5 并转 base64，供服务端校验直传内容一致性（大文件不整块读入内存）。
+ * @param {File} file 待校验的图片文件
+ * @returns {Promise<string>} base64 编码的 MD5
+ */
 async function checksum(file) {
   const hash = new SparkMD5.ArrayBuffer()
   for (let offset = 0; offset < file.size; offset += 2 * 1024 * 1024) {
@@ -39,6 +44,13 @@ function transfer(grant, file, progress, controllers) {
   })
 }
 
+/**
+ * 图片直传组合式函数：管理上传任务队列、直传对象存储、进度轮询与重试/移除，
+ * 并在组件卸载时中断在途请求、拦截误关页面。
+ * @param {number|string} collectionId 作品集 id
+ * @param {Function} onCompleted 有图片处理完成时的回调（通常刷新照片列表）
+ * @returns {Object} 任务列表、状态计算属性与 addFiles/refreshUploads/retry/dismiss 等操作
+ */
 export function usePhotoUploads(collectionId, onCompleted) {
   const uploads = ref([])
   const syncing = ref(false)
@@ -49,14 +61,27 @@ export function usePhotoUploads(collectionId, onCompleted) {
   let disposed = false
   const uploading = computed(() => uploads.value.some(row => pendingStates.includes(row.status)))
   const transferring = computed(() => uploads.value.some(row => ['PREPARING', 'UPLOADING', 'CONFIRMING'].includes(row.status)))
+  /**
+   * 把上传任务状态枚举映射为中文进度文案，未知状态原样返回。
+   * @param {Object} row 上传任务行
+   * @returns {string} 状态文案
+   */
   const uploadLabel = row => labels[row.status] || row.status
 
+  /**
+   * 按需安排下一次进度轮询（3 秒后）：仅当有进行中任务、待确认的中断任务或同步报错时才轮询。
+   */
   function schedule() {
     clearTimeout(timer)
     const uncertain = uploads.value.some(row => row.id && row.status === 'TRANSFER_FAILED')
     if (!disposed && (uploading.value || uncertain || syncError.value)) timer = setTimeout(refreshUploads, 3000)
   }
 
+  /**
+   * 拉取服务端上传任务并与本地行合并：新任务补行、已完成触发刷新回调，
+   * 本地传输失败状态不被服务端的 UPLOADING 覆盖以便用户重试。
+   * @returns {Promise<void>}
+   */
   async function refreshUploads() {
     if (disposed || syncing.value) return
     syncing.value = true
@@ -93,6 +118,12 @@ export function usePhotoUploads(collectionId, onCompleted) {
     }
   }
 
+  /**
+   * 发送单个上传任务：算 MD5 建/续直传授权后 PUT 到对象存储，再通知服务端确认；
+   * 后端无直传能力（本地开发）时自动退化为旧 multipart 通道。
+   * @param {Object} row 上传任务行（响应式对象）
+   * @returns {Promise<void>}
+   */
   async function send(row) {
     if (row.busy || disposed) return
     row.busy = true
@@ -149,6 +180,11 @@ export function usePhotoUploads(collectionId, onCompleted) {
     }
   }
 
+  /**
+   * 批量加入待上传文件：为每个文件建任务行并以双并发依次发送。
+   * @param {File[]} selected 用户选择或拖放的图片文件
+   * @returns {Promise<void>} 全部发送流程结束后 resolve（单文件失败只标记该行）
+   */
   async function addFiles(selected) {
     const rows = selected.map(file => {
       const key = crypto.randomUUID()
@@ -163,6 +199,12 @@ export function usePhotoUploads(collectionId, onCompleted) {
     await Promise.all([run(), run()])
   }
 
+  /**
+   * 重试上传任务：传输中断且本地还有文件时先向服务端确认是否已落盘，避免重复传字节；
+   * 处理失败则走服务端重跑处理。
+   * @param {Object} row 上传任务行
+   * @returns {Promise<void>}
+   */
   async function retry(row) {
     if (row.busy) return
     if (row.status === 'TRANSFER_FAILED' && files.has(row.key)) {
@@ -197,6 +239,11 @@ export function usePhotoUploads(collectionId, onCompleted) {
     } finally { row.busy = false; schedule() }
   }
 
+  /**
+   * 移除上传任务：未完成任务先通知服务端取消，再从列表与本地文件缓存中删除。
+   * @param {Object} row 上传任务行
+   * @returns {Promise<void>}
+   */
   async function dismiss(row) {
     if (row.busy) return
     row.busy = true
@@ -208,6 +255,10 @@ export function usePhotoUploads(collectionId, onCompleted) {
     finally { row.busy = false }
   }
 
+  /**
+   * 页面关闭/刷新拦截：仍有图片在传输时弹浏览器确认，避免误关中断上传。
+   * @param {Event} event beforeunload 事件
+   */
   const beforeUnload = event => {
     if (transferring.value) { event.preventDefault(); event.returnValue = '' }
   }

@@ -29,10 +29,18 @@ watch(query, () => {
   searchTimer = setTimeout(() => { page.value = 1; loadCreators() }, 300)
 })
 
+/**
+ * 切换创作者分页并重新加载。
+ * @param {number} next 目标页码（1 起）
+ */
 function onPageChange(next) {
   page.value = next
   loadCreators()
 }
+/**
+ * 切换每页条数并回到第一页重新加载。
+ * @param {number} next 每页条数
+ */
 function onSizeChange(next) {
   pageSize.value = next
   page.value = 1
@@ -41,6 +49,10 @@ function onSizeChange(next) {
 
 onMounted(loadData)
 
+/**
+ * 并行加载创作者分页与职业角色选项（页面首次数据）。
+ * @returns {Promise<void>}
+ */
 async function loadData() {
   loading.value = true
   try {
@@ -56,6 +68,10 @@ async function loadData() {
   }
 }
 
+/**
+ * 按当前分页与关键词（防抖搜索）加载创作者账号列表。
+ * @returns {Promise<void>}
+ */
 async function loadCreators() {
   const { data } = await http.get('/admin/creators', {
     params: {
@@ -68,11 +84,18 @@ async function loadCreators() {
   total.value = data.totalElements || 0
 }
 
+/**
+ * 打开开通创作者账号弹窗并清空表单。
+ */
 function openCreateDialog() {
   Object.assign(form, { mobile: '', initialPassword: '', displayName: '', professionalRoleIds: [] })
   dialogVisible.value = true
 }
 
+/**
+ * 打开职业角色调整弹窗并回填该创作者已选角色。
+ * @param {Object} creator 目标创作者
+ */
 function openRoleDialog(creator) {
   Object.assign(roleForm, {
     id: creator.id,
@@ -83,6 +106,10 @@ function openRoleDialog(creator) {
   roleDialogVisible.value = true
 }
 
+/**
+ * 保存职业角色调整（至少选一个），成功后就地更新列表中的该行。
+ * @returns {Promise<void>}
+ */
 async function saveRoles() {
   if (!roleForm.professionalRoleIds.length) {
     ElMessage.warning('请至少选择一个职业角色')
@@ -105,6 +132,10 @@ async function saveRoles() {
   }
 }
 
+/**
+ * 开通创作者账号，成功后把新账号插入列表头部；手机号已存在时单独提示。
+ * @returns {Promise<void>}
+ */
 async function createCreator() {
   saving.value = true
   try {
@@ -120,6 +151,11 @@ async function createCreator() {
   }
 }
 
+/**
+ * 确认后启用/停用创作者账号，并就地同步列表行状态。
+ * @param {Object} creator 目标创作者
+ * @returns {Promise<void>}
+ */
 async function toggleStatus(creator) {
   const status = creator.accountStatus === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
   const action = status === 'ACTIVE' ? '启用' : '停用'
@@ -137,6 +173,11 @@ async function toggleStatus(creator) {
   }
 }
 
+/**
+ * 弹窗输入新初始密码（8–72 位）后重置，创作者下次登录必须修改。
+ * @param {Object} creator 目标创作者
+ * @returns {Promise<void>}
+ */
 async function resetPassword(creator) {
   try {
     const { value } = await ElMessageBox.prompt('设置新的初始密码，创作者下次登录时必须修改。', '重置密码', {
@@ -154,6 +195,11 @@ async function resetPassword(creator) {
   }
 }
 
+/**
+ * 确认后删除创作者账号（立即无法登录、历史记录保留），版本冲突时刷新列表。
+ * @param {Object} creator 目标创作者
+ * @returns {Promise<void>}
+ */
 async function deleteCreator(creator) {
   const label = creator.displayName || creator.mobile
   try {
@@ -186,9 +232,19 @@ async function deleteCreator(creator) {
   }
 }
 
+/**
+ * 把日期值格式化为中文日期，空值显示「-」。
+ * @param {*} value 日期字符串/时间戳
+ * @returns {string} 格式化后的日期或「-」
+ */
 function formatDate(value) {
   return value ? new Intl.DateTimeFormat('zh-CN').format(new Date(value)) : '-'
 }
+/**
+ * 组装创作者行操作（调角色/重置密码/启停/删除）。
+ * @param {Object} creator 创作者对象
+ * @returns {Array} 行操作配置数组
+ */
 function creatorActions(creator) {
   return [
     { key: 'roles', label: '调整职业角色', icon: Pencil, primary: true, onClick: () => openRoleDialog(creator) },

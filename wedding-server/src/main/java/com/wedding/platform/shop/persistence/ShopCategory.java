@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 商城分类实体，对应数据表 shop_category。 */
 @Getter
 @Setter
 @NoArgsConstructor

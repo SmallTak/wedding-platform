@@ -50,6 +50,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** 作品集业务服务，处理作品集相关业务逻辑。 */
 @Service
 public class CollectionService {
 
@@ -68,6 +69,22 @@ public class CollectionService {
     private final UserNotificationService notificationService;
     private final CustomerFavoriteRepository favoriteRepository;
 
+    /**
+     * 构造作品集服务。
+     *
+     * @param collectionRepository 作品集仓储
+     * @param collectionCreatorRepository 作品集创作者仓储
+     * @param collectionTagRepository 作品集标签仓储
+     * @param categoryRepository 分类仓储
+     * @param tagRepository 标签仓储
+     * @param photoRepository 照片仓储
+     * @param assetRepository 资源仓储
+     * @param userRepository 用户仓储
+     * @param auditLogService 审计日志服务
+     * @param reviewRevisionService 审核修订服务
+     * @param notificationService 通知服务
+     * @param favoriteRepository 收藏仓储
+     */
     public CollectionService(
             WorkCollectionRepository collectionRepository,
             CollectionCreatorRepository collectionCreatorRepository,
@@ -96,6 +113,12 @@ public class CollectionService {
         this.favoriteRepository = favoriteRepository;
     }
 
+    /**
+     * 查询选项。
+     *
+     * @param operatorId operatorID
+     * @return 作品集选项响应
+     */
     @Transactional(readOnly = true)
     public CollectionDtos.CollectionOptionsResponse options(Long operatorId) {
         SystemUser actor = getActor(operatorId);
@@ -111,6 +134,14 @@ public class CollectionService {
         return new CollectionDtos.CollectionOptionsResponse(categories, tags);
     }
 
+    /**
+     * 创建作品集。
+     *
+     * @param operatorId operatorID
+     * @param request 创建作品集请求参数
+     * @param ipAddress IP地址
+     * @return 作品集响应
+     */
     @Transactional
     public CollectionDtos.CollectionResponse createCollection(
             Long operatorId,
@@ -155,6 +186,16 @@ public class CollectionService {
         return toResponse(collection);
     }
 
+    /**
+     * 分页查询作品集。
+     *
+     * @param operatorId operatorID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param keyword 搜索关键词
+     * @param categoryId 分类ID
+     * @return 作品集分页响应
+     */
     @Transactional(readOnly = true)
     public CollectionDtos.CollectionPageResponse listCollections(
             Long operatorId,
@@ -166,6 +207,17 @@ public class CollectionService {
         return listCollections(operatorId, page, size, keyword, categoryId, null);
     }
 
+    /**
+     * 分页查询作品集。
+     *
+     * @param operatorId operatorID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param keyword 搜索关键词
+     * @param categoryId 分类ID
+     * @param sort 排序方式
+     * @return 作品集分页响应
+     */
     @Transactional(readOnly = true)
     public CollectionDtos.CollectionPageResponse listCollections(
             Long operatorId,
@@ -213,6 +265,13 @@ public class CollectionService {
         );
     }
 
+    /**
+     * 获取作品集。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @return 作品集响应
+     */
     @Transactional(readOnly = true)
     public CollectionDtos.CollectionResponse getCollection(Long operatorId, Long collectionId) {
         SystemUser actor = getActor(operatorId);
@@ -222,6 +281,15 @@ public class CollectionService {
         return toResponse(collection);
     }
 
+    /**
+     * 更新作品集。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 更新作品集请求参数
+     * @param ipAddress IP地址
+     * @return 作品集响应
+     */
     @Transactional
     public CollectionDtos.CollectionResponse updateCollection(
             Long operatorId,
@@ -270,6 +338,14 @@ public class CollectionService {
         return toResponse(collection);
     }
 
+    /**
+     * 删除作品集。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param version 版本号
+     * @param ipAddress IP地址
+     */
     @Transactional
     public void deleteCollection(
             Long operatorId,
@@ -295,6 +371,15 @@ public class CollectionService {
                 "WORK_COLLECTION", collectionId, "Work collection logically deleted", ipAddress);
     }
 
+    /**
+     * 分配创作者。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 分配作品集创作者请求参数
+     * @param ipAddress IP地址
+     * @return 作品集响应
+     */
     @Transactional
     public CollectionDtos.CollectionResponse assignCreators(
             Long operatorId,

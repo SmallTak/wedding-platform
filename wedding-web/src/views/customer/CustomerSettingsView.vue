@@ -18,6 +18,10 @@ const passwordForm = reactive({
   confirmPassword: '',
 })
 
+/**
+ * 保存客户昵称（必填校验后提交），成功后提示已更新。
+ * @returns {Promise<void>}
+ */
 async function saveProfile() {
   if (!profileForm.nickname.trim()) {
     errorMessage.value = '请填写昵称'
@@ -36,6 +40,10 @@ async function saveProfile() {
   }
 }
 
+/**
+ * 修改登录密码：先校验两次新密码一致，失败按错误码区分当前密码错误/新旧相同。
+ * @returns {Promise<void>}
+ */
 async function changePassword() {
   if (passwordForm.newPassword !== passwordForm.confirmPassword) {
     errorMessage.value = '两次输入的新密码不一致'

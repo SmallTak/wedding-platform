@@ -17,6 +17,10 @@ const favorites = useCustomerFavoritesStore()
 const favorited = computed(() => favorites.isFavorite(props.collectionId))
 const busy = computed(() => Boolean(favorites.pending[Number(props.collectionId)]))
 
+/**
+ * 点击收藏按钮：阻止冒泡与默认跳转后切换收藏；未登录时跳登录页并带回跳地址。
+ * @param {Event} event 点击事件
+ */
 async function onToggle(event) {
   event.preventDefault()
   event.stopPropagation()

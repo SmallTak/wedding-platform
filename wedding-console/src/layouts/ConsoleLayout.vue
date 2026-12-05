@@ -76,17 +76,30 @@ onMounted(async () => {
   }
 })
 
+/**
+ * 判断导航项是否处于当前路由（支持一个导航对应多个路由名）。
+ * @param {Object} item 导航项配置
+ * @returns {boolean} 是否高亮
+ */
 function isActive(item) {
   if (item.routes) return item.routes.includes(route.name)
   return item.route ? route.name === item.route : false
 }
 
+/**
+ * 关闭移动端菜单，可选把焦点还给菜单按钮。
+ * @param {boolean} [restoreFocus] 是否恢复焦点到菜单触发按钮
+ */
 function closeMobileMenu(restoreFocus = false) {
   if (!mobileMenuOpen.value) return
   mobileMenuOpen.value = false
   if (restoreFocus) mobileMenuTrigger.value?.focus()
 }
 
+/**
+ * 展开/收起移动端菜单，展开时把焦点移到第一个导航链接。
+ * @returns {Promise<void>}
+ */
 async function toggleMobileMenu() {
   mobileMenuOpen.value = !mobileMenuOpen.value
   if (mobileMenuOpen.value) {
@@ -95,6 +108,9 @@ async function toggleMobileMenu() {
   }
 }
 
+/**
+ * 退出后台登录并回到登录页。
+ */
 function logout() {
   auth.logout()
   router.replace('/login')

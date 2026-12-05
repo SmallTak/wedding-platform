@@ -13,6 +13,7 @@ import lombok.Setter;
 import java.time.Instant;
 import java.time.LocalDate;
 
+/** 客户资料实体，对应数据表 customer_profile。 */
 @Getter
 @Setter
 @NoArgsConstructor

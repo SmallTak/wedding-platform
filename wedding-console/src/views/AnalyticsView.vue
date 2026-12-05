@@ -63,6 +63,11 @@ const businessMetrics = computed(() => [
   { label: '已下架内容', value: overview.value.summary.offlineContent, note: '当前作品集' },
 ])
 
+/**
+ * 把图表最大值向上取整到 1/2/5/10 的整齐刻度（最小 4），避免 Y 轴刻度零碎。
+ * @param {number} value 原始最大值
+ * @returns {number} 取整后的刻度上限
+ */
 function niceCeil(value) {
   if (value <= 4) return 4
   const magnitude = 10 ** Math.floor(Math.log10(value))
@@ -96,6 +101,10 @@ const categoryMaximum = computed(() => Math.max(
 
 onMounted(loadOverview)
 
+/**
+ * 按当前天数加载统计概览（汇总、趋势、热门作品与分类分布），失败时展示错误提示。
+ * @returns {Promise<void>}
+ */
 async function loadOverview() {
   loading.value = true
   errorMessage.value = ''
@@ -110,25 +119,49 @@ async function loadOverview() {
   }
 }
 
+/**
+ * 切换统计周期并重新加载（天数未变时忽略）。
+ * @param {number} value 统计天数
+ */
 function changeDays(value) {
   if (days.value === value) return
   days.value = value
   loadOverview()
 }
 
+/**
+ * 按图表上限把趋势值换算成柱高百分比（非零时最小 4% 保证可见）。
+ * @param {number} value 趋势数值
+ * @returns {string} CSS 高度百分比
+ */
 function barHeight(value) {
   if (!value) return '0%'
   return `${Math.max(4, (value / chartMaximum.value) * 100)}%`
 }
 
+/**
+ * 按分类最大值把作品数换算成条形宽度百分比（最小 3% 保证可见）。
+ * @param {Object} item 分类统计项
+ * @returns {string} CSS 宽度百分比
+ */
 function categoryWidth(item) {
   return `${Math.max(3, (item.collectionCount / categoryMaximum.value) * 100)}%`
 }
 
+/**
+ * 把数字格式化为带千分位的中文数字，空值按 0 处理。
+ * @param {number} value 数值
+ * @returns {string} 格式化后的数字
+ */
 function formatNumber(value) {
   return new Intl.NumberFormat('zh-CN').format(value || 0)
 }
 
+/**
+ * 把趋势日期格式化为月-日短日期，空值返回空串。
+ * @param {string} value 日期字符串（YYYY-MM-DD）
+ * @returns {string} 短日期文案
+ */
 function formatDay(value) {
   if (!value) return ''
   return new Intl.DateTimeFormat('zh-CN', {

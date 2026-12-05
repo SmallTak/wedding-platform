@@ -16,6 +16,7 @@ import lombok.Setter;
 import java.time.Instant;
 import java.time.LocalDate;
 
+/** 作品集实体，对应数据表 work_collection。 */
 @Getter
 @Setter
 @NoArgsConstructor

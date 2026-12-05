@@ -23,6 +23,7 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.*;
 
+/** 客户咨询业务服务，处理客户咨询相关业务逻辑。 */
 @Service
 public class CustomerInquiryService {
     private final ConsultationLeadRepository leads;
@@ -34,6 +35,18 @@ public class CustomerInquiryService {
     private final AuditLogService audit;
     private final UserNotificationService notifications;
 
+    /**
+     * 构造客户咨询服务。
+     *
+     * @param leads 线索
+     * @param events 事件
+     * @param users 系统用户仓储
+     * @param collections 作品集仓储
+     * @param catalog 服务目录服务
+     * @param mapper 对象映射器
+     * @param audit 审计日志服务
+     * @param notifications 通知
+     */
     public CustomerInquiryService(ConsultationLeadRepository leads, InquiryCustomerEventRepository events,
                                   SystemUserRepository users, WorkCollectionRepository collections,
                                   ServiceCatalogService catalog, ObjectMapper mapper, AuditLogService audit,
@@ -42,6 +55,14 @@ public class CustomerInquiryService {
         this.catalog=catalog; this.mapper=mapper; this.audit=audit; this.notifications=notifications;
     }
 
+    /**
+     * 创建客户咨询。
+     *
+     * @param customerId 客户ID
+     * @param request 请求参数
+     * @param ip IP地址
+     * @return 咨询
+     */
     @Transactional
     public Inquiry create(Long customerId, Create request, String ip) {
         // Serialize only this customer's submissions; the unique index additionally protects duplicate keys.
@@ -90,6 +111,14 @@ public class CustomerInquiryService {
         return dto(lead,true);
     }
 
+    /**
+     * 分页查询客户咨询列表。
+     *
+     * @param customerId 客户ID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @return 咨询分页结果
+     */
     @Transactional(readOnly=true)
     public InquiryPage list(Long customerId,int page,int size) {
         requireCustomer(users.findById(customerId).orElse(null));
@@ -98,12 +127,25 @@ public class CustomerInquiryService {
         return new InquiryPage(result.getContent().stream().map(l->dto(l,false)).toList(),page,size,result.getTotalElements(),result.getTotalPages());
     }
 
+    /**
+     * 查询客户咨询详情。
+     *
+     * @param customerId 客户ID
+     * @param id ID
+     * @return 咨询
+     */
     @Transactional(readOnly=true)
     public Inquiry detail(Long customerId,Long id) {
         requireCustomer(users.findById(customerId).orElse(null));
         return dto(leads.findByIdAndCustomerIdAndDeletedFalse(id,customerId).orElseThrow(CustomerInquiryService::notFound),true);
     }
 
+    /**
+     * 查询参考。
+     *
+     * @param lead 线索
+     * @return 参考列表
+     */
     public List<Reference> references(ConsultationLead lead) {
         return lead.getReferencesJson()==null ? List.of() : mapper.readValue(lead.getReferencesJson(),new TypeReference<List<Reference>>(){});
     }
@@ -113,6 +155,12 @@ public class CustomerInquiryService {
         if(lead.getCustomerId()!=null && (oldStatus!=lead.getFollowStatus() || !Objects.equals(oldMessage,lead.getCustomerMessage()))) addEvent(lead);
     }
 
+    /**
+     * 查询状态消息。
+     *
+     * @param status 状态
+     * @return 字符串结果
+     */
     public static String statusMessage(InquiryFollowStatus status) {
         return switch(status) {
             case NEW -> "已收到你的需求，待团队接待。";

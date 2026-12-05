@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/** 首页业务服务，处理首页相关业务逻辑。 */
 @Service
 public class HomepageService {
 
@@ -58,6 +59,22 @@ public class HomepageService {
     private final ServiceCatalogService serviceCatalogService;
     private final BrandProfileService brandProfileService;
 
+    /**
+     * 构造首页服务。
+     *
+     * @param featureRepository 特性仓储
+     * @param carouselRepository 轮播图仓储
+     * @param photoRepository 照片仓储
+     * @param assetRepository 资源仓储
+     * @param workCollectionRepository 作品作品集仓储
+     * @param collectionService 作品集服务
+     * @param feedbackService 反馈服务
+     * @param userRepository 用户仓储
+     * @param auditLogService 审计日志服务
+     * @param homepageCache 首页缓存
+     * @param serviceCatalogService 服务目录服务
+     * @param brandProfileService 品牌资料服务
+     */
     public HomepageService(
             HomepageFeatureRepository featureRepository,
             HomepageCarouselItemRepository carouselRepository,
@@ -86,11 +103,21 @@ public class HomepageService {
         this.brandProfileService = brandProfileService;
     }
 
+    /**
+     * 查询公开首页。
+     *
+     * @return 公开首页
+     */
     @Transactional(readOnly = true)
     public HomepageDtos.PublicHomepage publicHomepage() {
         return cachedPublicHomepage().body();
     }
 
+    /**
+     * 查询cached公开首页。
+     *
+     * @return 缓存Entry
+     */
     @Transactional(readOnly = true)
     public HomepageCache.CacheEntry<HomepageDtos.PublicHomepage> cachedPublicHomepage() {
         return homepageCache.publicHomepage(this::buildPublicHomepage);
@@ -112,6 +139,12 @@ public class HomepageService {
         );
     }
 
+    /**
+     * 查询选项。
+     *
+     * @param adminId 管理端ID
+     * @return 特性选项
+     */
     @Transactional(readOnly = true)
     public HomepageDtos.FeatureOptions options(Long adminId) {
         requireAdmin(adminId);
@@ -125,6 +158,14 @@ public class HomepageService {
         );
     }
 
+    /**
+     * 替换首页。
+     *
+     * @param adminId 管理端ID
+     * @param request 替换特性请求参数
+     * @param ipAddress IP地址
+     * @return 特性选项
+     */
     @Transactional
     public HomepageDtos.FeatureOptions replace(
             Long adminId,
@@ -177,12 +218,26 @@ public class HomepageService {
         return options(adminId);
     }
 
+    /**
+     * 查询轮播图选项。
+     *
+     * @param adminId 管理端ID
+     * @return 轮播图选项
+     */
     @Transactional(readOnly = true)
     public HomepageDtos.CarouselOptions carouselOptions(Long adminId) {
         requireAdmin(adminId);
         return buildCarouselOptions();
     }
 
+    /**
+     * 替换轮播图。
+     *
+     * @param adminId 管理端ID
+     * @param request 替换轮播图请求参数
+     * @param ipAddress IP地址
+     * @return 轮播图选项
+     */
     @Transactional
     public HomepageDtos.CarouselOptions replaceCarousel(
             Long adminId,

@@ -3,6 +3,7 @@ import jakarta.persistence.*;
 import java.time.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+/** 咨询生命周期Command实体，对应数据表 inquiry_lifecycle_command。 */
 @Entity @Table(name="inquiry_lifecycle_command")
 public class InquiryLifecycleCommand {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY)

@@ -18,8 +18,22 @@ import java.util.concurrent.TimeUnit;
 public class PublicMediaController {
     private final MediaStorage storage;
 
+    /**
+     * 构造公开媒体控制器。
+     *
+     * @param storage 存储
+     */
     public PublicMediaController(MediaStorage storage) { this.storage = storage; }
 
+    /**
+     * 查询图片。
+     *
+     * @param kind 种类
+     * @param year 年份
+     * @param month 月份
+     * @param fileName 文件名称
+     * @return 资源响应
+     */
     @GetMapping("/api/public/media/{kind}/{year}/{month}/{fileName}")
     public ResponseEntity<Resource> image(@PathVariable String kind, @PathVariable String year,
                                           @PathVariable String month, @PathVariable String fileName) {

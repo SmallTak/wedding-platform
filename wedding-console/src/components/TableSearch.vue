@@ -8,11 +8,18 @@ defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'input', 'clear', 'enter'])
 
+/**
+ * 搜索框输入：同步 v-model 值并把原生 input 事件透传给父组件（供防抖搜索）。
+ * @param {Event} event 输入事件
+ */
 function onInput(event) {
   emit('update:modelValue', event.target.value)
   emit('input', event)
 }
 
+/**
+ * 清空搜索框并通知父组件已清除。
+ */
 function clear() {
   emit('update:modelValue', '')
   emit('clear')

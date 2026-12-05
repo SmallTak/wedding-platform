@@ -16,6 +16,9 @@ defineProps({
 const emit = defineEmits(['submit'])
 const password = ref('')
 
+/**
+ * 提交输入的访问密码给父组件，由父组件调用解锁接口。
+ */
 function submit() {
   emit('submit', password.value)
 }

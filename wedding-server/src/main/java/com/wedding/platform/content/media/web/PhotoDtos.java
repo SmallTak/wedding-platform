@@ -9,11 +9,18 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 
+/** 照片数据传输对象定义，包含照片接口的请求与响应结构。 */
 public final class PhotoDtos {
 
     private PhotoDtos() {
     }
 
+    /**
+     * 重排照片请求记录。
+     *
+     * @param version 版本号
+     * @param photoIds 照片ID列表
+     */
     public record ReorderPhotosRequest(
             @NotNull(message = "Version is required")
             @PositiveOrZero(message = "Version must not be negative")
@@ -24,6 +31,12 @@ public final class PhotoDtos {
     ) {
     }
 
+    /**
+     * 已设置封面请求记录。
+     *
+     * @param version 版本号
+     * @param photoId 照片ID
+     */
     public record SetCoverRequest(
             @NotNull(message = "Version is required")
             @PositiveOrZero(message = "Version must not be negative")
@@ -53,6 +66,29 @@ public final class PhotoDtos {
     ) {
     }
 
+    /**
+     * 照片响应记录。
+     *
+     * @param id ID
+     * @param originalName 原图名称
+     * @param mimeType mime类型
+     * @param fileSize 文件大小
+     * @param width 整型数值
+     * @param height 整型数值
+     * @param previewUrl 预览链接
+     * @param thumbnailUrl 缩略图链接
+     * @param checksum 校验和
+     * @param sortOrder 排序号
+     * @param reviewStatus 审核状态
+     * @param rejectionReason rejection原因
+     * @param submittedAt submitted时间
+     * @param reviewedAt 已审核时间
+     * @param reviewedBy 已审核按
+     * @param createdBy 已创建按
+     * @param createdAt 创建时间
+     * @param compareGroup 对比分组
+     * @param compareRole 对比角色
+     */
     public record PhotoResponse(
             Long id,
             String originalName,
@@ -76,6 +112,14 @@ public final class PhotoDtos {
     ) {
     }
 
+    /**
+     * 照片Batch响应记录。
+     *
+     * @param collectionId 作品集ID
+     * @param collectionVersion 作品集版本
+     * @param coverPhotoId 封面照片ID
+     * @param photos 照片
+     */
     public record PhotoBatchResponse(
             Long collectionId,
             Long collectionVersion,

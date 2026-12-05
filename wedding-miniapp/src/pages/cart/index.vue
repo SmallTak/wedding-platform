@@ -4,13 +4,27 @@ import { cart, cartTotalAmount, money, setCartQuantity, removeFromCart, clearCar
 import { request, ensureLogin, notify, media, payShopOrder } from '../../lib/api'
 
 const busy = ref(false)
+/**
+ * 购物车合计金额（元），直接复用 cartTotalAmount 的计算结果。
+ */
 const totalAmount = computed(() => cartTotalAmount())
+/**
+ * 购物车总件数（各条目 quantity 之和），供结算按钮文案展示。
+ */
 const totalCount = computed(() => cart.items.reduce((sum, item) => sum + item.quantity, 0))
 
+/**
+ * 购物车数量加减：按 delta 调整指定条目数量，减到 0 以下由 setCartQuantity 移除条目。
+ * @param {object} item 购物车条目
+ * @param {number} delta 增量，如 +1 / -1
+ */
 function change(item, delta) {
   setCartQuantity(item.productId, item.quantity + delta, item.variantId || null)
 }
 
+/**
+ * 空购物车时跳回甄选 tab 页继续选购。
+ */
 function openShop() { uni.switchTab({ url: '/pages/shop/index' }) }
 
 // 支付前请求一次订阅授权，支付成功后才能收到订单通知；拒绝也不影响支付。
@@ -28,6 +42,9 @@ async function requestSubscribeAuth() {
   // #endif
 }
 
+/**
+ * 购物车结算下单：确保登录→请求订阅授权→按购物车条目建单→清空购物车→拉起微信支付；支付成功/未完成都弹框并跳订单详情（未完成可在详情继续付）。
+ */
 async function submit() {
   if (busy.value || !cart.items.length) return
   busy.value = true

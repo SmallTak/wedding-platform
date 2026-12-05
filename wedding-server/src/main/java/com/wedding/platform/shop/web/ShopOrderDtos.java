@@ -12,23 +12,62 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+/** 商城订单数据传输对象定义，包含商城订单接口的请求与响应结构。 */
 public final class ShopOrderDtos {
     private ShopOrderDtos() {}
 
+    /**
+     * 创建订单请求记录。
+     *
+     * @param items 项
+     */
     public record CreateOrderRequest(
             @NotEmpty @Size(max = 50) @Valid List<ShopInquiryDtos.CartItemRequest> items
     ) {}
 
+    /**
+     * 订单响应记录。
+     *
+     * @param id ID
+     * @param orderNo 订单编号
+     * @param userId 用户ID
+     * @param customerName 客户名称
+     * @param mobile 手机号
+     * @param contactPhone 联系人电话
+     * @param items 项
+     * @param totalAmount 合计金额
+     * @param itemCount 项数量
+     * @param status 状态
+     * @param transactionId 微信交易号
+     * @param paidAt 支付时间
+     * @param pointsAwarded 积分Awarded
+     * @param notifyStatus 通知状态
+     * @param createdAt 创建时间
+     */
     public record OrderResponse(
             Long id, String orderNo, Long userId, String customerName, String mobile, String contactPhone,
             List<ShopInquiryDtos.ItemSnapshot> items, BigDecimal totalAmount, int itemCount, String status,
             String transactionId, Instant paidAt, int pointsAwarded, String notifyStatus, Instant createdAt
     ) {}
 
+    /**
+     * 订单状态请求记录。
+     *
+     * @param status 状态
+     */
     public record OrderStatusRequest(
             @Pattern(regexp = "COMPLETED|CANCELLED") String status
     ) {}
 
+    /**
+     * 支付配置请求记录。
+     *
+     * @param merchantId 商户号
+     * @param merchantSerial 字符串
+     * @param apiV3Key APIv3 密钥
+     * @param publicKeyId 公开键ID
+     * @param notifyBaseUrl 回调基础地址
+     */
     public record PayConfigRequest(
             @Size(max = 32) String merchantId,
             @Size(max = 64) String merchantSerial,

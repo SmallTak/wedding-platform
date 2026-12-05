@@ -14,6 +14,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
+/** 审核任务实体，对应数据表 review_task。 */
 @Getter
 @Setter
 @NoArgsConstructor

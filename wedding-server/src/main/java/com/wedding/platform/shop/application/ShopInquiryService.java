@@ -38,6 +38,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** 商城咨询业务服务，处理商城咨询相关业务逻辑。 */
 @Service
 public class ShopInquiryService {
     private static final Logger log = LoggerFactory.getLogger(ShopInquiryService.class);
@@ -57,6 +58,21 @@ public class ShopInquiryService {
     private final ObjectMapper mapper;
     private final AuditLogService audit;
 
+    /**
+     * 构造商城咨询服务。
+     *
+     * @param inquiries 咨询
+     * @param products 商品
+     * @param users 系统用户仓储
+     * @param profiles 资料
+     * @param identities 微信身份仓储
+     * @param configs 配置
+     * @param receivers 接收人
+     * @param subscribeClient 订阅客户端
+     * @param wechatProperties 微信配置属性
+     * @param mapper 对象映射器
+     * @param audit 审计日志服务
+     */
     public ShopInquiryService(ShopCartInquiryRepository inquiries, ShopProductRepository products,
                               SystemUserRepository users, CustomerProfileRepository profiles,
                               WechatIdentityRepository identities, WechatNotifyConfigRepository configs,
@@ -75,6 +91,13 @@ public class ShopInquiryService {
         this.audit = audit;
     }
 
+    /**
+     * 创建商城咨询。
+     *
+     * @param userId 用户ID
+     * @param request 创建咨询请求参数
+     * @return 咨询响应
+     */
     @Transactional
     public ShopInquiryDtos.InquiryResponse create(long userId, ShopInquiryDtos.CreateInquiryRequest request) {
         customer(userId);
@@ -116,11 +139,24 @@ public class ShopInquiryService {
         return present(inquiry);
     }
 
+    /**
+     * 分页查询我的。
+     *
+     * @param userId 用户ID
+     * @return 咨询响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopInquiryDtos.InquiryResponse> listMine(long userId) {
         return inquiries.findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(userId).stream().map(this::present).toList();
     }
 
+    /**
+     * 查询商城咨询详情。
+     *
+     * @param requesterId requesterID
+     * @param id ID
+     * @return 咨询响应
+     */
     @Transactional(readOnly = true)
     public ShopInquiryDtos.InquiryResponse detail(long requesterId, long id) {
         ShopCartInquiry inquiry = inquiries.findById(id)
@@ -132,11 +168,25 @@ public class ShopInquiryService {
         return present(inquiry);
     }
 
+    /**
+     * 分页查询全部商城咨询。
+     *
+     * @return 咨询响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopInquiryDtos.InquiryResponse> listAll() {
         return inquiries.findAllByDeletedFalseOrderByCreatedAtDesc().stream().map(this::present).toList();
     }
 
+    /**
+     * 更新状态。
+     *
+     * @param operatorId operatorID
+     * @param id ID
+     * @param status 状态
+     * @param ip IP地址
+     * @return 咨询响应
+     */
     @Transactional
     public ShopInquiryDtos.InquiryResponse updateStatus(long operatorId, long id, String status, String ip) {
         ShopCartInquiry inquiry = inquiries.findById(id)
@@ -149,6 +199,11 @@ public class ShopInquiryService {
         return present(inquiry);
     }
 
+    /**
+     * 查询模板ID。
+     *
+     * @return 字符串结果
+     */
     @Transactional(readOnly = true)
     public String templateId() {
         return configs.findById(CONFIG_ID).map(WechatNotifyConfig::getTemplateId).orElse(null);
@@ -178,6 +233,12 @@ public class ShopInquiryService {
         return image;
     }
 
+    /**
+     * 查询subscription状态。
+     *
+     * @param userId 用户ID
+     * @return Subscription响应
+     */
     @Transactional(readOnly = true)
     public ShopInquiryDtos.SubscriptionResponse subscriptionStatus(long userId) {
         return new ShopInquiryDtos.SubscriptionResponse(receivers.existsByUserId(userId), templateId());
@@ -188,6 +249,13 @@ public class ShopInquiryService {
         return Character.isLetterOrDigit(ch) || "!#$&'()*+,/:;=?@-._~".indexOf(ch) >= 0;
     }
 
+    /**
+     * 订阅商城咨询。
+     *
+     * @param userId 用户ID
+     * @param bindCode 绑定编码
+     * @return 订阅响应
+     */
     @Transactional
     public ShopInquiryDtos.SubscribeResponse subscribe(long userId, String bindCode) {
         WechatNotifyConfig config = configs.findById(CONFIG_ID)
@@ -205,6 +273,11 @@ public class ShopInquiryService {
         return new ShopInquiryDtos.SubscribeResponse(true, config.getTemplateId());
     }
 
+    /**
+     * 发送通知配置。
+     *
+     * @return 通知配置响应
+     */
     @Transactional(readOnly = true)
     public ShopInquiryDtos.NotifyConfigResponse notifyConfig() {
         WechatNotifyConfig config = configs.findById(CONFIG_ID).orElse(null);
@@ -214,6 +287,14 @@ public class ShopInquiryService {
                 (int) receivers.count());
     }
 
+    /**
+     * 更新通知配置。
+     *
+     * @param operatorId operatorID
+     * @param request 通知配置请求参数
+     * @param ip IP地址
+     * @return 通知配置响应
+     */
     @Transactional
     public ShopInquiryDtos.NotifyConfigResponse updateNotifyConfig(long operatorId, ShopInquiryDtos.NotifyConfigRequest request, String ip) {
         WechatNotifyConfig config = configs.findById(CONFIG_ID).orElseGet(() -> {
@@ -228,6 +309,11 @@ public class ShopInquiryService {
         return notifyConfig();
     }
 
+    /**
+     * 分页查询接收人。
+     *
+     * @return 接收人响应列表
+     */
     @Transactional(readOnly = true)
     public List<ShopInquiryDtos.ReceiverResponse> listReceivers() {
         List<WechatNotifyReceiver> all = receivers.findAllByOrderByCreatedAtAsc();
@@ -240,6 +326,13 @@ public class ShopInquiryService {
         }).toList();
     }
 
+    /**
+     * 删除接收人。
+     *
+     * @param operatorId operatorID
+     * @param receiverId 接收人ID
+     * @param ip IP地址
+     */
     @Transactional
     public void removeReceiver(long operatorId, long receiverId, String ip) {
         receivers.findById(receiverId).ifPresent(receiver -> {

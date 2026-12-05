@@ -77,10 +77,18 @@ const draftRestored = ref(false)
 const draftSavedAt = ref(null)
 let draftTimer = null
 
+/**
+ * 取当前表单（新建或编辑某条）的草稿存储键。
+ * @returns {string} 草稿存储键
+ */
 function currentDraftKey() {
   return formDraftKey('collection', editingId.value)
 }
 
+/**
+ * 生成可序列化的表单快照供草稿保存（数组字段复制一份避免引用联动）。
+ * @returns {Object} 表单快照
+ */
 function snapshotForm() {
   return {
     version: form.version,
@@ -92,6 +100,10 @@ function snapshotForm() {
   }
 }
 
+/**
+ * 判断新建表单是否仍为空（无标题/描述/创作者且分类未改），空表单不存草稿。
+ * @returns {boolean} 是否为空表单
+ */
 function isCreateFormBlank() {
   return !form.title.trim()
     && !form.description.trim()
@@ -99,6 +111,9 @@ function isCreateFormBlank() {
     && (!form.categoryId || form.categoryId === singleCategory.value?.id)
 }
 
+/**
+ * 防抖 600ms 保存表单草稿：弹窗打开时才存，新建空表单则清掉旧草稿。
+ */
 function scheduleDraftSave() {
   if (!formDialogVisible.value) return
   clearTimeout(draftTimer)
@@ -116,6 +131,10 @@ function scheduleDraftSave() {
 
 watch(form, scheduleDraftSave, { deep: true })
 
+/**
+ * 打开弹窗时恢复已存草稿（版本号强制用服务端最新值防假冲突），并标记已恢复。
+ * @returns {boolean} 是否恢复了草稿
+ */
 function restoreDraft() {
   const draft = loadFormDraft(currentDraftKey())
   if (!draft) return false
@@ -131,6 +150,9 @@ function restoreDraft() {
   return true
 }
 
+/**
+ * 放弃草稿并把表单重置回服务端原值（编辑）或空白（新建）。
+ */
 function clearDraftAndReset() {
   clearTimeout(draftTimer)
   clearFormDraft(currentDraftKey())
@@ -152,6 +174,9 @@ function clearDraftAndReset() {
   }
 }
 
+/**
+ * 清除当前草稿与恢复标记（保存成功后调用）。
+ */
 function discardDraft() {
   clearTimeout(draftTimer)
   clearFormDraft(currentDraftKey())
@@ -180,6 +205,10 @@ onMounted(async () => {
   await Promise.all([loadSupportData(), loadCollections()])
 })
 
+/**
+ * 加载作品集表单的支撑数据（分类选项）。
+ * @returns {Promise<void>}
+ */
 async function loadSupportData() {
   supportLoading.value = true
   try {
@@ -192,6 +221,10 @@ async function loadSupportData() {
   }
 }
 
+/**
+ * 按当前筛选（关键词/分类/排序）与分页加载作品集列表。
+ * @returns {Promise<void>}
+ */
 async function loadCollections() {
   loading.value = true
   try {
@@ -211,34 +244,54 @@ async function loadCollections() {
   }
 }
 
+/**
+ * 按当前筛选重新搜索作品集（回到第一页）。
+ */
 function runSearch() {
   page.value = 0
   loadCollections()
 }
 
+/**
+ * 清空关键词/分类/排序筛选并重新加载列表。
+ */
 function resetFilters() {
   Object.assign(filters, { keyword: '', categoryId: null, sort: '' })
   page.value = 0
   loadCollections()
 }
 
+/**
+ * 切换「按收藏数排序」开关并重新加载列表。
+ */
 function toggleFavoriteSort() {
   filters.sort = filters.sort === 'favorites' ? '' : 'favorites'
   page.value = 0
   loadCollections()
 }
 
+/**
+ * 切换作品集分页（页码转 0 起后加载）。
+ * @param {number} value 目标页码（1 起）
+ */
 function changePage(value) {
   page.value = value - 1
   loadCollections()
 }
 
+/**
+ * 切换每页条数并回到第一页重新加载。
+ * @param {number} value 每页条数
+ */
 function onSizeChange(value) {
   size.value = value
   page.value = 0
   loadCollections()
 }
 
+/**
+ * 把作品集表单重置为空白新建状态。
+ */
 function resetForm() {
   Object.assign(form, {
     version: null,
@@ -250,6 +303,10 @@ function resetForm() {
   })
 }
 
+/**
+ * 打开新建弹窗：无可用分类时拦截；单分类自动选中；管理员预加载创作者选项；最后尝试恢复草稿。
+ * @returns {Promise<void>}
+ */
 async function openCreateDialog() {
   if (!categoryOptions.value.length) {
     ElMessage.warning('请先由管理员创建并启用至少一个作品分类')
@@ -270,6 +327,11 @@ async function openCreateDialog() {
   formDialogVisible.value = true
 }
 
+/**
+ * 打开编辑弹窗：回填作品集资料（含保留旧标签关联），管理员预加载创作者选项，最后尝试恢复草稿。
+ * @param {Object} collection 待编辑作品集
+ * @returns {Promise<void>}
+ */
 async function openEditDialog(collection) {
   editingId.value = collection.id
   editingCollection.value = collection
@@ -293,6 +355,10 @@ async function openEditDialog(collection) {
   formDialogVisible.value = true
 }
 
+/**
+ * 校验作品集表单必填项（标题、分类），不通过时提示并返回 false。
+ * @returns {boolean} 是否校验通过
+ */
 function validateForm() {
   if (!form.title.trim()) {
     ElMessage.warning('请填写作品集标题（必填）')
@@ -305,6 +371,10 @@ function validateForm() {
   return true
 }
 
+/**
+ * 保存作品集：新建/更新后管理员再同步共同创作者；版本冲突时关弹窗刷新列表。
+ * @returns {Promise<void>}
+ */
 async function saveCollection() {
   if (!validateForm()) return
   saving.value = true
@@ -340,11 +410,20 @@ async function saveCollection() {
   }
 }
 
+/**
+ * 拉取全部创作者账号（供共同创作者多选），结果缓存在 allCreators。
+ * @returns {Promise<void>}
+ */
 async function loadCreators() {
   const { data } = await http.get('/admin/creators')
   allCreators.value = data
 }
 
+/**
+ * 打开共同创作者分配弹窗：回填已选创作者并加载可选（启用中）创作者。
+ * @param {Object} collection 目标作品集
+ * @returns {Promise<void>}
+ */
 async function openCreatorDialog(collection) {
   creatorCollection.value = collection
   creatorUserIds.value = collection.creators.map((creator) => creator.userId)
@@ -362,6 +441,10 @@ async function openCreatorDialog(collection) {
   }
 }
 
+/**
+ * 提交共同创作者分配（只提交仍可选的创作者），版本冲突时关弹窗刷新列表。
+ * @returns {Promise<void>}
+ */
 async function assignCreators() {
   if (!creatorCollection.value) return
   assigning.value = true
@@ -385,6 +468,11 @@ async function assignCreators() {
   }
 }
 
+/**
+ * 拼作品集共同创作者的展示文案（姓名加职业角色），无创作者时显示占位文案。
+ * @param {Object} collection 作品集对象
+ * @returns {string} 创作者展示文案
+ */
 function creatorNames(collection) {
   if (!collection.creators.length) return '暂无共同创作者'
   return collection.creators
@@ -396,15 +484,28 @@ function creatorNames(collection) {
     .join('、')
 }
 
+/**
+ * 跳转到该作品集的图片管理页。
+ * @param {Object} collection 作品集对象
+ */
 function openPhotos(collection) {
   router.push({ name: 'collection-photos', params: { collectionId: collection.id } })
 }
 
+/**
+ * 打开发布设置弹窗并记住待发布作品集（实际发布在确认回调中执行）。
+ * @param {Object} collection 待发布作品集
+ */
 function publishCollection(collection) {
   publicationCollection.value = collection
   publicationDialogVisible.value = true
 }
 
+/**
+ * 确认发布/重新上架：带版本号与可见性设置提交，保留原推荐/置顶/排序，冲突时刷新列表。
+ * @param {Object} settings 发布弹窗回传的可见性与密码设置
+ * @returns {Promise<void>}
+ */
 async function confirmCollectionPublication(settings) {
   const collection = publicationCollection.value
   if (!collection) return
@@ -430,6 +531,11 @@ async function confirmCollectionPublication(settings) {
   }
 }
 
+/**
+ * 下架已发布作品集：先弹窗收集下架原因，再带版本号提交，冲突时刷新列表。
+ * @param {Object} collection 待下架作品集
+ * @returns {Promise<void>}
+ */
 async function offlineCollection(collection) {
   let reason
   try {
@@ -459,6 +565,11 @@ async function offlineCollection(collection) {
   }
 }
 
+/**
+ * 确认后删除作品集（图片文件保留、作品集不再显示），冲突时刷新列表。
+ * @param {Object} collection 待删除作品集
+ * @returns {Promise<void>}
+ */
 async function deleteCollection(collection) {
   try {
     await ElMessageBox.confirm(
@@ -486,10 +597,20 @@ async function deleteCollection(collection) {
   }
 }
 
+/**
+ * 判断作品集当前能否发布：可发布状态，或已下架且审核已通过（可重新上架）。
+ * @param {Object} collection 作品集对象
+ * @returns {boolean} 是否可发布
+ */
 function canPublish(collection) {
   return collection.publishStatus === 'READY'
     || (collection.publishStatus === 'OFFLINE' && collection.reviewStatus === 'APPROVED')
 }
+/**
+ * 组装作品集行操作（管图片/编辑/分配创作者/发布/下架/删除），已发布时禁用编辑类操作。
+ * @param {Object} collection 作品集对象
+ * @returns {Array} 行操作配置数组
+ */
 function collectionActions(collection) {
   const published = collection.publishStatus === 'PUBLISHED'
   return [

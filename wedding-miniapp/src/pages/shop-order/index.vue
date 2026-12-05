@@ -11,6 +11,9 @@ const busy = ref(false)
 let orderId = ''
 const labels = { UNPAID: '待支付', PAID: '已支付', COMPLETED: '已完成', CANCELLED: '已取消' }
 
+/**
+ * 加载订单详情：确保登录后先调 sync 主动同步支付状态（支付回调未到的兜底），sync 失败再退回普通 GET 查询。
+ */
 async function load() {
   if (!orderId) return
   loading.value = true
@@ -26,6 +29,9 @@ async function load() {
   } finally { loading.value = false }
 }
 
+/**
+ * 订单详情继续支付：调 payShopOrder 拉起微信支付并同步状态，成功 toast 提示；busy 防重复点击。
+ */
 async function pay() {
   if (busy.value || !order.value) return
   busy.value = true
@@ -36,6 +42,9 @@ async function pay() {
   finally { busy.value = false }
 }
 
+/**
+ * 取消订单：先弹确认框，确认后调 cancel 接口并用返回的订单刷新页面。
+ */
 function cancel() {
   if (busy.value || !order.value) return
   uni.showModal({
@@ -52,6 +61,11 @@ function cancel() {
   })
 }
 
+/**
+ * 把订单时间格式化为 "YYYY-MM-DD HH:mm"（本地时区、补零），空值/非法返回空字符串。
+ * @param {string} value 时间字符串
+ * @returns {string} 格式化时间
+ */
 function formatTime(value) {
   if (!value) return ''
   const date = new Date(value)
@@ -60,6 +74,10 @@ function formatTime(value) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+/**
+ * 拨打商家电话（uni.makePhoneCall），无号码不处理，拨号失败 toast 提示。
+ * @param {string} phone 电话号码
+ */
 function callPhone(phone) {
   if (!phone) return
   uni.makePhoneCall({ phoneNumber: phone, fail: () => notify('暂时无法拨号') })

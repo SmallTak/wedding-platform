@@ -8,11 +8,20 @@ import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 
+/** 内容配置数据传输对象定义，包含内容配置接口的请求与响应结构。 */
 public final class ContentConfigDtos {
 
     private ContentConfigDtos() {
     }
 
+    /**
+     * 创建分类请求记录。
+     *
+     * @param name 名称
+     * @param description 描述
+     * @param sortOrder 排序号
+     * @param parentId 父ID
+     */
     public record CreateCategoryRequest(
             @NotBlank(message = "Category name is required")
             @Size(max = 100, message = "Category name is too long")
@@ -26,6 +35,17 @@ public final class ContentConfigDtos {
     ) {
     }
 
+    /**
+     * 更新分类请求记录。
+     *
+     * @param version 版本号
+     * @param name 名称
+     * @param description 描述
+     * @param sortOrder 排序号
+     * @param status 状态
+     * @param parentId 父ID
+     * @param moveToRoot 是否移动目标根
+     */
     public record UpdateCategoryRequest(
             @NotNull(message = "Version is required")
             @PositiveOrZero(message = "Version must not be negative")
@@ -46,6 +66,12 @@ public final class ContentConfigDtos {
     ) {
     }
 
+    /**
+     * 创建标签请求记录。
+     *
+     * @param name 名称
+     * @param sortOrder 排序号
+     */
     public record CreateTagRequest(
             @NotBlank(message = "Tag name is required")
             @Size(max = 100, message = "Tag name is too long")
@@ -56,6 +82,14 @@ public final class ContentConfigDtos {
     ) {
     }
 
+    /**
+     * 更新标签请求记录。
+     *
+     * @param version 版本号
+     * @param name 名称
+     * @param sortOrder 排序号
+     * @param status 状态
+     */
     public record UpdateTagRequest(
             @NotNull(message = "Version is required")
             @PositiveOrZero(message = "Version must not be negative")
@@ -72,6 +106,20 @@ public final class ContentConfigDtos {
     ) {
     }
 
+    /**
+     * 分类响应记录。
+     *
+     * @param id ID
+     * @param name 名称
+     * @param parentId 父ID
+     * @param selectable 布尔值
+     * @param description 描述
+     * @param sortOrder 排序号
+     * @param status 状态
+     * @param version 版本号
+     * @param createdAt 创建时间
+     * @param updatedAt 更新时间
+     */
     public record CategoryResponse(
             Long id,
             String name,
@@ -86,6 +134,17 @@ public final class ContentConfigDtos {
     ) {
     }
 
+    /**
+     * 标签响应记录。
+     *
+     * @param id ID
+     * @param name 名称
+     * @param sortOrder 排序号
+     * @param status 状态
+     * @param version 版本号
+     * @param createdAt 创建时间
+     * @param updatedAt 更新时间
+     */
     public record TagResponse(
             Long id,
             String name,

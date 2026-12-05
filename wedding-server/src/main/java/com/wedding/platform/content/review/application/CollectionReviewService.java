@@ -40,6 +40,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+/** 作品集审核业务服务，处理作品集审核相关业务逻辑。 */
 @Service
 public class CollectionReviewService {
 
@@ -60,6 +61,23 @@ public class CollectionReviewService {
     private final UserNotificationService notificationService;
     private final HomepageCache homepageCache;
 
+    /**
+     * 构造作品集审核服务。
+     *
+     * @param collectionRepository 作品集仓储
+     * @param photoRepository 照片仓储
+     * @param assetRepository 资源仓储
+     * @param categoryRepository 分类仓储
+     * @param userRepository 用户仓储
+     * @param collectionCreatorRepository 作品集创作者仓储
+     * @param collectionService 作品集服务
+     * @param photoService 照片服务
+     * @param auditLogService 审计日志服务
+     * @param reviewRevisionService 审核修订服务
+     * @param contentAccessService 内容访问服务
+     * @param notificationService 通知服务
+     * @param homepageCache 首页缓存
+     */
     public CollectionReviewService(
             WorkCollectionRepository collectionRepository,
             CollectionPhotoRepository photoRepository,
@@ -91,6 +109,15 @@ public class CollectionReviewService {
         this.homepageCache = homepageCache;
     }
 
+    /**
+     * 提交作品集审核。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 版本请求参数
+     * @param ipAddress IP地址
+     * @return 审核详情响应
+     */
     @Transactional
     public ReviewDtos.ReviewDetailResponse submit(
             Long operatorId,
@@ -155,6 +182,17 @@ public class CollectionReviewService {
         return detail(operatorId, collectionId);
     }
 
+    /**
+     * 分页查询作品集审核列表。
+     *
+     * @param operatorId operatorID
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param keyword 搜索关键词
+     * @param reviewStatus 审核状态
+     * @param publishStatus 发布状态
+     * @return 审核队列响应
+     */
     @Transactional(readOnly = true)
     public ReviewDtos.ReviewQueueResponse list(
             Long operatorId,
@@ -187,6 +225,13 @@ public class CollectionReviewService {
         );
     }
 
+    /**
+     * 查询作品集审核详情。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @return 审核详情响应
+     */
     @Transactional
     public ReviewDtos.ReviewDetailResponse detail(Long operatorId, Long collectionId) {
         SystemUser actor = getActor(operatorId);
@@ -202,6 +247,15 @@ public class CollectionReviewService {
         );
     }
 
+    /**
+     * 审核照片。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 审核照片请求参数
+     * @param ipAddress IP地址
+     * @return 审核详情响应
+     */
     @Transactional
     public ReviewDtos.ReviewDetailResponse reviewPhotos(
             Long operatorId,
@@ -288,6 +342,15 @@ public class CollectionReviewService {
         return detail(operatorId, collectionId);
     }
 
+    /**
+     * 审核字段。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 审核字段请求参数
+     * @param ipAddress IP地址
+     * @return 审核详情响应
+     */
     @Transactional
     public ReviewDtos.ReviewDetailResponse reviewFields(
             Long operatorId,
@@ -329,6 +392,15 @@ public class CollectionReviewService {
         return detail(operatorId, collectionId);
     }
 
+    /**
+     * 通过作品集。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 版本请求参数
+     * @param ipAddress IP地址
+     * @return 审核详情响应
+     */
     @Transactional
     public ReviewDtos.ReviewDetailResponse approveCollection(
             Long operatorId,
@@ -376,6 +448,15 @@ public class CollectionReviewService {
         return detail(operatorId, collectionId);
     }
 
+    /**
+     * 拒绝作品集。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request Reject作品集请求参数
+     * @param ipAddress IP地址
+     * @return 审核详情响应
+     */
     @Transactional
     public ReviewDtos.ReviewDetailResponse rejectCollection(
             Long operatorId,
@@ -412,6 +493,15 @@ public class CollectionReviewService {
         return detail(operatorId, collectionId);
     }
 
+    /**
+     * 发布作品集审核。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request 发布作品集请求参数
+     * @param ipAddress IP地址
+     * @return 审核详情响应
+     */
     @Transactional
     public ReviewDtos.ReviewDetailResponse publish(
             Long operatorId,
@@ -470,6 +560,15 @@ public class CollectionReviewService {
         return detail(operatorId, collectionId);
     }
 
+    /**
+     * 作品集审核相关操作。
+     *
+     * @param operatorId operatorID
+     * @param collectionId 作品集ID
+     * @param request Offline作品集请求参数
+     * @param ipAddress IP地址
+     * @return 审核详情响应
+     */
     @Transactional
     public ReviewDtos.ReviewDetailResponse offline(
             Long operatorId,
@@ -502,6 +601,12 @@ public class CollectionReviewService {
         return detail(operatorId, collectionId);
     }
 
+    /**
+     * 查询作品集审核仪表盘数据。
+     *
+     * @param operatorId operatorID
+     * @return 仪表盘Overview响应
+     */
     @Transactional(readOnly = true)
     public ReviewDtos.DashboardOverviewResponse dashboard(Long operatorId) {
         requireAdmin(getActor(operatorId));

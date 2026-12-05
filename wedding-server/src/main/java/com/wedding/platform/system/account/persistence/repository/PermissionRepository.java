@@ -6,8 +6,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
+/** 权限数据访问接口，负责权限的持久化与查询。 */
 public interface PermissionRepository extends Repository<com.wedding.platform.system.account.persistence.entity.SystemRole, Long> {
 
+    /**
+     * 按用户ID查询查询资源。
+     *
+     * @param userId 用户ID
+     * @return 字符串列表
+     */
     @Query(value = """
             SELECT DISTINCT permission.resource
             FROM system_permission permission

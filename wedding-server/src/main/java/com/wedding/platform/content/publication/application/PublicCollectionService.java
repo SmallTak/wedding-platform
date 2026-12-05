@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** 公开作品集业务服务，处理公开作品集相关业务逻辑。 */
 @Service
 public class PublicCollectionService {
 
@@ -54,6 +55,20 @@ public class PublicCollectionService {
     private final PublicContentAccessService contentAccessService;
     private final CustomerFavoriteRepository favoriteRepository;
 
+    /**
+     * 构造公开作品集服务。
+     *
+     * @param collectionRepository 作品集仓储
+     * @param categoryRepository 分类仓储
+     * @param tagRepository 标签仓储
+     * @param collectionTagRepository 作品集标签仓储
+     * @param collectionCreatorRepository 作品集创作者仓储
+     * @param photoRepository 照片仓储
+     * @param assetRepository 资源仓储
+     * @param userRepository 用户仓储
+     * @param contentAccessService 内容访问服务
+     * @param favoriteRepository 收藏仓储
+     */
     public PublicCollectionService(
             WorkCollectionRepository collectionRepository,
             ContentCategoryRepository categoryRepository,
@@ -78,6 +93,11 @@ public class PublicCollectionService {
         this.favoriteRepository = favoriteRepository;
     }
 
+    /**
+     * 查询分类。
+     *
+     * @return 分类汇总列表
+     */
     @Transactional(readOnly = true)
     public List<PublicCollectionDtos.CategorySummary> categories() {
         return categoryRepository.findActiveHierarchy().stream()
@@ -85,6 +105,15 @@ public class PublicCollectionService {
                 .toList();
     }
 
+    /**
+     * 查询作品集。
+     *
+     * @param page 页码（从 0 开始）
+     * @param size 每页条数
+     * @param keyword 搜索关键词
+     * @param categoryId 分类ID
+     * @return 作品集分页结果
+     */
     @Transactional(readOnly = true)
     public PublicCollectionDtos.CollectionPage collections(
             int page,
@@ -112,6 +141,12 @@ public class PublicCollectionService {
         );
     }
 
+    /**
+     * 查询最新作品集。
+     *
+     * @param size 每页条数
+     * @return 作品集汇总列表
+     */
     @Transactional(readOnly = true)
     public List<PublicCollectionDtos.CollectionSummary> latestCollections(int size) {
         int limitedSize = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
@@ -124,6 +159,12 @@ public class PublicCollectionService {
                 .toList();
     }
 
+    /**
+     * 按ID列表查询作品集。
+     *
+     * @param ids ID列表
+     * @return 作品集汇总列表
+     */
     @Transactional(readOnly = true)
     public List<PublicCollectionDtos.CollectionSummary> collectionsByIds(List<Long> ids) {
         if (ids.isEmpty()) {
@@ -141,6 +182,12 @@ public class PublicCollectionService {
                 .toList();
     }
 
+    /**
+     * 判断是否公开作品集。
+     *
+     * @param collectionId 作品集ID
+     * @return 判断结果
+     */
     @Transactional(readOnly = true)
     public boolean isPublicCollection(Long collectionId) {
         return collectionRepository.findByIdAndDeletedFalseAndPublishStatusAndVisibility(
@@ -150,6 +197,13 @@ public class PublicCollectionService {
                 .isPresent();
     }
 
+    /**
+     * 查询作品集。
+     *
+     * @param collectionId 作品集ID
+     * @param accessToken 访问令牌
+     * @return 作品集详情
+     */
     @Transactional(readOnly = true)
     public PublicCollectionDtos.CollectionDetail collection(Long collectionId, String accessToken) {
         WorkCollection collection = collectionRepository
@@ -193,6 +247,14 @@ public class PublicCollectionService {
         return new PublicCollectionDtos.CollectionDetail(toSummary(collection), publicPhotos, inquirySourceAvailable);
     }
 
+    /**
+     * 解锁公开作品集。
+     *
+     * @param collectionId 作品集ID
+     * @param request 访问请求参数
+     * @param clientAddress 客户端地址
+     * @return Issued会话
+     */
     @Transactional
     public PublicContentAccessService.IssuedSession unlock(
             Long collectionId,

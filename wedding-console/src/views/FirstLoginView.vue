@@ -21,6 +21,11 @@ const profileForm = reactive({
   introduction: auth.user?.introduction || '',
 })
 
+/**
+ * 选择头像文件后立即上传并保存路径到资料表单，失败时展示错误提示。
+ * @param {Event} event 文件 input 的 change 事件
+ * @returns {Promise<void>}
+ */
 async function chooseAvatar(event) {
   const file = event.target.files?.[0]
   if (!file) return
@@ -36,6 +41,10 @@ async function chooseAvatar(event) {
   }
 }
 
+/**
+ * 提交首次登录完善：按需改密（校验两次一致）并补全资料（头像必填），完成后进工作台。
+ * @returns {Promise<void>}
+ */
 async function submit() {
   errorMessage.value = ''
   if (auth.user?.mustChangePassword && passwordForm.newPassword !== passwordForm.confirmPassword) {
@@ -67,6 +76,9 @@ async function submit() {
   }
 }
 
+/**
+ * 退出登录并回到登录页。
+ */
 function logout() {
   auth.logout()
   router.replace('/login')

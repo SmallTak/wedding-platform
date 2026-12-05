@@ -3,6 +3,7 @@ import jakarta.persistence.*;
 import java.time.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+/** 咨询报价实体，对应数据表 inquiry_quote。 */
 @Entity @Table(name="inquiry_quote")
 public class InquiryQuote {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY)

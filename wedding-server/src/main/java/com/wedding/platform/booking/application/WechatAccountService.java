@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.*;
+/** 微信账号业务服务，处理微信账号相关业务逻辑。 */
 @Service
 public class WechatAccountService {
     private final WechatLoginClient login;
@@ -26,12 +27,32 @@ public class WechatAccountService {
     private final JwtService jwt;
     private final AccountService accounts;
     private final AuditLogService audit;
+    /**
+     * 构造微信账号服务。
+     *
+     * @param login 登录
+     * @param properties 微信配置属性
+     * @param identities 微信身份仓储
+     * @param users 系统用户仓储
+     * @param roles 角色
+     * @param profiles 资料
+     * @param passwords 密码编码器
+     * @param jwt 登录用户 JWT
+     * @param accounts 账号
+     * @param audit 审计日志服务
+     */
     public WechatAccountService(WechatLoginClient login, WechatProperties properties, WechatIdentityRepository identities,
         SystemUserRepository users, SystemRoleRepository roles, CustomerProfileRepository profiles, PasswordEncoder passwords,
         JwtService jwt, AccountService accounts, AuditLogService audit) {
         this.login=login;this.properties=properties;this.identities=identities;this.users=users;this.roles=roles;
         this.profiles=profiles;this.passwords=passwords;this.jwt=jwt;this.accounts=accounts;this.audit=audit;
     }
+    /**
+     * 登录。
+     *
+     * @param code 编码
+     * @return 登录响应
+     */
     @Transactional
     public AccountDtos.LoginResponse login(String code) {
         String openId=login.exchange(code);

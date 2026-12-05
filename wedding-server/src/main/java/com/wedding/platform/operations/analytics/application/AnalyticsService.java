@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/** 数据统计业务服务，处理数据统计相关业务逻辑。 */
 @Service
 public class AnalyticsService {
 
@@ -64,6 +65,20 @@ public class AnalyticsService {
     private final CustomerFeedbackRepository feedbackRepository;
     private final ContentCategoryRepository categoryRepository;
 
+    /**
+     * 构造数据统计服务。
+     *
+     * @param visitRepository 访问仓储
+     * @param collectionRepository 作品集仓储
+     * @param inquiryRepository 咨询仓储
+     * @param photoRepository 照片仓储
+     * @param userRepository 用户仓储
+     * @param assetRepository 资源仓储
+     * @param favoriteRepository 收藏仓储
+     * @param pointLedgerRepository 积分流水仓储
+     * @param feedbackRepository 反馈仓储
+     * @param categoryRepository 分类仓储
+     */
     public AnalyticsService(
             SiteVisitEventRepository visitRepository,
             WorkCollectionRepository collectionRepository,
@@ -88,6 +103,11 @@ public class AnalyticsService {
         this.categoryRepository = categoryRepository;
     }
 
+    /**
+     * 记录访问。
+     *
+     * @param request 记录访问请求参数
+     */
     public void recordVisit(AnalyticsDtos.RecordVisitRequest request) {
         Long targetId = normalizeTarget(request.type(), request.targetId());
         if (!trackable(request.type(), targetId)) {
@@ -120,6 +140,13 @@ public class AnalyticsService {
         }
     }
 
+    /**
+     * 查询数据统计概览。
+     *
+     * @param adminId 管理端ID
+     * @param days 整型数值
+     * @return 数据统计Overview
+     */
     @Transactional(readOnly = true)
     public AnalyticsDtos.AnalyticsOverview overview(Long adminId, int days) {
         requireAdmin(adminId);
@@ -342,12 +369,14 @@ public class AnalyticsService {
         return admin;
     }
 
+    /** Daily指标枚举。 */
     private enum DailyMetric {
         PAGE_VIEWS,
         UNIQUE_VISITORS,
         COLLECTION_VIEWS
     }
 
+    /** DailyAccumulator。 */
     private static final class DailyAccumulator {
 
         private final LocalDate date;
