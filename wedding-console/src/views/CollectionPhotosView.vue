@@ -569,6 +569,10 @@ function photoActions(photo, index) {
       当前作品集已发布，图片上传、排序、封面和删除操作已锁定；对比图标记仍可修改和取消，保存后立即生效。
     </div>
 
+    <div v-if="!canSubmit && submitBlockedReason" class="submit-blocked-hint">
+      暂时不能提交审核：{{ submitBlockedReason }}
+    </div>
+
     <div v-if="photos.length && !coverPhotoId" class="cover-hint">
       尚未手动设置封面：提交审核时将自动使用第一张图作为封面，也可以点图片上的「设为封面」手动指定。
     </div>
@@ -686,13 +690,13 @@ function photoActions(photo, index) {
       <div v-if="compareGroups.length" class="compare-group-list">
         <article v-for="group in compareGroups" :key="group.group" class="compare-group">
           <figure>
-            <img v-if="group.beforePhotoId" :src="photoById(group.beforePhotoId)?.thumbnailUrl || photoById(group.beforePhotoId)?.previewUrl" alt="妆前" />
+            <img loading="lazy" v-if="group.beforePhotoId" :src="photoById(group.beforePhotoId)?.thumbnailUrl || photoById(group.beforePhotoId)?.previewUrl" alt="妆前" />
             <span v-else class="compare-missing">缺妆前图</span>
             <figcaption>第 {{ group.group }} 组 · 妆前{{ group.beforePhotoId ? ` · ${photoById(group.beforePhotoId)?.originalName}` : '' }}</figcaption>
           </figure>
           <span class="compare-group-arrow">→</span>
           <figure>
-            <img v-if="group.afterPhotoId" :src="photoById(group.afterPhotoId)?.thumbnailUrl || photoById(group.afterPhotoId)?.previewUrl" alt="妆后" />
+            <img loading="lazy" v-if="group.afterPhotoId" :src="photoById(group.afterPhotoId)?.thumbnailUrl || photoById(group.afterPhotoId)?.previewUrl" alt="妆后" />
             <span v-else class="compare-missing">缺妆后图</span>
             <figcaption>第 {{ group.group }} 组 · 妆后{{ group.afterPhotoId ? ` · ${photoById(group.afterPhotoId)?.originalName}` : '' }}</figcaption>
           </figure>
@@ -802,6 +806,7 @@ function photoActions(photo, index) {
 .upload-queue-info :deep(.el-progress) { max-width: 480px; }
 .upload-queue-error { color: #aa4337; font-size: 13px; overflow-wrap: anywhere; }
 .upload-queue-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.submit-blocked-hint { margin: 12px 0; padding: 10px 14px; border: 1px solid #e8d9b8; border-radius: 10px; color: #8a6d2f; font-size: 13px; background: #fdf6e3; }
 .cover-hint { margin: 12px 0; padding: 10px 14px; border: 1px dashed var(--line, #dcded8); border-radius: 10px; color: var(--muted, #747972); font-size: 13px; background: #f7faf8; }
 .collection-dropzone { margin-top: 18px; }
 .compare-mark-row { display: flex; align-items: center; gap: 8px; padding: 8px 0 2px; flex-wrap: wrap; }

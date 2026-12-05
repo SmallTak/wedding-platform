@@ -149,7 +149,7 @@ function formatDay(value) {
       </article>
     </section>
 
-    <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}</p>
+    <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}<button class="dashboard-retry" type="button" @click="loadOverview">重试</button></p>
 
     <section class="dashboard-section">
       <div class="section-title-row analytics-section-heading">

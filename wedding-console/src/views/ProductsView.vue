@@ -333,6 +333,14 @@ async function saveProduct() {
     ElMessage.warning('每个规格都要填写规格名')
     return
   }
+  if (variants.some((variant) => !(Number(variant.price) > 0))) {
+    ElMessage.warning('每个规格都要填写大于 0 的价格')
+    return
+  }
+  if (!variants.length && !(Number(form.price) > 0)) {
+    ElMessage.warning('请填写大于 0 的商品价格')
+    return
+  }
   saving.value = true
   const payload = {
     name: form.name.trim(),
@@ -563,7 +571,7 @@ function redemptionActions(order) {
               <div v-for="(variant, index) in form.variants" :key="index" class="variant-table-row">
                 <span class="variant-image-cell">
                   <label class="variant-image-thumb" :title="variant.imagePath ? '点击换图' : '点击上传规格图'">
-                    <img v-if="variant.imagePath" :src="variant.imagePath" alt="规格图" />
+                    <img loading="lazy" v-if="variant.imagePath" :src="variant.imagePath" alt="规格图" />
                     <ImagePlus v-else :size="17" />
                     <input type="file" accept="image/jpeg,image/png" hidden @change="uploadVariantImage(index, $event)" />
                   </label>
@@ -604,7 +612,7 @@ function redemptionActions(order) {
           </label>
           <div v-if="form.imagePaths.length" class="upload-thumb-grid">
             <div v-for="(path, index) in form.imagePaths" :key="path" class="upload-thumb">
-              <img :src="path" alt="" />
+              <img loading="lazy" :src="path" alt="" />
               <span class="upload-thumb-badge" :class="{ 'is-cover': index === 0 }">{{ index === 0 ? '封面' : `第 ${index + 1} 张` }}</span>
               <span class="upload-thumb-actions">
                 <button type="button" title="前移" :disabled="index === 0" @click="moveImage(index, -1)"><ChevronLeft :size="15" /></button>
@@ -633,7 +641,7 @@ function redemptionActions(order) {
           </label>
           <div v-if="form.detailImagePaths.length" class="upload-thumb-grid">
             <div v-for="(path, index) in form.detailImagePaths" :key="path" class="upload-thumb">
-              <img :src="path" alt="" />
+              <img loading="lazy" :src="path" alt="" />
               <span class="upload-thumb-badge">详情图 {{ index + 1 }}</span>
               <span class="upload-thumb-actions">
                 <button type="button" title="前移" :disabled="index === 0" @click="moveDetailImage(index, -1)"><ChevronLeft :size="15" /></button>

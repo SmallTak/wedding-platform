@@ -367,7 +367,7 @@ function canPublish(item) {
         </div>
         <article v-for="item in queue" :key="item.id" class="management-row" role="row">
           <div class="primary-cell review-title-cell" data-label="作品集">
-            <img v-if="item.coverThumbnailUrl" :src="item.coverThumbnailUrl" alt="" />
+            <img loading="lazy" v-if="item.coverThumbnailUrl" :src="item.coverThumbnailUrl" alt="" />
             <span v-else class="collection-cover-placeholder"><ShieldCheck :size="18" /></span>
             <div>
               <strong>{{ item.title }}</strong>
@@ -500,7 +500,7 @@ function canPublish(item) {
                 type="checkbox"
                 :value="photo.id"
               />
-              <img :src="photo.thumbnailUrl" :alt="photo.originalName" />
+              <img loading="lazy" :src="photo.thumbnailUrl" :alt="photo.originalName" />
               <span>{{ reviewStatusLabels[photo.reviewStatus] || photo.reviewStatus }}</span>
               <small v-if="photo.rejectionReason">{{ photo.rejectionReason }}</small>
             </label>

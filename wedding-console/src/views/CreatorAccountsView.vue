@@ -218,7 +218,7 @@ function creatorActions(creator) {
         </div>
         <article v-for="creator in creators" :key="creator.id" class="creator-row" role="row">
           <div class="creator-identity" data-label="创作者">
-            <img v-if="creator.avatarPath" :src="creator.avatarPath" alt="" />
+            <img loading="lazy" v-if="creator.avatarPath" :src="creator.avatarPath" alt="" />
             <span v-else>{{ (creator.displayName || creator.mobile).slice(0, 1) }}</span>
             <div><strong :title="creator.displayName || ''">{{ creator.displayName || '未填写姓名' }}</strong><small>{{ creator.mobile }}</small></div>
           </div>

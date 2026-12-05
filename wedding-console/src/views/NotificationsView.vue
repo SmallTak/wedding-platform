@@ -166,7 +166,7 @@ function notificationActions(item) {
   <main class="dashboard-content management-content notification-content" v-loading="loading">
 
 
-    <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}</p>
+    <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}<button class="dashboard-retry" type="button" @click="loadNotifications">重试</button></p>
 
     <section class="dashboard-section management-panel">
       <div class="section-title-row notification-section-heading">

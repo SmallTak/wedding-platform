@@ -13,6 +13,7 @@ import {
 
 const auth = useAuthStore()
 const loading = ref(false)
+const loaded = ref(false)
 const overview = ref({
   pendingReviews: 0,
   rejectedCollections: 0,
@@ -83,6 +84,7 @@ async function loadOverview() {
         })),
       }
     }
+    loaded.value = true
   } catch (error) {
     errorMessage.value = apiErrorMessage(error, '运营数据加载失败')
   } finally {
@@ -97,7 +99,7 @@ async function loadOverview() {
       <article v-for="metric in metrics" :key="metric.label" class="metric-item">
         <span :class="['metric-indicator', metric.tone, { muted: !metric.value }]"></span>
         <p>{{ metric.label }}</p>
-        <strong>{{ metric.value }}</strong>
+        <strong>{{ loaded ? metric.value : '—' }}</strong>
         <small>{{ metric.note }}</small>
       </article>
     </section>
@@ -109,7 +111,7 @@ async function loadOverview() {
       <span><i style="background: #c9cdc4"></i>当前为 0</span>
     </p>
 
-    <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}</p>
+    <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}<button class="dashboard-retry" type="button" @click="loadOverview">重试</button></p>
 
     <section class="dashboard-section">
       <div class="section-title-row">
@@ -169,9 +171,9 @@ async function loadOverview() {
           </button>
         </div>
         <div class="creator-summary">
-          <div><span>待审核</span><strong>{{ overview.pendingReviews }}</strong></div>
-          <div><span>可发布</span><strong>{{ overview.readyToPublish }}</strong></div>
-          <div><span>已发布</span><strong>{{ overview.publishedCollections }}</strong></div>
+          <div><span>待审核</span><strong>{{ loaded ? overview.pendingReviews : '—' }}</strong></div>
+          <div><span>可发布</span><strong>{{ loaded ? overview.readyToPublish : '—' }}</strong></div>
+          <div><span>已发布</span><strong>{{ loaded ? overview.publishedCollections : '—' }}</strong></div>
         </div>
       </div>
       <div class="dashboard-section compact-section">

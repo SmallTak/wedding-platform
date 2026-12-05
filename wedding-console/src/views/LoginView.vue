@@ -11,12 +11,10 @@ import {
 } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
 import BrandLogo from '../components/BrandLogo.vue'
-import localLoginImage from '../assets/login-wedding.png'
+import localLoginImage from '../assets/login-wedding-opt.jpg'
 
 const auth = useAuthStore()
-const loginImage = import.meta.env.PROD
-  ? '/api/public/media/assets/2026/10/ee772453-3c76-566a-4519-536076160cf1.png'
-  : localLoginImage
+const loginImage = localLoginImage
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)

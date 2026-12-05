@@ -475,10 +475,12 @@ function carouselActions(item) {
         >
           <div class="carousel-candidate-image">
             <img
+              v-if="candidate.thumbnailUrl || candidate.previewUrl"
               :src="candidate.thumbnailUrl || candidate.previewUrl"
               :alt="candidate.collectionTitle"
               loading="lazy"
             />
+            <span v-else class="carousel-candidate-empty">暂无图片</span>
             <el-checkbox
               :model-value="carouselPhotoIds.has(candidate.photoId)"
               :disabled="carouselCandidateDisabled(candidate)"
@@ -542,6 +544,7 @@ function carouselActions(item) {
             v-if="activeTab !== 'FEEDBACK' && (candidate.coverThumbnailUrl || candidate.coverPreviewUrl)"
             :src="candidate.coverThumbnailUrl || candidate.coverPreviewUrl"
             alt=""
+            loading="lazy"
           />
           <div v-else class="homepage-candidate-icon">
             <Star :size="18" />

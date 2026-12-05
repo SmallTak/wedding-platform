@@ -13,7 +13,7 @@ import {
   UserRound,
   X,
 } from '@lucide/vue'
-import localHeroImage from '../assets/wedding-hero.png'
+import localHeroImage from '../assets/wedding-hero-opt.jpg'
 import { publicApi } from '../api/public'
 import brandMark from '../assets/brand/mark-dark.svg'
 import BrandLogo from '../components/BrandLogo.vue'
@@ -21,9 +21,7 @@ import FavoriteButton from '../components/FavoriteButton.vue'
 import { useCustomerFavoritesStore } from '../stores/customerFavorites'
 
 const menuOpen = ref(false)
-const heroImage = import.meta.env.PROD
-  ? '/api/public/media/assets/2026/10/ee772453-3c76-566a-4519-536076160cf1.png'
-  : localHeroImage
+const heroImage = localHeroImage
 const searchOpen = ref(false)
 const searchTrigger = ref(null)
 const menuTrigger = ref(null)

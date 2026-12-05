@@ -134,7 +134,7 @@ router.beforeEach(async (to) => {
     return '/'
   }
   if (to.meta.permission && !auth.hasPermission(to.meta.permission)) {
-    return '/'
+    return to.path === '/help' ? true : '/help'
   }
   return true
 })

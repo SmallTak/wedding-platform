@@ -12,7 +12,7 @@ import {
   UserRound,
 } from '@lucide/vue'
 import BrandLogo from '../../components/BrandLogo.vue'
-import localHeroImage from '../../assets/wedding-hero.jpg'
+import localHeroImage from '../../assets/wedding-hero-opt.jpg'
 import { useCustomerAuthStore } from '../../stores/customerAuth'
 
 const route = useRoute()
