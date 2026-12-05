@@ -305,6 +305,60 @@ class ShopFlowTests {
         assertNotEquals(categoryId, findProduct(productId).path("categoryId").asLong());
     }
 
+    @Test void verifyCodeGeneratedOnPaidAndRedeemOnlyOnce() throws Exception {
+        String buyerToken = "Bearer " + accountNode("13900000884", "CUSTOMER").path("accessToken").asText();
+        var body = new LinkedHashMap<String, Object>();
+        body.put("name", "核销测试商品");
+        body.put("price", 50);
+        body.put("stock", 3);
+        body.put("sortOrder", 1);
+        body.put("status", "ACTIVE");
+        body.put("imagePaths", List.of(image("99999999-9999-9999-9999-999999999999")));
+        var created = mapper.readTree(mvc.perform(post("/api/admin/shop/products").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long productId = created.path("id").asLong();
+
+        var order = mapper.readTree(mvc.perform(post("/api/customer/shop/orders").header("Authorization", buyerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("items", List.of(Map.of("productId", productId, "quantity", 1))))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long orderId = order.path("id").asLong();
+        // 未支付不生成核销码
+        assertTrue(order.path("verifyCode").isNull());
+
+        var paid = mapper.readTree(mvc.perform(post("/api/admin/shop/orders/" + orderId + "/mark-paid").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String code = paid.path("verifyCode").asText();
+        assertEquals(8, code.length());
+
+        // 按码查单：大小写不敏感
+        mvc.perform(get("/api/admin/shop/orders/verify/" + code.toLowerCase()).header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(orderId))
+                .andExpect(jsonPath("$.status").value("PAID"));
+        // 错码 404
+        mvc.perform(get("/api/admin/shop/orders/verify/ZZZZZZZZ").header("Authorization", adminToken))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("VERIFY_CODE_NOT_FOUND"));
+
+        // 确认核销：变已核销并记录时间与管理员
+        mvc.perform(post("/api/admin/shop/orders/verify").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("code", code))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REDEEMED"))
+                .andExpect(jsonPath("$.redeemedAt").isNotEmpty())
+                .andExpect(jsonPath("$.redeemedByName").isNotEmpty());
+        // 重复核销被拦
+        mvc.perform(post("/api/admin/shop/orders/verify").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("code", code))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFY_CODE_USED"));
+
+        // 买家侧详情能看到已核销状态
+        mvc.perform(get("/api/customer/shop/orders/" + orderId).header("Authorization", buyerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REDEEMED"))
+                .andExpect(jsonPath("$.verifyCode").value(code));
+    }
+
     @Test void birthdayBlessingNeedsTemplateAndWechatIdentity() throws Exception {
         var config = mapper.readTree(mvc.perform(get("/api/admin/customers/birthday-config").header("Authorization", adminToken))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());

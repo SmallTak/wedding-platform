@@ -9,7 +9,7 @@ const loading = ref(false)
 const error = ref('')
 const busy = ref(false)
 let orderId = ''
-const labels = { UNPAID: '待支付', PAID: '已支付', COMPLETED: '已完成', CANCELLED: '已取消' }
+const labels = { UNPAID: '待支付', PAID: '已支付·待核销', REDEEMED: '已核销', COMPLETED: '已完成', CANCELLED: '已取消' }
 
 /**
  * 加载订单详情：确保登录后先调 sync 主动同步支付状态（支付回调未到的兜底），sync 失败再退回普通 GET 查询。
@@ -83,6 +83,18 @@ function callPhone(phone) {
   uni.makePhoneCall({ phoneNumber: phone, fail: () => notify('暂时无法拨号') })
 }
 
+/**
+ * 复制核销码到剪贴板，成功 toast 提示；无码时不处理。
+ */
+function copyVerifyCode() {
+  if (!order.value?.verifyCode) return
+  uni.setClipboardData({
+    data: order.value.verifyCode,
+    success: () => uni.showToast({ title: '核销码已复制', icon: 'success' }),
+    fail: () => notify('复制失败，请长按核销码手动复制'),
+  })
+}
+
 onLoad((query) => { orderId = query.id || '' })
 onShow(load)
 </script>
@@ -125,7 +137,17 @@ onShow(load)
         <button class="primary pay-btn" :disabled="busy" :loading="busy" @tap="pay">立即支付 ¥{{ money(order.totalAmount) }}</button>
         <button class="secondary cancel-btn" :disabled="busy" @tap="cancel">取消订单</button>
       </template>
-      <text v-else-if="order.status === 'PAID' || order.status === 'COMPLETED'" class="muted">支付成功，赠送积分已到账，可在「会员积分」里查看。</text>
+      <view v-if="order.status === 'PAID' && order.verifyCode" class="panel verify-panel">
+        <text class="verify-title">线下核销码</text>
+        <text class="verify-code" :selectable="true">{{ order.verifyCode }}</text>
+        <text class="muted">到店出示核销码，店员核销后即可提货/享受服务。</text>
+        <button class="secondary verify-copy" @tap="copyVerifyCode">复制核销码</button>
+      </view>
+      <view v-else-if="order.status === 'REDEEMED'" class="panel verify-panel">
+        <text class="verify-title">已核销</text>
+        <text v-if="order.redeemedAt" class="muted">核销时间 {{ formatTime(order.redeemedAt) }}</text>
+      </view>
+      <text v-if="order.status === 'PAID' || order.status === 'REDEEMED' || order.status === 'COMPLETED'" class="muted">支付成功，赠送积分已到账，可在「会员积分」里查看。</text>
       <text v-else-if="order.status === 'CANCELLED'" class="muted">订单已取消。</text>
     </template>
   </view>
@@ -141,4 +163,8 @@ onShow(load)
 .phone { color: #294e43; }
 .pay-btn { margin-top: 32rpx; }
 .cancel-btn { margin-top: 16rpx; }
+.verify-panel { display: flex; flex-direction: column; align-items: center; gap: 12rpx; text-align: center; }
+.verify-title { font-size: 28rpx; color: #294e43; letter-spacing: 4rpx; }
+.verify-code { font-size: 64rpx; font-weight: 700; letter-spacing: 10rpx; color: #26221e; }
+.verify-copy { margin-top: 8rpx; }
 </style>

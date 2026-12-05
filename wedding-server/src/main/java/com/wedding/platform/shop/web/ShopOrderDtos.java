@@ -43,11 +43,24 @@ public final class ShopOrderDtos {
      * @param pointsAwarded 积分Awarded
      * @param notifyStatus 通知状态
      * @param createdAt 创建时间
+     * @param verifyCode 线下核销码（支付成功后生成，未支付为空）
+     * @param redeemedAt 核销时间（未核销为空）
+     * @param redeemedByName 核销管理员名称（未核销为空）
      */
     public record OrderResponse(
             Long id, String orderNo, Long userId, String customerName, String mobile, String contactPhone,
             List<ShopInquiryDtos.ItemSnapshot> items, BigDecimal totalAmount, int itemCount, String status,
-            String transactionId, Instant paidAt, int pointsAwarded, String notifyStatus, Instant createdAt
+            String transactionId, Instant paidAt, int pointsAwarded, String notifyStatus, Instant createdAt,
+            String verifyCode, Instant redeemedAt, String redeemedByName
+    ) {}
+
+    /**
+     * 核销码请求记录（后台按码查询/核销）。
+     *
+     * @param code 核销码
+     */
+    public record VerifyCodeRequest(
+            @jakarta.validation.constraints.NotBlank @Size(max = 16) String code
     ) {}
 
     /**

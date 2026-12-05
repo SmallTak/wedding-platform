@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.security.SecureRandom;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -209,9 +210,10 @@ public class ShopOrderService {
      * @param userId 用户ID
      * @return 订单响应列表
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ShopOrderDtos.OrderResponse> listMine(long userId) {
-        return orders.findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(userId).stream().map(this::present).toList();
+        return orders.findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(userId).stream()
+                .peek(this::ensureVerifyCode).map(this::present).toList();
     }
 
     /**
@@ -221,7 +223,7 @@ public class ShopOrderService {
      * @param id ID
      * @return 订单响应
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public ShopOrderDtos.OrderResponse detail(long requesterId, long id) {
         ShopOrder order = orders.findById(id)
                 .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
@@ -229,6 +231,7 @@ public class ShopOrderService {
         boolean owner = order.getUserId().equals(requesterId);
         boolean receiver = receivers.existsByUserId(requesterId);
         if (!owner && !receiver) throw missing("ORDER_NOT_FOUND", "订单不存在");
+        ensureVerifyCode(order);
         return present(order);
     }
 
@@ -261,6 +264,7 @@ public class ShopOrderService {
                 applyPayment(order, payment);
             }
         }
+        ensureVerifyCode(order);
         return present(order);
     }
 
@@ -324,9 +328,10 @@ public class ShopOrderService {
      *
      * @return 订单响应列表
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ShopOrderDtos.OrderResponse> listAll() {
-        return orders.findAllByDeletedFalseOrderByCreatedAtDesc().stream().map(this::present).toList();
+        return orders.findAllByDeletedFalseOrderByCreatedAtDesc().stream()
+                .peek(this::ensureVerifyCode).map(this::present).toList();
     }
 
     /**
@@ -338,7 +343,7 @@ public class ShopOrderService {
      * @param size 每页条数
      * @return 订单响应分页结果
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public PageResponse<ShopOrderDtos.OrderResponse> listPaged(String keyword, String status, int page, int size) {
         List<ShopOrderDtos.OrderResponse> filtered = listAll().stream()
                 .filter(order -> status == null || status.isBlank() || status.equals(order.status()))
@@ -383,6 +388,64 @@ public class ShopOrderService {
         return present(order);
     }
 
+    /** 后台按核销码查订单（核销前先核对商品、金额、买家与状态）。 */
+    @Transactional(readOnly = true)
+    public ShopOrderDtos.OrderResponse verifyLookup(String code) {
+        ShopOrder order = orders.findByVerifyCode(normalizeVerifyCode(code))
+                .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("VERIFY_CODE_NOT_FOUND", "核销码不存在，请核对后重试"));
+        return present(order);
+    }
+
+    /** 后台确认核销：已核销的码拦截重复核销，成功后订单变已核销并记录核销时间与管理员。 */
+    @Transactional
+    public ShopOrderDtos.OrderResponse redeem(long operatorId, String code, String ip) {
+        ShopOrder order = orders.lockByVerifyCode(normalizeVerifyCode(code))
+                .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                .orElseThrow(() -> missing("VERIFY_CODE_NOT_FOUND", "核销码不存在，请核对后重试"));
+        if (order.getStatus() == ShopOrder.Status.REDEEMED) {
+            throw conflict("VERIFY_CODE_USED", "该核销码已核销，不能重复核销");
+        }
+        if (order.getStatus() != ShopOrder.Status.PAID) {
+            throw invalid("VERIFY_ORDER_NOT_PAID", "这张订单当前状态不能核销");
+        }
+        order.setStatus(ShopOrder.Status.REDEEMED);
+        order.setRedeemedAt(Instant.now());
+        order.setRedeemedBy(operatorId);
+        order.setUpdatedBy(operatorId);
+        orders.saveAndFlush(order);
+        audit.record(operatorId, "ADMIN", "SHOP", "REDEEM_ORDER", "SHOP_ORDER", order.getId(), order.getOrderNo(), ip);
+        return present(order);
+    }
+
+    /** 已支付订单确保有核销码（支付确认时生成；历史已支付订单在读取时兜底补生成），幂等不重复生成。 */
+    private void ensureVerifyCode(ShopOrder order) {
+        if (order.getStatus() == ShopOrder.Status.PAID && !StringUtils.hasText(order.getVerifyCode())) {
+            order.setVerifyCode(generateVerifyCode());
+        }
+    }
+
+    /** 生成 8 位核销码：大写字母+数字（去掉易混淆的 0/O/1/I/L），安全随机、库内唯一。 */
+    private String generateVerifyCode() {
+        String alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+        SecureRandom random = new SecureRandom();
+        for (int attempt = 0; attempt < 16; attempt++) {
+            StringBuilder value = new StringBuilder(8);
+            for (int i = 0; i < 8; i++) value.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            String candidate = value.toString();
+            if (!orders.existsByVerifyCode(candidate)) return candidate;
+        }
+        throw conflict("CODE_EXHAUSTED", "暂时无法生成核销码，请重试");
+    }
+
+    /** 核销码入参规范化：去空格、转大写，空码直接报不存在。 */
+    private String normalizeVerifyCode(String code) {
+        if (!StringUtils.hasText(code)) {
+            throw missing("VERIFY_CODE_NOT_FOUND", "核销码不存在，请核对后重试");
+        }
+        return code.trim().toUpperCase();
+    }
+
     private void applyPayment(ShopOrder order, PaymentGateway.Payment payment) {
         if (!Objects.equals(order.getOrderNo(), payment.orderNo())
                 || amountFen(order) != payment.amountFen()
@@ -409,6 +472,7 @@ public class ShopOrderService {
         order.setTransactionId(transactionId);
         order.setPaidAt(paidAt);
         order.setStatus(ShopOrder.Status.PAID);
+        ensureVerifyCode(order);
         deductStock(order);
         awardPoints(order);
         audit.record(null, "SYSTEM", "SHOP", "ORDER_PAID", "SHOP_ORDER", order.getId(), order.getOrderNo(), null);
@@ -549,13 +613,21 @@ public class ShopOrderService {
         CustomerProfile profile = profiles.findById(order.getUserId()).orElse(null);
         String mobile = user == null || user.getMobile() == null ? "" : user.getMobile();
         String contactPhone = profile == null || profile.getContactPhone() == null ? "" : profile.getContactPhone();
+        String redeemedByName = null;
+        if (order.getRedeemedBy() != null) {
+            SystemUser operator = users.findById(order.getRedeemedBy()).orElse(null);
+            redeemedByName = operator == null ? "管理员"
+                    : (StringUtils.hasText(operator.getDisplayName()) ? operator.getDisplayName().trim()
+                    : (StringUtils.hasText(operator.getMobile()) ? operator.getMobile() : "管理员"));
+        }
         return new ShopOrderDtos.OrderResponse(
                 order.getId(), order.getOrderNo(), order.getUserId(),
                 customerName(order.getUserId(), user), mobile, contactPhone,
                 readItems(order.getItemsJson()), order.getTotalAmount(), order.getItemCount(),
                 order.getStatus().name(), order.getTransactionId(), order.getPaidAt(),
                 order.getPointsAwarded() == null ? 0 : order.getPointsAwarded(),
-                order.getNotifyStatus().name(), order.getCreatedAt());
+                order.getNotifyStatus().name(), order.getCreatedAt(),
+                order.getVerifyCode(), order.getRedeemedAt(), redeemedByName);
     }
 
     private String customerName(long userId, SystemUser user) {

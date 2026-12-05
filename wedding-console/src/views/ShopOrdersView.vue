@@ -16,8 +16,12 @@ const page = ref(1)
 const pageSize = ref(20)
 const detail = ref(null)
 const detailVisible = ref(false)
+const verifyCodeInput = ref('')
+const verifyTarget = ref(null)
+const verifyVisible = ref(false)
+const verifyBusy = ref(false)
 
-const statusLabels = { UNPAID: '待支付', PAID: '已支付', COMPLETED: '已完成', CANCELLED: '已取消' }
+const statusLabels = { UNPAID: '待支付', PAID: '已支付·待核销', REDEEMED: '已核销', COMPLETED: '已完成', CANCELLED: '已取消' }
 const notifyLabels = { SKIPPED: '未通知', SENT: '已通知', FAILED: '通知失败' }
 
 let searchTimer = null
@@ -110,9 +114,68 @@ function openDetail(item) {
  * @returns {Array} 可选状态数组
  */
 function statusOptions(item) {
-  if (item.status === 'PAID') return ['PAID', 'COMPLETED', 'CANCELLED']
+  if (item.status === 'PAID') return ['PAID', 'CANCELLED']
   if (item.status === 'UNPAID') return ['UNPAID', 'CANCELLED']
   return [item.status]
+}
+
+/**
+ * 按输入的核销码查订单，查到后打开核销抽屉核对信息；查不到提示核销码不存在。
+ * @returns {Promise<void>}
+ */
+async function lookupVerify() {
+  const code = verifyCodeInput.value.trim().toUpperCase()
+  if (!code) {
+    ElMessage.warning('请输入核销码')
+    return
+  }
+  verifyBusy.value = true
+  try {
+    const { data } = await shopApi.verifyOrder(code)
+    verifyTarget.value = data
+    verifyVisible.value = true
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '核销码查询失败'))
+  } finally {
+    verifyBusy.value = false
+  }
+}
+
+/**
+ * 确认核销当前查到的订单：二次确认后调核销接口，成功就地替换列表并关闭抽屉；已核销的码服务端会拦截。
+ * @returns {Promise<void>}
+ */
+async function confirmRedeem() {
+  if (!verifyTarget.value || verifyTarget.value.status !== 'PAID') return
+  try {
+    await ElMessageBox.confirm(`确认核销订单 ${verifyTarget.value.orderNo}（${verifyTarget.value.customerName}，¥${Number(verifyTarget.value.totalAmount || 0).toFixed(2)}）？核销后不能重复核销。`, '确认核销', { type: 'warning' })
+  } catch {
+    return
+  }
+  verifyBusy.value = true
+  try {
+    const result = await shopApi.redeemOrder(verifyTarget.value.verifyCode)
+    replaceOrder(result.data)
+    verifyTarget.value = result.data
+    ElMessage.success('核销成功')
+    verifyCodeInput.value = ''
+    verifyVisible.value = false
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '核销失败'))
+  } finally {
+    verifyBusy.value = false
+  }
+}
+
+/**
+ * 列表核销列文案：已支付显示核销码，已核销显示核销时间，其余显示 —。
+ * @param {Object} item 订单对象
+ * @returns {string} 核销列文案
+ */
+function verifyText(item) {
+  if (item.status === 'REDEEMED') return `已核销 ${item.redeemedAt ? formatDateTime(item.redeemedAt) : ''}`.trim()
+  if (item.status === 'PAID') return item.verifyCode || '待生成'
+  return '—'
 }
 
 /**
@@ -173,6 +236,15 @@ function replaceOrder(updated) {
         <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 130px" @change="onStatusChange">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
+        <el-input
+          v-model="verifyCodeInput"
+          placeholder="输入核销码"
+          clearable
+          style="width: 150px"
+          aria-label="核销码"
+          @keyup.enter="lookupVerify"
+        />
+        <el-button type="primary" :loading="verifyBusy" @click="lookupVerify">查询核销</el-button>
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" @click="load"><RefreshCw :size="17" /></button>
         </div>
@@ -180,7 +252,7 @@ function replaceOrder(updated) {
 
       <div class="management-table order-management-table" role="table" aria-label="甄选订单">
         <div class="management-row management-table-head" role="row">
-          <span>订单</span><span>客户</span><span>电话</span><span>商品</span><span>总金额</span><span>赠送积分</span><span>支付时间</span><span>状态</span><span>操作</span>
+          <span>订单</span><span>客户</span><span>电话</span><span>商品</span><span>总金额</span><span>赠送积分</span><span>支付时间</span><span>状态</span><span>核销</span><span>操作</span>
         </div>
         <article v-for="item in orders" :key="item.id" class="management-row" role="row">
           <div class="primary-cell" data-label="订单">
@@ -198,6 +270,7 @@ function replaceOrder(updated) {
               <el-option v-for="value in statusOptions(item)" :key="value" :label="statusLabels[value] || value" :value="value" />
             </el-select>
           </span>
+          <span data-label="核销">{{ verifyText(item) }}</span>
           <span data-label="操作" class="row-actions">
             <button class="link-command" type="button" @click="openDetail(item)">详情</button>
             <button v-if="item.status === 'UNPAID'" class="link-command" type="button" @click="markPaid(item)">确认收款</button>
@@ -230,6 +303,9 @@ function replaceOrder(updated) {
           <div><span>状态</span><strong>{{ statusLabels[detail.status] || detail.status }}</strong></div>
           <div v-if="detail.paidAt"><span>支付时间</span><strong>{{ formatDateTime(detail.paidAt) }}</strong></div>
           <div v-if="detail.transactionId"><span>交易号</span><strong>{{ detail.transactionId }}</strong></div>
+          <div v-if="detail.verifyCode"><span>核销码</span><strong>{{ detail.verifyCode }}</strong></div>
+          <div v-if="detail.redeemedAt"><span>核销时间</span><strong>{{ formatDateTime(detail.redeemedAt) }}</strong></div>
+          <div v-if="detail.redeemedByName"><span>核销人</span><strong>{{ detail.redeemedByName }}</strong></div>
           <div><span>赠送积分</span><strong>{{ detail.pointsAwarded || 0 }}</strong></div>
           <div><span>微信通知</span><strong>{{ notifyLabels[detail.notifyStatus] || detail.notifyStatus }}</strong></div>
         </div>
@@ -245,14 +321,42 @@ function replaceOrder(updated) {
         <p class="detail-total">共 {{ detail.itemCount }} 件 · ¥{{ Number(detail.totalAmount || 0).toFixed(2) }}</p>
       </template>
     </el-drawer>
+
+    <el-drawer v-model="verifyVisible" title="订单核销" size="min(640px, 94vw)" class="form-drawer">
+      <template v-if="verifyTarget">
+        <div class="detail-lines">
+          <div><span>核销码</span><strong>{{ verifyTarget.verifyCode }}</strong></div>
+          <div><span>订单号</span><strong>{{ verifyTarget.orderNo }}</strong></div>
+          <div><span>客户</span><strong>{{ verifyTarget.customerName }}</strong></div>
+          <div><span>联系电话</span><strong>{{ phoneOf(verifyTarget) }}</strong></div>
+          <div><span>状态</span><strong>{{ statusLabels[verifyTarget.status] || verifyTarget.status }}</strong></div>
+          <div v-if="verifyTarget.paidAt"><span>支付时间</span><strong>{{ formatDateTime(verifyTarget.paidAt) }}</strong></div>
+          <div v-if="verifyTarget.redeemedAt"><span>核销时间</span><strong>{{ formatDateTime(verifyTarget.redeemedAt) }}</strong></div>
+          <div v-if="verifyTarget.redeemedByName"><span>核销人</span><strong>{{ verifyTarget.redeemedByName }}</strong></div>
+        </div>
+        <div class="detail-items">
+          <div v-for="entry in verifyTarget.items" :key="entry.productId" class="detail-item">
+            <img v-if="entry.imagePath" :src="entry.imagePath" alt="" class="detail-thumb" loading="lazy" />
+            <div class="detail-item-copy">
+              <strong>{{ entry.productName }}</strong>
+              <small>¥{{ Number(entry.price || 0).toFixed(2) }} × {{ entry.quantity }} · 小计 ¥{{ Number(entry.subtotal || 0).toFixed(2) }}</small>
+            </div>
+          </div>
+        </div>
+        <p class="detail-total">共 {{ verifyTarget.itemCount }} 件 · ¥{{ Number(verifyTarget.totalAmount || 0).toFixed(2) }}</p>
+        <el-button v-if="verifyTarget.status === 'PAID'" type="primary" :loading="verifyBusy" @click="confirmRedeem">确认核销</el-button>
+        <el-alert v-else-if="verifyTarget.status === 'REDEEMED'" title="该订单已核销，不能重复核销" type="warning" :closable="false" show-icon />
+        <el-alert v-else title="这张订单当前状态不能核销" type="error" :closable="false" show-icon />
+      </template>
+    </el-drawer>
   </main>
 </template>
 
 <style scoped>
 .order-management-table .management-row {
-  min-width: 1160px;
+  min-width: 1300px;
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(84px, 0.7fr) 112px minmax(150px, 1.4fr) 104px 76px 140px 110px 158px;
+  grid-template-columns: minmax(140px, 1fr) minmax(84px, 0.7fr) 112px minmax(150px, 1.4fr) 104px 76px 140px 110px 130px 158px;
   gap: 12px;
 }
 .items-cell { overflow-wrap: anywhere; }

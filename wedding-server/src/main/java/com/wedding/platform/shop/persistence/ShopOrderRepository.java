@@ -56,6 +56,32 @@ public interface ShopOrderRepository extends JpaRepository<ShopOrder, Long> {
     List<ShopOrder> findAllByDeletedFalseOrderByCreatedAtDesc();
 
     /**
+     * 按核销码判断是否存在商城订单。
+     *
+     * @param verifyCode 核销码
+     * @return 是否存在
+     */
+    boolean existsByVerifyCode(String verifyCode);
+
+    /**
+     * 按核销码查询商城订单。
+     *
+     * @param verifyCode 核销码
+     * @return 商城订单（可能为空）
+     */
+    Optional<ShopOrder> findByVerifyCode(String verifyCode);
+
+    /**
+     * 按核销码加锁查询商城订单（核销时防并发重复核销）。
+     *
+     * @param verifyCode 核销码
+     * @return 商城订单（可能为空）
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from ShopOrder o where o.verifyCode = :verifyCode")
+    Optional<ShopOrder> lockByVerifyCode(@Param("verifyCode") String verifyCode);
+
+    /**
      * 按用户ID和已删除False订单按已创建时间Desc查询查询全部。
      *
      * @param userId 用户ID

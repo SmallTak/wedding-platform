@@ -21,8 +21,8 @@ import java.time.Instant;
 @Table(name = "shop_order")
 public class ShopOrder extends BaseBusinessEntity {
 
-    /** 状态枚举。 */
-    public enum Status { UNPAID, PAID, COMPLETED, CANCELLED }
+    /** 状态枚举：待支付 → 已支付（待核销）→ 已核销；COMPLETED 为历史已完成状态保留。 */
+    public enum Status { UNPAID, PAID, REDEEMED, COMPLETED, CANCELLED }
 
     /** 通知状态枚举。 */
     public enum NotifyStatus { SKIPPED, SENT, FAILED }
@@ -64,4 +64,16 @@ public class ShopOrder extends BaseBusinessEntity {
 
     @Column(name = "stock_deducted_at")
     private Instant stockDeductedAt;
+
+    /** 线下核销码：支付成功后生成，唯一且不可猜，未支付为 null。 */
+    @Column(name = "verify_code", unique = true, length = 16)
+    private String verifyCode;
+
+    /** 核销时间，未核销为 null。 */
+    @Column(name = "redeemed_at")
+    private Instant redeemedAt;
+
+    /** 核销管理员用户ID，未核销为 null。 */
+    @Column(name = "redeemed_by")
+    private Long redeemedBy;
 }

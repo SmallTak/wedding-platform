@@ -93,6 +93,34 @@ public class AdminShopOrderController {
     }
 
     /**
+     * 按核销码查询订单（核销前核对商品、金额、买家与状态）。
+     *
+     * @param code 核销码
+     * @return 订单响应
+     */
+    @GetMapping("/api/admin/shop/orders/verify/{code}")
+    public ShopOrderDtos.OrderResponse verifyLookup(@PathVariable String code) {
+        return orders.verifyLookup(code);
+    }
+
+    /**
+     * 确认核销：订单变已核销并记录核销时间与管理员，已核销的码拦截重复核销。
+     *
+     * @param jwt 登录用户 JWT
+     * @param request 核销码请求参数
+     * @param servletRequest servlet请求
+     * @return 订单响应
+     */
+    @PostMapping("/api/admin/shop/orders/verify")
+    public ShopOrderDtos.OrderResponse redeem(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ShopOrderDtos.VerifyCodeRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return orders.redeem(userId(jwt), request.code(), clientIp(servletRequest));
+    }
+
+    /**
      * 支付配置。
      *
      * @return 支付配置响应

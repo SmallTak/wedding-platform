@@ -460,6 +460,22 @@ export const shopApi = {
     return http.post(`/admin/shop/orders/${id}/mark-paid`)
   },
   /**
+   * 按核销码查询订单（核销前核对商品、金额、买家与状态）。
+   * @param {string} code 核销码
+   * @returns {Promise} axios 请求 Promise，成功时 data 为订单
+   */
+  verifyOrder(code) {
+    return http.get(`/admin/shop/orders/verify/${encodeURIComponent(code)}`)
+  },
+  /**
+   * 确认核销：订单变已核销，已核销的码服务端拦截重复核销。
+   * @param {string} code 核销码
+   * @returns {Promise} axios 请求 Promise，成功时 data 为更新后的订单
+   */
+  redeemOrder(code) {
+    return http.post('/admin/shop/orders/verify', { code })
+  },
+  /**
    * 拉取微信支付商户配置（敏感字段由服务端脱敏/不展示）。
    * @returns {Promise} axios 请求 Promise
    */
