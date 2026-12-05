@@ -1,5 +1,7 @@
 package com.wedding.platform.shop.web;
 
+import com.wedding.platform.shop.persistence.ShopProduct;
+import com.wedding.platform.shop.persistence.ShopProductRepository;
 import com.wedding.platform.system.account.persistence.entity.CustomerProfile;
 import com.wedding.platform.system.account.persistence.entity.SystemUser;
 import com.wedding.platform.system.account.persistence.repository.CustomerProfileRepository;
@@ -36,6 +38,7 @@ class ShopFlowTests {
     @Autowired SystemUserRepository users;
     @Autowired CustomerProfileRepository profiles;
     @Autowired SystemRoleRepository roles;
+    @Autowired ShopProductRepository shopProducts;
     @Autowired PasswordEncoder passwords;
     String adminToken;
     String customerToken;
@@ -100,6 +103,58 @@ class ShopFlowTests {
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("productId", product.path("id").asLong()))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_UNAVAILABLE"));
         mvc.perform(get("/api/admin/shop/products").header("Authorization", customerToken)).andExpect(status().isForbidden());
+    }
+
+    @Test void productRequiresMainImageOnSaveAndPublish() throws Exception {
+        // 无主图新建被拦
+        mvc.perform(post("/api/admin/shop/products").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("name", "无图商品", "price", 10, "stock", 1, "sortOrder", 1, "status", "ACTIVE"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_IMAGE_REQUIRED"));
+
+        // 有主图可建；编辑时删光主图被拦
+        var created = createProduct("有图商品", 10, 1);
+        long id = created.path("id").asLong();
+        var cleared = new LinkedHashMap<String, Object>();
+        cleared.put("name", "有图商品");
+        cleared.put("price", 10);
+        cleared.put("stock", 1);
+        cleared.put("sortOrder", 1);
+        cleared.put("status", "ACTIVE");
+        cleared.put("imagePaths", List.of());
+        cleared.put("version", created.path("version").asLong());
+        mvc.perform(put("/api/admin/shop/products/" + id).header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(cleared)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_IMAGE_REQUIRED"));
+
+        // 存量无图商品：编辑保存被拦、上架被拦、下架放行
+        var legacy = new ShopProduct();
+        legacy.setName("存量无图商品");
+        legacy.setPrice(new java.math.BigDecimal("10"));
+        legacy.setStock(1);
+        legacy.setStatus("DISABLED");
+        legacy.setSortOrder(1);
+        legacy.setCreatedBy(1L);
+        legacy.setUpdatedBy(1L);
+        legacy = shopProducts.saveAndFlush(legacy);
+        var editLegacy = new LinkedHashMap<String, Object>();
+        editLegacy.put("name", "存量无图商品");
+        editLegacy.put("price", 10);
+        editLegacy.put("stock", 1);
+        editLegacy.put("sortOrder", 1);
+        editLegacy.put("status", "DISABLED");
+        editLegacy.put("version", legacy.getVersion());
+        mvc.perform(put("/api/admin/shop/products/" + legacy.getId()).header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(editLegacy)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_IMAGE_REQUIRED"));
+        mvc.perform(put("/api/admin/shop/products/" + legacy.getId() + "/status").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("status", "ACTIVE", "version", legacy.getVersion()))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PRODUCT_IMAGE_REQUIRED"));
+        mvc.perform(put("/api/admin/shop/products/" + legacy.getId() + "/status").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("status", "DISABLED", "version", legacy.getVersion()))))
+                .andExpect(status().isOk());
     }
 
     @Test void productDetailShowsGalleryAndTextUntilItIsDisabled() throws Exception {
@@ -180,6 +235,7 @@ class ShopFlowTests {
         body.put("stock", 8);
         body.put("sortOrder", 1);
         body.put("status", "ACTIVE");
+        body.put("imagePaths", List.of(image("88888888-8888-8888-8888-888888888888")));
         body.put("variants", List.of(
                 Map.of("name", "自然色 N21 35g", "price", 119, "stock", 5, "sortOrder", 0, "status", "ACTIVE", "imagePath", "/api/public/media/assets/test/n21.jpg"),
                 Map.of("name", "象牙白 N13 35g", "price", 129, "stock", 3, "sortOrder", 1, "status", "ACTIVE")));
@@ -328,7 +384,8 @@ class ShopFlowTests {
     private JsonNode createProduct(String name, int price, int stock) throws Exception {
         return mapper.readTree(mvc.perform(post("/api/admin/shop/products").header("Authorization", adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(Map.of("name", name, "price", price, "stock", stock, "sortOrder", 1, "status", "ACTIVE"))))
+                .content(mapper.writeValueAsString(Map.of("name", name, "price", price, "stock", stock, "sortOrder", 1, "status", "ACTIVE",
+                        "imagePaths", List.of(image("99999999-9999-9999-9999-999999999999"))))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
     }
 

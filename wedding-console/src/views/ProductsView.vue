@@ -318,6 +318,10 @@ async function saveProduct() {
     ElMessage.warning('请填写商品名称')
     return
   }
+  if (!form.imagePaths.length) {
+    ElMessage.warning('请上传至少一张商品主图')
+    return
+  }
   const variants = form.variants
     .filter((variant) => variant.name.trim())
     .map((variant, index) => ({

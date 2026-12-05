@@ -142,6 +142,7 @@ const errorMessages = {
   PHOTO_NOT_FOUND: '图片不存在或已删除',
   PHOTO_REVIEW_REVISION_MISSING: '图片审核版本缺失，请刷新后重试',
   PRODUCT_IMAGE_INVALID: '商品图片不正确',
+  PRODUCT_IMAGE_REQUIRED: '商品必须上传至少一张主图',
   PRODUCT_IMAGE_STORE_FAILED: '商品图片保存失败，请重试',
   PRODUCT_IMAGE_TOO_LARGE: '商品图片过大',
   PROFESSIONAL_ROLE_INVALID: '职业角色不正确',

@@ -194,6 +194,7 @@ public class ShopService {
         product.setCreatedBy(operatorId);
         product.setUpdatedBy(operatorId);
         List<String> paths = normalizeImages(request, true);
+        requireMainImage(product, paths);
         List<String> detailPaths = normalizeDetailImages(request, true);
         product.setImagePath(paths.isEmpty() ? null : paths.get(0));
         product = products.saveAndFlush(product);
@@ -213,6 +214,7 @@ public class ShopService {
         apply(product, request);
         product.setUpdatedBy(operatorId);
         List<String> paths = normalizeImages(request, false);
+        requireMainImage(product, paths);
         List<String> detailPaths = normalizeDetailImages(request, false);
         if (paths != null) product.setImagePath(paths.isEmpty() ? null : paths.get(0));
         product = products.saveAndFlush(product);
@@ -244,6 +246,7 @@ public class ShopService {
         if (request.version() != null && !request.version().equals(product.getVersion())) {
             throw conflict("PRODUCT_VERSION_CONFLICT", "商品已被其他人修改，请刷新后再保存");
         }
+        if ("ACTIVE".equals(request.status())) requireMainImage(product, null);
         product.setStatus(request.status());
         product.setUpdatedBy(operatorId);
         product = products.saveAndFlush(product);
@@ -560,6 +563,17 @@ public class ShopService {
             throw invalid("PRODUCT_IMAGE_INVALID", "商品图片最多 8 张");
         }
         return paths;
+    }
+
+    private void requireMainImage(ShopProduct product, List<String> mainPaths) {
+        if (mainPaths != null) {
+            if (mainPaths.isEmpty()) throw invalid("PRODUCT_IMAGE_REQUIRED", "商品必须上传至少一张主图");
+            return;
+        }
+        if (StringUtils.hasText(product.getImagePath())) return;
+        boolean hasMain = product.getId() != null && images.findAllByProductIdOrderBySortOrderAscIdAsc(product.getId()).stream()
+                .anyMatch(image -> !"DETAIL".equals(image.getImageType()));
+        if (!hasMain) throw invalid("PRODUCT_IMAGE_REQUIRED", "商品必须上传至少一张主图");
     }
 
     private void replaceImages(ShopProduct product, List<String> mainPaths, List<String> detailPaths) {
