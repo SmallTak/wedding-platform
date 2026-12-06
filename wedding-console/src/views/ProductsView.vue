@@ -894,4 +894,34 @@ function redemptionActions(order) {
 .variant-image-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .variant-image-clear { border: 0; background: transparent; color: #9b3b45; cursor: pointer; padding: 4px 2px; font-size: 12px; white-space: nowrap; }
 .variant-image-clear:hover { text-decoration: underline; }
+
+/* 操作列固定在最右侧：行改为 flex，操作列 sticky 右固定，横滚时始终可见 */
+.shop-management-table .management-row,
+.category-management-table .management-row { display: flex; }
+.shop-management-table .management-row > *,
+.category-management-table .management-row > * { min-width: 0; }
+/* 商品/兑换单：首列/第二列/第三列/第四列/状态/操作 */
+.shop-management-table .management-row > :nth-child(1) { flex: 1.5 1 180px; }
+.shop-management-table .management-row > :nth-child(2) { flex: 0.6 1 80px; }
+.shop-management-table .management-row > :nth-child(3) { flex: 0 0 72px; }
+.shop-management-table .management-row > :nth-child(4) { flex: 0 0 90px; }
+.shop-management-table .management-row > :nth-child(5) { flex: 0 0 80px; }
+.shop-management-table .management-row > :nth-child(6) { flex: 0 0 150px; }
+/* 商品分类：分类/商品数/排序/状态/操作 */
+.category-management-table .management-row > :nth-child(1) { flex: 1.4 1 160px; }
+.category-management-table .management-row > :nth-child(2) { flex: 0 0 90px; }
+.category-management-table .management-row > :nth-child(3) { flex: 0 0 90px; }
+.category-management-table .management-row > :nth-child(4) { flex: 0 0 90px; }
+.category-management-table .management-row > :nth-child(5) { flex: 0 0 150px; }
+.shop-management-table .management-row > :last-child,
+.category-management-table .management-row > :last-child {
+  position: sticky; right: 0; z-index: 6; align-self: stretch; align-items: center;
+  background: var(--surface, #fff); box-shadow: -12px 0 12px -12px rgba(38, 34, 30, 0.18);
+}
+@media (max-width: 1100px) {
+  .shop-management-table .management-row,
+  .category-management-table .management-row { display: grid; }
+  .shop-management-table .management-row > :last-child,
+  .category-management-table .management-row > :last-child { position: static; align-self: auto; background: transparent; box-shadow: none; }
+}
 </style>

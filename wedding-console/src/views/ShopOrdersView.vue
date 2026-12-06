@@ -385,4 +385,27 @@ function replaceOrder(updated) {
 .detail-item-copy { display: flex; flex-direction: column; }
 .detail-item-copy small { color: #817d70; }
 .detail-total { margin-top: 14px; color: #294e43; }
+
+/* 操作列固定在最右侧：行改为 flex，操作列 sticky 右固定，横滚时始终可见 */
+.order-management-table .management-row { display: flex; }
+.order-management-table .management-row > * { min-width: 0; }
+/* 甄选订单：订单/客户/电话/商品/总金额/赠送积分/支付时间/状态/核销/操作 */
+.order-management-table .management-row > :nth-child(1) { flex: 1 1 140px; }
+.order-management-table .management-row > :nth-child(2) { flex: 0.7 1 84px; }
+.order-management-table .management-row > :nth-child(3) { flex: 0 0 112px; }
+.order-management-table .management-row > :nth-child(4) { flex: 1.4 1 150px; }
+.order-management-table .management-row > :nth-child(5) { flex: 0 0 104px; }
+.order-management-table .management-row > :nth-child(6) { flex: 0 0 76px; }
+.order-management-table .management-row > :nth-child(7) { flex: 0 0 140px; }
+.order-management-table .management-row > :nth-child(8) { flex: 0 0 110px; }
+.order-management-table .management-row > :nth-child(9) { flex: 0 0 130px; }
+.order-management-table .management-row > :nth-child(10) { flex: 0 0 158px; }
+.order-management-table .management-row > :last-child {
+  position: sticky; right: 0; z-index: 6; align-self: stretch;
+  background: var(--surface, #fff); box-shadow: -12px 0 12px -12px rgba(38, 34, 30, 0.18);
+}
+@media (max-width: 1100px) {
+  .order-management-table .management-row { display: grid; }
+  .order-management-table .management-row > :last-child { position: static; align-self: auto; background: transparent; box-shadow: none; }
+}
 </style>

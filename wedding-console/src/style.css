@@ -5817,3 +5817,122 @@ article.creator-row {
   color: var(--muted, #8a8f88);
   font-size: 13px;
 }
+
+/* 列表操作列固定在最右侧：行改为 flex，操作列 sticky 右固定，横滚时始终可见（等效 el-table fixed=right） */
+.collection-management-table .management-row,
+.config-management-table .management-row,
+.review-management-table .management-row,
+.feedback-management-table .management-row,
+.customer-account-table .management-row,
+.creator-table .creator-row {
+  display: flex;
+}
+
+.collection-management-table .management-row > *,
+.config-management-table .management-row > *,
+.review-management-table .management-row > *,
+.feedback-management-table .management-row > *,
+.customer-account-table .management-row > *,
+.creator-table .creator-row > * {
+  min-width: 0;
+}
+
+/* 作品集：作品集/作品分类/共同创作者/收藏/审核/发布/操作 */
+.collection-management-table .management-row > :nth-child(1) { flex: 1.5 1 200px; }
+.collection-management-table .management-row > :nth-child(2) { flex: 0.8 1 110px; }
+.collection-management-table .management-row > :nth-child(3) { flex: 0.8 1 100px; }
+.collection-management-table .management-row > :nth-child(4) { flex: 0 0 64px; }
+.collection-management-table .management-row > :nth-child(5) { flex: 0 0 72px; }
+.collection-management-table .management-row > :nth-child(6) { flex: 0 0 72px; }
+.collection-management-table .management-row > :nth-child(7) { flex: 0 0 168px; }
+
+/* 内容配置：名称/说明/排序/状态/最后更新/操作 */
+.config-management-table .management-row > :nth-child(1) { flex: 1 1 180px; }
+.config-management-table .management-row > :nth-child(2) { flex: 1.4 1 180px; }
+.config-management-table .management-row > :nth-child(3) { flex: 0 0 60px; }
+.config-management-table .management-row > :nth-child(4) { flex: 0 0 70px; }
+.config-management-table .management-row > :nth-child(5) { flex: 0 0 130px; }
+.config-management-table .management-row > :nth-child(6) { flex: 0 0 168px; }
+
+/* 审核中心：作品集/字段状态/图片状态/提交时间/审核/发布/操作 */
+.review-management-table .management-row > :nth-child(1) { flex: 1.35 1 210px; }
+.review-management-table .management-row > :nth-child(2) { flex: 0.8 1 120px; }
+.review-management-table .management-row > :nth-child(3) { flex: 1 1 140px; }
+.review-management-table .management-row > :nth-child(4) { flex: 0 0 116px; }
+.review-management-table .management-row > :nth-child(5) { flex: 0 0 80px; }
+.review-management-table .management-row > :nth-child(6) { flex: 0 0 80px; }
+.review-management-table .management-row > :nth-child(7) { flex: 0 0 80px; }
+
+/* 客户评价：评价/作品集与创作者/星级/审核/公开/回复/操作 */
+.feedback-management-table .management-row > :nth-child(1) { flex: 1.6 1 220px; }
+.feedback-management-table .management-row > :nth-child(2) { flex: 1 1 140px; }
+.feedback-management-table .management-row > :nth-child(3) { flex: 0 0 80px; }
+.feedback-management-table .management-row > :nth-child(4) { flex: 0 0 66px; }
+.feedback-management-table .management-row > :nth-child(5) { flex: 0 0 66px; }
+.feedback-management-table .management-row > :nth-child(6) { flex: 1 1 130px; }
+.feedback-management-table .management-row > :nth-child(7) { flex: 0 0 168px; }
+
+/* 客户账号：客户/账号状态/密码状态/出生日期/最近登录/注册时间/操作 */
+.customer-account-table .management-row > :nth-child(1) { flex: 1.2 1 190px; }
+.customer-account-table .management-row > :nth-child(2) { flex: 0 0 80px; }
+.customer-account-table .management-row > :nth-child(3) { flex: 0 0 84px; }
+.customer-account-table .management-row > :nth-child(4) { flex: 0 0 110px; }
+.customer-account-table .management-row > :nth-child(5) { flex: 0.9 1 145px; }
+.customer-account-table .management-row > :nth-child(6) { flex: 0 0 100px; }
+.customer-account-table .management-row > :nth-child(7) { flex: 0 0 180px; }
+
+/* 创作者：创作者/职业角色/首次登录/状态/开通时间/操作 */
+.creator-table .creator-row > :nth-child(1) { flex: 1.5 1 160px; }
+.creator-table .creator-row > :nth-child(2) { flex: 1.1 1 110px; }
+.creator-table .creator-row > :nth-child(3) { flex: 0 0 84px; }
+.creator-table .creator-row > :nth-child(4) { flex: 0 0 70px; }
+.creator-table .creator-row > :nth-child(5) { flex: 0 0 92px; }
+.creator-table .creator-row > :nth-child(6) { flex: 0 0 168px; }
+
+/* 操作列（最后一列）sticky 固定在最右侧，横滚时始终可见 */
+.collection-management-table .management-row > :last-child,
+.config-management-table .management-row > :last-child,
+.review-management-table .management-row > :last-child,
+.feedback-management-table .management-row > :last-child,
+.customer-account-table .management-row > :last-child,
+.creator-table .creator-row > :last-child {
+  position: sticky;
+  right: 0;
+  z-index: 6;
+  align-self: stretch;
+  align-items: center;
+  background: var(--surface);
+  box-shadow: -12px 0 12px -12px rgba(38, 34, 30, 0.18);
+}
+
+/* 表头操作列同样固定在最右侧 */
+.management-table-head > :last-child,
+.creator-table-head > :last-child {
+  display: flex;
+  align-items: center;
+  z-index: 25;
+}
+
+/* 平板/手机卡片布局恢复 grid，取消操作列固定 */
+@media (max-width: 1100px) {
+  .collection-management-table .management-row,
+  .config-management-table .management-row,
+  .review-management-table .management-row,
+  .feedback-management-table .management-row,
+  .customer-account-table .management-row,
+  .creator-table .creator-row {
+    display: grid;
+  }
+
+  .collection-management-table .management-row > :last-child,
+  .config-management-table .management-row > :last-child,
+  .review-management-table .management-row > :last-child,
+  .feedback-management-table .management-row > :last-child,
+  .customer-account-table .management-row > :last-child,
+  .creator-table .creator-row > :last-child {
+    position: static;
+    align-self: auto;
+    background: transparent;
+    box-shadow: none;
+  }
+}
