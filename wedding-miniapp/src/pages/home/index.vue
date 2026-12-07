@@ -208,8 +208,8 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root{min-height:100vh}
-.home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
-.brandbar{padding:calc(32rpx + env(safe-area-inset-top)) 200rpx 0 56rpx;display:flex;align-items:flex-start;justify-content:space-between}
+.home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
+.brandbar{padding:calc(8rpx + env(safe-area-inset-top)) 200rpx 0 56rpx;display:flex;align-items:flex-start;justify-content:space-between}
 .brand-logo{width:224rpx;height:61rpx;display:block}
 .brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:16rpx;letter-spacing:4rpx;color:#A39A8C;line-height:1.9}
 .solar-line{padding:0 56rpx;text-align:center;font-size:24rpx;letter-spacing:4rpx;color:#8A7A52;line-height:1.7}
@@ -231,7 +231,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .slogan{flex:none;width:100%;box-sizing:border-box;padding:0 56rpx;display:flex;align-items:center;gap:24rpx}
 .slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
 .slogan-text{font-size:28rpx;letter-spacing:10rpx;white-space:nowrap}
-.between{flex:none;margin:90rpx 0 80rpx;display:flex;align-items:center;justify-content:center}
+.between{flex:none;margin:90rpx 0 16vh;display:flex;align-items:center;justify-content:center}
 .bottom-block{padding-bottom:40rpx}
 .grid{margin:0 56rpx;display:flex;flex-wrap:wrap;border-top:1rpx solid #E4DDCE;border-left:1rpx solid #E4DDCE}
 .cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:34rpx 6rpx 28rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
