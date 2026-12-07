@@ -139,6 +139,10 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
     <!-- 左上 logo -->
     <view class="brandbar">
       <image class="brand-logo" src="/static/brand/tangshi-lockup-2026-light.png" mode="aspectFit" aria-label="糖诗·美学" />
+      <view class="brand-est">
+        <text>SUGAR</text>
+        <text>AESTHETICS</text>
+      </view>
     </view>
 
     <!-- 寄语 -->
@@ -204,9 +208,10 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root{min-height:100vh}
-.home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
-.brandbar{padding:calc(8rpx + env(safe-area-inset-top)) 200rpx 0 56rpx;display:flex;align-items:flex-start;justify-content:space-between}
+.home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
+.brandbar{padding:calc(8rpx + env(safe-area-inset-top)) 40rpx 0 56rpx;display:flex;align-items:flex-start;justify-content:space-between}
 .brand-logo{width:224rpx;height:61rpx;display:block}
+.brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:16rpx;letter-spacing:4rpx;color:#A39A8C;line-height:1.9}
 .solar-line{padding:0 56rpx;text-align:center;font-size:24rpx;letter-spacing:4rpx;color:#8A7A52;line-height:1.7}
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,247,242,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
@@ -215,21 +220,21 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .greet-word{color:#26221E;font-size:46rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 .greet-gift{color:#8A7A52;font-size:28rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 @keyframes greet-in{0%{transform:scale(.3)}100%{transform:scale(1)}}
-.letter{margin-top:50rpx;padding:0 72rpx 0 56rpx;display:flex;gap:28rpx}
+.letter{margin-top:0;padding:0 72rpx 0 56rpx;display:flex;gap:28rpx}
 .letter-main{flex:1}
 .letter-title{display:block;font-weight:400;font-size:76rpx;line-height:1.28;letter-spacing:10rpx}
-.letter-sub{display:block;margin-top:32rpx;font-size:28rpx;line-height:1.8;letter-spacing:2rpx;color:#5C554A}
+.letter-sub{display:block;margin-top:48rpx;font-size:28rpx;line-height:1.8;letter-spacing:2rpx;color:#5C554A}
 .letter-vertical{display:flex;flex-direction:column;align-items:center;padding-top:8rpx}
 .letter-vertical text{font-size:22rpx;color:#2E4A3E;line-height:1.75}
-.letter-vline{width:1rpx;height:36rpx;background:#BFA05A;margin-top:16rpx}
+.letter-vline{width:1rpx;height:120rpx;background:#BFA05A;margin-top:16rpx}
 .slogan-zone{width:100%;display:flex;flex-direction:column;align-items:center;gap:16rpx}
 .slogan{flex:none;width:100%;box-sizing:border-box;padding:0 56rpx;display:flex;align-items:center;gap:24rpx}
 .slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
 .slogan-text{font-size:28rpx;letter-spacing:10rpx;white-space:nowrap}
-.between{flex:none;margin:90rpx 0 24vh;display:flex;align-items:center;justify-content:center}
-.bottom-block{padding-bottom:40rpx}
+.between{flex:none;margin:0;display:flex;align-items:center;justify-content:center}
+.bottom-block{padding-bottom:88rpx}
 .grid{margin:0 56rpx;display:flex;flex-wrap:wrap;border-top:1rpx solid #E4DDCE;border-left:1rpx solid #E4DDCE}
-.cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:34rpx 6rpx 28rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:40rpx 6rpx 34rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
 .cell-hover{background:#F3EEE3}
 .cell-name{display:block;font-size:28rpx;letter-spacing:1rpx;line-height:1.5;word-break:break-all}
 .cell-en{display:block;margin-top:8rpx;font-size:13rpx;letter-spacing:2rpx;color:#A39A8C;white-space:nowrap}
