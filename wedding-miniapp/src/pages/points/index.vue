@@ -5,17 +5,14 @@ import { session, request, ensureLogin, notify } from '../../lib/api'
 
 const balance = ref(null)
 const ledger = ref([])
-const orders = ref([])
 const loading = ref(false)
 const error = ref('')
 let generation = 0
-const labels = { PENDING_PICKUP: '待自取', REDEEMED: '已取货', CANCELLED: '已取消' }
 
 watch(() => session.generation, () => {
   generation++
   balance.value = null
   ledger.value = []
-  orders.value = []
   error.value = ''
   loading.value = false
 }, { flush: 'sync' })
@@ -24,7 +21,7 @@ watch(() => session.generation, () => {
  * 积分页余额文案：按未登录/加载失败/加载中/已加载展示余额或对应提示。
  */
 const balanceText = computed(() => {
-  if (!session.token) return '登录后查看余额、消费和变动'
+  if (!session.token) return '登录后查看余额和变动'
   if (error.value) return '余额暂未加载'
   if (balance.value == null) return '正在读取余额'
   return `余额 ${balance.value}`
@@ -70,7 +67,7 @@ function stamp(year, month, day, hour, minute) {
 }
 
 /**
- * 加载积分页数据：并行取积分余额、积分流水与兑换单；用 generation 防换号后旧结果覆盖。
+ * 加载积分页数据：并行取积分余额与积分流水；用 generation 防换号后旧结果覆盖。
  */
 async function load() {
   if (!session.token) return
@@ -78,15 +75,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [account, entries, redemptions] = await Promise.all([
+    const [account, entries] = await Promise.all([
       request('/customer/points', 'GET', null, true),
       request('/customer/points/ledger', 'GET', null, true),
-      request('/customer/shop/redemptions', 'GET', null, true),
     ])
     if (current !== generation) return
     balance.value = account.balance
     ledger.value = Array.isArray(entries) ? entries : []
-    orders.value = Array.isArray(redemptions) ? redemptions : []
   } catch (e) {
     if (current === generation) error.value = e.message
   } finally {
@@ -109,26 +104,13 @@ onShow(load)
     <text class="eyebrow">POINTS</text>
     <text class="title">会员积分</text>
     <text class="muted">{{ balanceText }}</text>
+    <text class="muted">积分到店兑换，由店员扣减。现金订单按金额赠送积分。</text>
 
     <view v-if="!session.token" class="empty">登录后可以查看消费记录和余额变动。<button class="primary" @tap="signIn">微信登录</button></view>
     <template v-else>
       <view v-if="error" class="notice">{{ error }}<button class="link" @tap="load">重试</button></view>
       <view v-else-if="loading && balance == null" class="empty">正在读取会员积分…</view>
       <template v-else>
-        <view class="list">
-          <view class="list-label">消费记录</view>
-          <view v-if="!orders.length" class="row">
-            <text class="row-note alone">还没有兑换</text>
-          </view>
-          <view v-for="order in orders" :key="order.id" class="row">
-            <view class="row-copy">
-              <text class="row-title">{{ order.productName }}</text>
-              <text class="row-note">{{ labels[order.status] || order.status }} · {{ when(order.createdAt) }}</text>
-            </view>
-            <text class="delta minus">-{{ order.pointsCost }}</text>
-          </view>
-        </view>
-
         <view class="list">
           <view class="list-label">余额变动</view>
           <view v-if="!ledger.length" class="row">

@@ -497,7 +497,7 @@ public class ShopService {
         ShopProduct product = products.lock(productId).filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
                 .orElseThrow(() -> missing("PRODUCT_NOT_FOUND", "商品不存在"));
         if (!"ACTIVE".equals(product.getStatus())) throw invalid("PRODUCT_UNAVAILABLE", "商品已下架");
-        throw conflict("REDEEM_OFFLINE", "积分兑换已改为线下办理，请到店咨询");
+        throw conflict("REDEEM_OFFLINE", "积分请到店兑换，由店员在客户账号扣减");
     }
 
     /**

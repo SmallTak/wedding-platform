@@ -6,14 +6,13 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, ChevronLeft, ChevronRight, ImagePlus, Images, Pencil, Plus, RefreshCw, Search, Trash2, X } from '@lucide/vue'
 import { shopApi } from '../api/operations'
-import { apiErrorMessage, formatDateTime } from '../utils/content'
+import { apiErrorMessage } from '../utils/content'
 
 const tab = ref('products')
 const loading = ref(false)
 const saving = ref(false)
 const products = ref([])
 const categories = ref([])
-const redemptions = ref([])
 const categoryDialogVisible = ref(false)
 const editingCategoryId = ref(null)
 const categoryForm = reactive({ version: null, name: '', sortOrder: 0, status: 'ACTIVE' })
@@ -43,37 +42,27 @@ const emptyForm = () => ({
   status: 'ACTIVE',
 })
 const form = reactive(emptyForm())
-const statusLabels = { PENDING_PICKUP: '待自取', REDEEMED: '已取货', CANCELLED: '已取消' }
 const query = ref('')
-const redemptionQuery = ref('')
 const productPage = ref(1)
 const productPageSize = ref(20)
 const productTotal = ref(0)
-const redemptionPage = ref(1)
-const redemptionPageSize = ref(20)
-const redemptionTotal = ref(0)
 
 let productSearchTimer = null
 watch(query, () => {
   clearTimeout(productSearchTimer)
   productSearchTimer = setTimeout(() => { productPage.value = 1; loadProducts() }, 300)
 })
-let redemptionSearchTimer = null
-watch(redemptionQuery, () => {
-  clearTimeout(redemptionSearchTimer)
-  redemptionSearchTimer = setTimeout(() => { redemptionPage.value = 1; loadRedemptions() }, 300)
-})
 
 onMounted(load)
 
 /**
- * 并行加载商品、分类与兑换记录（页面首次与变更后刷新共用）。
+ * 并行加载商品与分类（页面首次与变更后刷新共用）。
  * @returns {Promise<void>}
  */
 async function load() {
   loading.value = true
   try {
-    const [, categoryResult] = await Promise.all([loadProducts(), shopApi.categories(), loadRedemptions()])
+    const [, categoryResult] = await Promise.all([loadProducts(), shopApi.categories()])
     categories.value = categoryResult.data
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '商品加载失败'))
@@ -96,20 +85,6 @@ async function loadProducts() {
   })
   products.value = data.content || []
   productTotal.value = data.totalElements || 0
-}
-
-/**
- * 按关键词与分页加载积分兑换记录。
- * @returns {Promise<void>}
- */
-async function loadRedemptions() {
-  const { data } = await shopApi.redemptions({
-    page: redemptionPage.value - 1,
-    size: redemptionPageSize.value,
-    keyword: redemptionQuery.value.trim() || undefined,
-  })
-  redemptions.value = data.content || []
-  redemptionTotal.value = data.totalElements || 0
 }
 
 /**
@@ -137,25 +112,6 @@ function onProductSizeChange(next) {
   productPageSize.value = next
   productPage.value = 1
   loadProducts()
-}
-
-/**
- * 切换兑换记录分页并重新加载。
- * @param {number} next 目标页码（1 起）
- */
-function onRedemptionPageChange(next) {
-  redemptionPage.value = next
-  loadRedemptions()
-}
-
-/**
- * 切换兑换记录每页条数并回到第一页重新加载。
- * @param {number} next 每页条数
- */
-function onRedemptionSizeChange(next) {
-  redemptionPageSize.value = next
-  redemptionPage.value = 1
-  loadRedemptions()
 }
 
 /**
@@ -508,13 +464,13 @@ async function saveProduct() {
 }
 
 /**
- * 确认后删除商品（已有兑换记录保留名称快照），成功后刷新页面数据。
+ * 确认后删除商品，成功后刷新页面数据。
  * @param {Object} product 待删除商品
  * @returns {Promise<void>}
  */
 async function removeProduct(product) {
   try {
-    await ElMessageBox.confirm(`确认删除「${product.name}」？已有兑换记录仍保留商品名称。`, '删除商品', { type: 'warning' })
+    await ElMessageBox.confirm(`确认删除「${product.name}」？`, '删除商品', { type: 'warning' })
   } catch { return }
   try {
     await shopApi.remove(product.id, product.version)
@@ -522,39 +478,6 @@ async function removeProduct(product) {
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '商品删除失败'))
-  }
-}
-
-/**
- * 核销兑换单（标记已取货），成功后刷新页面数据。
- * @param {Object} order 兑换单
- * @returns {Promise<void>}
- */
-async function verify(order) {
-  try {
-    await shopApi.verify(order.id)
-    ElMessage.success('已标记取货')
-    await load()
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '核销失败'))
-  }
-}
-
-/**
- * 确认后取消兑换单（服务端退回积分与库存），成功后刷新页面数据。
- * @param {Object} order 兑换单
- * @returns {Promise<void>}
- */
-async function cancel(order) {
-  try {
-    await ElMessageBox.confirm(`取消后会退回 ${order.pointsCost} 积分和 1 件库存。`, '取消兑换', { type: 'warning' })
-  } catch { return }
-  try {
-    await shopApi.cancel(order.id)
-    ElMessage.success('兑换已取消')
-    await load()
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '取消失败'))
   }
 }
 
@@ -570,18 +493,6 @@ function productActions(product) {
     { key: 'delete', label: '删除', icon: Trash2, danger: true, onClick: () => removeProduct(product) },
   ]
 }
-/**
- * 组装兑换单行操作（仅待自取时提供核销/取消）。
- * @param {Object} order 兑换单
- * @returns {Array} 行操作配置数组
- */
-function redemptionActions(order) {
-  if (order.status !== 'PENDING_PICKUP') return []
-  return [
-    { key: 'verify', label: '核销', icon: Check, primary: true, onClick: () => verify(order) },
-    { key: 'cancel', label: '取消', icon: X, danger: true, onClick: () => cancel(order) },
-  ]
-}
 </script>
 
 <template>
@@ -590,7 +501,6 @@ function redemptionActions(order) {
       <div class="management-toolbar">
         <h2 class="category-heading">糖诗甄选</h2>
         <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索商品" />
-        <TableSearch v-else v-model="redemptionQuery" placeholder="搜索商品、客户或取货码" aria-label="搜索兑换单" />
         <template v-if="tab === 'products'">
           <el-select v-model="categoryFilter" class="filter-select" placeholder="全部分类" clearable @change="onProductFilterChange">
             <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
@@ -658,38 +568,6 @@ function redemptionActions(order) {
             </article>
             <EmptyState v-if="!loading && !categories.length" text="暂无分类" />
           </div>
-        </el-tab-pane>
-        <el-tab-pane label="兑换单" name="redemptions">
-          <div class="management-table shop-management-table" role="table" aria-label="兑换单">
-            <div class="management-row management-table-head" role="row">
-              <span>兑换</span><span>客户</span><span>积分</span><span>取货码</span><span>状态</span><span>操作</span>
-            </div>
-            <article v-for="order in redemptions" :key="order.id" class="management-row" role="row">
-              <div class="primary-cell" data-label="兑换">
-                <strong>{{ order.productName }}</strong>
-                <small>{{ order.orderNo }} · {{ formatDateTime(order.createdAt) }}</small>
-              </div>
-              <span data-label="客户">{{ order.customerName || '客户' }}</span>
-              <span data-label="积分">{{ order.pointsCost }}</span>
-              <span data-label="取货码">{{ order.pickupCode }}</span>
-              <span data-label="状态">{{ statusLabels[order.status] || order.status }}</span>
-              <RowActions :label="order.orderNo" :actions="redemptionActions(order)" />
-            </article>
-            <EmptyState v-if="!loading && !redemptions.length" text="暂无兑换单" />
-          </div>
-          <el-pagination
-            v-if="redemptionTotal > 0"
-            class="management-pagination"
-            background
-            layout="total, sizes, prev, pager, next"
-            :pager-count="5"
-            :page-sizes="[10, 20, 50]"
-            :current-page="redemptionPage"
-            :page-size="redemptionPageSize"
-            :total="redemptionTotal"
-            @current-change="onRedemptionPageChange"
-            @size-change="onRedemptionSizeChange"
-          />
         </el-tab-pane>
       </el-tabs>
     </section>
@@ -900,7 +778,7 @@ function redemptionActions(order) {
 .category-management-table .management-row { display: flex; }
 .shop-management-table .management-row > *,
 .category-management-table .management-row > * { min-width: 0; }
-/* 商品/兑换单：首列/第二列/第三列/第四列/状态/操作 */
+/* 商品：首列/价格/库存/排序/状态/操作 */
 .shop-management-table .management-row > :nth-child(1) { flex: 1.5 1 180px; }
 .shop-management-table .management-row > :nth-child(2) { flex: 0.6 1 80px; }
 .shop-management-table .management-row > :nth-child(3) { flex: 0 0 72px; }

@@ -9,8 +9,6 @@ const busy = ref(false), error = ref('')
 const points = ref(null), pointsError = ref('')
 const favoriteTotal = ref(null)
 const savedWorks = ref([])
-const pending = ref([])
-const pendingCount = ref(0)
 let pointsGeneration = 0
 let shelfGeneration = 0
 
@@ -22,8 +20,6 @@ watch(() => session.generation, () => {
   error.value = ''
   favoriteTotal.value = null
   savedWorks.value = []
-  pending.value = []
-  pendingCount.value = 0
 }, { flush: 'sync' })
 
 /**
@@ -58,14 +54,6 @@ const inspirationNote = computed(() => {
   return `已收藏 ${count} 件，再收藏 ${INSPIRATION_MIN - count} 件生成灵感册`
 })
 /**
- * 兑换入口右侧文案：未登录提示登录，已登录按待自取笔数展示「X 笔待自取」或「查看记录」。
- */
-const redemptionSide = computed(() => {
-  if (!session.token) return '登录后查看'
-  if (!pendingCount.value) return '查看记录'
-  return pendingCount.value === 1 ? '1 笔待自取' : `${pendingCount.value} 笔待自取`
-})
-/**
  * 积分入口右侧文案：按登录/加载中/加载失败/已加载四种状态展示余额或提示。
  */
 const pointsNote = computed(() => {
@@ -91,28 +79,18 @@ async function refreshPoints() {
 }
 
 /**
- * 刷新我的页货架数据：并行取最近收藏（3 条取前 2 展示）与兑换单，统计待自取笔数并取前 2 条展示；失败清空展示数据。
+ * 刷新我的页最近收藏（3 条取前 2 展示）；失败清空展示数据。
  */
 async function refreshShelf() {
   if (!session.token) return
   const current = ++shelfGeneration
   try {
-    const [fav, orders] = await Promise.all([
-      request('/customer/favorites?page=0&size=3', 'GET', undefined, true),
-      request('/customer/shop/redemptions', 'GET', null, true),
-    ])
+    const fav = await request('/customer/favorites?page=0&size=3', 'GET', undefined, true)
     if (current !== shelfGeneration) return
     favoriteTotal.value = fav.totalElements
     savedWorks.value = (fav.content || []).filter((item) => item.available && item.collection).slice(0, 2)
-    const waiting = (Array.isArray(orders) ? orders : []).filter((order) => order.status === 'PENDING_PICKUP')
-    pendingCount.value = waiting.length
-    pending.value = waiting.slice(0, 2)
   } catch {
-    if (current === shelfGeneration) {
-      savedWorks.value = []
-      pending.value = []
-      pendingCount.value = 0
-    }
+    if (current === shelfGeneration) savedWorks.value = []
   }
 }
 
@@ -201,12 +179,12 @@ function openWork(id) {
 }
 
 /**
- * 退出登录：先弹确认框（说明收藏/兑换记录保留在账号里），确认后调 logout 并清错误状态。
+ * 退出登录：先弹确认框（说明收藏和积分保留在账号里），确认后调 logout 并清错误状态。
  */
 function signOut() {
   uni.showModal({
     title: '退出登录',
-    content: '收藏和兑换记录会留在账号里。',
+    content: '收藏和积分会留在账号里。',
     success: (result) => { if (result.confirm) { logout(); error.value = '' } },
   })
 }
@@ -230,22 +208,11 @@ onShow(refresh)
       <view class="profile-copy" @tap="editProfile">
         <text class="name">{{ displayName }}</text>
         <text v-if="metaLine" class="meta">{{ metaLine }}</text>
-        <text v-else-if="!session.token" class="meta">登录后，收藏和兑换会留在这里</text>
+        <text v-else-if="!session.token" class="meta">登录后，收藏和积分会留在这里</text>
       </view>
     </view>
 
     <button v-if="!session.token" class="login-button" :loading="busy" :disabled="busy" @tap="signIn">微信登录</button>
-
-    <view v-if="pending.length" class="list">
-      <view class="list-label">待取货</view>
-      <view v-for="order in pending" :key="order.id" class="row" @tap="open('redemptions')">
-        <view class="row-copy">
-          <text class="row-title">{{ order.productName }}</text>
-          <text class="row-note">取货码 {{ order.pickupCode }} · {{ order.pointsCost }} 积分</text>
-        </view>
-        <text class="chevron">›</text>
-      </view>
-    </view>
 
     <view class="list">
       <view class="row" @tap="open('points')">
@@ -273,13 +240,6 @@ onShow(refresh)
         <view class="row-copy">
           <text class="row-title">我的订单</text>
           <text class="row-note">支付成功赠积分</text>
-        </view>
-        <text class="chevron">›</text>
-      </view>
-      <view class="row" @tap="open('redemptions')">
-        <view class="row-copy">
-          <text class="row-title">我的兑换</text>
-          <text class="row-note">{{ redemptionSide }}</text>
         </view>
         <text class="chevron">›</text>
       </view>

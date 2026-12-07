@@ -50,7 +50,7 @@ const videos = ref([
     icon: Coins,
     color: '#7a4a5c',
     src: `${base}videos/04-jifen-shangpin-xiafa.mp4`,
-    desc: '商品的新建、编辑和上下架（按金额定价）；给客户下发积分必须上传凭证图片，流水在积分记录里可查。',
+    desc: '商品按金额定价、上下架。下发积分在客户账号里操作，必须上传凭证。客人到店用积分换东西时，在同一处做线下扣减，不建积分商品。流水在积分记录里可查。',
   },
   {
     id: 'homepage',

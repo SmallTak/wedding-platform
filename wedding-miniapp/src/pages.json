@@ -53,7 +53,7 @@
     {
       "path": "pages/redemptions/index",
       "style": {
-        "navigationBarTitleText": "我的兑换"
+        "navigationBarTitleText": "兑换记录"
       }
     },
     {

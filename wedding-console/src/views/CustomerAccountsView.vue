@@ -21,7 +21,7 @@ const customers = ref([])
 const points = ref({})
 const pointDialog = ref(false)
 const savingPoints = ref(false)
-const pointForm = reactive({ customerId: null, name: '', delta: 0, reason: '', voucherPath: '' })
+const pointForm = reactive({ customerId: null, name: '', mode: 'grant', amount: 1, reason: '', voucherPath: '' })
 const birthdayDialog = ref(false)
 const savingBirthday = ref(false)
 const birthdayForm = reactive({ templateId: '', blessing: '' })
@@ -303,13 +303,15 @@ async function sendBlessing(customer) {
 }
 
 /**
- * 打开积分调整弹窗并重置调整表单（对象、变动、原因、凭证）。
+ * 打开积分弹窗。下发增加余额并要求凭证；线下扣减只减少余额，不建商品、不生成兑换单。
  * @param {Object} customer 目标客户
+ * @param {'grant'|'deduct'} mode 下发或线下扣减
  */
-function openPoints(customer) {
+function openPoints(customer, mode) {
   pointForm.customerId = customer.id
   pointForm.name = customer.nickname || customer.displayName || customer.mobile
-  pointForm.delta = 0
+  pointForm.mode = mode
+  pointForm.amount = 1
   pointForm.reason = ''
   pointForm.voucherPath = ''
   pointDialog.value = true
@@ -335,33 +337,40 @@ async function uploadVoucher(event) {
   }
 }
 /**
- * 提交积分调整：变动非零、原因必填，下发（正数）必须带凭证图；成功后更新余额并刷新流水。
+ * 提交积分变动。下发必须带凭证；线下扣减按正数录入后记成负数，原因必填。
  * @returns {Promise<void>}
  */
 async function savePoints() {
-  if (!pointForm.delta) {
-    ElMessage.warning('积分变动不能为 0')
+  const deducting = pointForm.mode === 'deduct'
+  const amount = Number(pointForm.amount)
+  if (!Number.isInteger(amount) || amount < 1) {
+    ElMessage.warning('请填写大于 0 的整数积分')
     return
   }
   if (!pointForm.reason.trim()) {
-    ElMessage.warning('请填写调整原因')
+    ElMessage.warning(deducting ? '请填写线下兑换了什么' : '请填写下发原因')
     return
   }
-  if (pointForm.delta > 0 && !pointForm.voucherPath) {
+  if (!deducting && !pointForm.voucherPath) {
     ElMessage.warning('下发积分必须上传凭证图片（如支付凭证）')
+    return
+  }
+  const balance = points.value[pointForm.customerId] ?? 0
+  if (deducting && amount > balance) {
+    ElMessage.warning('扣减不能超过当前积分')
     return
   }
   savingPoints.value = true
   try {
     const { data } = await shopApi.adjust(pointForm.customerId, {
-      delta: pointForm.delta,
+      delta: deducting ? -amount : amount,
       reason: pointForm.reason.trim(),
-      voucherPath: pointForm.voucherPath || undefined,
+      voucherPath: deducting ? undefined : pointForm.voucherPath,
     })
     points.value = { ...points.value, [data.userId]: data.balance }
     pointDialog.value = false
     await loadLedger()
-    ElMessage.success('积分已更新')
+    ElMessage.success(deducting ? '已扣减积分' : '已下发积分')
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '积分调整失败'))
   } finally {
@@ -369,14 +378,15 @@ async function savePoints() {
   }
 }
 /**
- * 组装客户行操作（重置密码/调整积分/启停）。
+ * 组装客户行操作（重置密码/下发积分/线下扣减/启停）。
  * @param {Object} customer 客户对象
  * @returns {Array} 行操作配置数组
  */
 function customerActions(customer) {
   return [
     { key: 'password', label: '重置密码', icon: KeyRound, primary: true, onClick: () => resetPassword(customer) },
-    { key: 'points', label: '调整积分', icon: Coins, onClick: () => openPoints(customer) },
+    { key: 'grant', label: '下发积分', icon: Coins, onClick: () => openPoints(customer, 'grant') },
+    { key: 'deduct', label: '线下扣减', icon: Coins, onClick: () => openPoints(customer, 'deduct') },
     { key: 'status', label: customer.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号', icon: Power, onClick: () => toggleStatus(customer) },
   ]
 }
@@ -443,7 +453,7 @@ function customerActions(customer) {
           />
         </el-tab-pane>
         <el-tab-pane label="积分记录" name="ledger">
-          <p class="ledger-note">后台调整、兑换扣减和取消退回都记在这里，最新的在前。</p>
+          <p class="ledger-note">现金订单赠送、后台下发、线下兑换扣减和取消退回都记在这里，最新的在前。线下兑换不建商品、不生成兑换单。</p>
           <div class="management-toolbar">
             <TableSearch v-model="ledgerQuery" placeholder="搜索客户、手机号或原因" aria-label="搜索积分记录" />
             <button class="icon-command" type="button" aria-label="刷新积分记录" title="刷新" @click="loadLedger">
@@ -492,16 +502,21 @@ function customerActions(customer) {
         </el-tab-pane>
       </el-tabs>
     </section>
-    <el-drawer v-model="pointDialog" title="调整积分" size="min(460px, 94vw)" class="form-drawer">
+    <el-drawer v-model="pointDialog" :title="pointForm.mode === 'deduct' ? '线下扣减' : '下发积分'" size="min(460px, 94vw)" class="form-drawer">
       <form id="point-form" class="dialog-form" @submit.prevent="savePoints">
         <p>{{ pointForm.name }} 当前积分 {{ points[pointForm.customerId] ?? 0 }}</p>
-        <label>变动值
-          <el-input-number v-model="pointForm.delta" :min="-1000000" :max="1000000" :step="1" controls-position="right" />
-          <small>正数增加，负数扣减。余额不能小于 0。</small>
+        <el-radio-group v-model="pointForm.mode">
+          <el-radio-button value="grant">下发积分</el-radio-button>
+          <el-radio-button value="deduct">线下扣减</el-radio-button>
+        </el-radio-group>
+        <label>积分
+          <el-input-number v-model="pointForm.amount" :min="1" :max="1000000" :step="1" :precision="0" controls-position="right" />
+          <small v-if="pointForm.mode === 'deduct'">填写本次到店兑换扣掉的积分。只减余额，不建商品、不生成兑换单。</small>
+          <small v-else>填写本次增加的积分。下发必须上传凭证。</small>
         </label>
-        <label>原因<el-input v-model="pointForm.reason" maxlength="200" show-word-limit placeholder="例如：到店消费补记" /></label>
-        <label>
-          凭证图片{{ pointForm.delta > 0 ? '（下发必填）' : '' }}
+        <label>原因<el-input v-model="pointForm.reason" maxlength="200" show-word-limit :placeholder="pointForm.mode === 'deduct' ? '例如：线下兑换唇釉' : '例如：到店消费补记'" /></label>
+        <label v-if="pointForm.mode === 'grant'">
+          凭证图片（必填）
           <span class="voucher-upload-row">
             <label class="upload-button" :class="{ 'is-disabled': uploadingVoucher }">
               <ImagePlus :size="16" />{{ uploadingVoucher ? '上传中…' : (pointForm.voucherPath ? '重新上传' : '上传凭证') }}
@@ -512,12 +527,12 @@ function customerActions(customer) {
               <button type="button" class="voucher-remove" @click="pointForm.voucherPath = ''">移除</button>
             </span>
           </span>
-          <small>JPG 或 PNG，单张不超过 5 MB。下发积分（正数）必须上传凭证，如支付凭证截图。</small>
+          <small>JPG 或 PNG，单张不超过 5 MB。如支付凭证截图。</small>
         </label>
       </form>
       <template #footer>
         <el-button @click="pointDialog = false">取消</el-button>
-        <el-button type="primary" native-type="submit" form="point-form" :loading="savingPoints">保存</el-button>
+        <el-button type="primary" native-type="submit" form="point-form" :loading="savingPoints">{{ pointForm.mode === 'deduct' ? '确认扣减' : '确认下发' }}</el-button>
       </template>
     </el-drawer>
 
