@@ -91,7 +91,8 @@ async function load() {
 }
 function birthdayPaperKey() {
   const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(new Date())
-  return `tangshi-birthday-paper-${year}`
+  // 旧版糖纸嵌在页面里，点过「收下」不能挡住这次礼花，所以换一把钥匙。
+  return `tangshi-birthday-burst-${year}`
 }
 // 生日当天打开首页领取积分（幂等），并炸开一束礼花，糖纸从中间弹出。一年只弹一次。订阅消息等认证后再接。
 async function claimBirthday() {
@@ -177,8 +178,8 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
   <view v-if="paperOpen" class="paper-mask" @touchmove.stop.prevent="holdPaper">
     <view v-for="burst in bursts" :key="burst.id" class="burst" :style="{ left: burst.left, top: burst.top }">
       <view class="burst-core" :style="{ animationDelay: burst.delay + 'ms' }"></view>
-      <view v-for="ray in raysOf(burst)" :key="ray.id" class="ray" :style="{ transform: ray.rotate }">
-        <view class="ray-body" :class="ray.tall ? 'ray-long' : 'ray-short'" :style="{ background: ray.color, animationDelay: ray.delay }"></view>
+      <view v-for="ray in raysOf(burst)" :key="ray.id" class="ray" :class="ray.tall ? 'ray-long' : 'ray-short'" :style="{ transform: ray.rotate }">
+        <view class="ray-body" :style="{ background: ray.color, animationDelay: ray.delay }"></view>
       </view>
     </view>
     <view class="paper-wrap paper-pop">
@@ -204,18 +205,18 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .brand-logo{width:224rpx;height:61rpx;display:block}
 .brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:18rpx;letter-spacing:6rpx;color:#A39A8C;line-height:1.9}
 .solar-line{padding:0 56rpx;text-align:center;font-size:24rpx;letter-spacing:4rpx;color:#8A7A52;line-height:1.7}
-.paper-mask{position:fixed;left:0;top:0;right:0;bottom:0;width:100%;height:100%;z-index:1000;background:rgba(38,34,30,.42);display:flex;align-items:center;justify-content:center;padding:48rpx;box-sizing:border-box}
-.burst{position:absolute;width:0;height:0;z-index:1}
-.burst-core{position:absolute;left:0;top:0;width:18rpx;height:18rpx;margin:-9rpx 0 0 -9rpx;border-radius:50%;background:#FFF6D8;animation:core .9s ease-out forwards}
-.ray{position:absolute;left:0;top:0;width:0;height:0}
-.ray-body{position:absolute;left:0;top:0;width:8rpx;border-radius:8rpx;transform-origin:center bottom;opacity:0;animation:shoot 1.15s ease-out forwards}
-.ray-long{height:96rpx}
-.ray-short{height:58rpx}
-.paper-wrap{position:relative;z-index:2;display:flex;align-items:center;width:100%}
-.paper-pop{animation:paper-in .7s ease-out .18s both}
-@keyframes shoot{0%{transform:translate(-50%,0) scaleY(.2);opacity:0}20%{opacity:1}100%{transform:translate(-50%,-260rpx) scaleY(1);opacity:0}}
-@keyframes core{0%{transform:scale(.3);opacity:1}100%{transform:scale(7);opacity:0}}
-@keyframes paper-in{0%{transform:scale(.12) rotate(-14deg);opacity:0}68%{transform:scale(1.06) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+.paper-mask{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9999;background:rgba(38,34,30,.5);display:flex;align-items:center;justify-content:center;padding:48rpx;box-sizing:border-box;overflow:visible}
+.burst{position:absolute;width:24rpx;height:24rpx;margin-left:-12rpx;margin-top:-12rpx;overflow:visible;z-index:1}
+.burst-core{position:absolute;left:0;top:0;width:24rpx;height:24rpx;border-radius:50%;background:#FFF6D8;animation:core 1.1s ease-out infinite}
+.ray{position:absolute;left:6rpx;width:12rpx;overflow:visible;transform-origin:center bottom}
+.ray-long{top:-148rpx;height:160rpx}
+.ray-short{top:-100rpx;height:112rpx}
+.ray-body{width:100%;height:100%;border-radius:12rpx;transform-origin:center bottom;opacity:1;animation:shoot 1.15s ease-out infinite}
+.paper-wrap{position:relative;z-index:2;display:flex;align-items:center;width:100%;opacity:1}
+.paper-pop{animation:paper-in .55s ease-out}
+@keyframes shoot{0%{transform:scaleY(.2);opacity:1}100%{transform:scaleY(1.35);opacity:0}}
+@keyframes core{0%{transform:scale(.4);opacity:1}100%{transform:scale(6);opacity:0}}
+@keyframes paper-in{0%{transform:scale(.4) rotate(-10deg)}100%{transform:scale(1) rotate(0)}}
 .paper-twist{width:28rpx;height:64rpx;background:#F3E6C4;border-radius:8rpx;flex-shrink:0}
 .paper{flex:1;margin:0 -8rpx;padding:64rpx 36rpx 48rpx;background:#FBF6E9;border:1rpx solid #BFA05A;text-align:center}
 .paper-kicker{display:block;font-size:22rpx;letter-spacing:8rpx;color:#BFA05A}
