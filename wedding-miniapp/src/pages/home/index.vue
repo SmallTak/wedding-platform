@@ -220,10 +220,10 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .greet-word{color:#26221E;font-size:46rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 .greet-gift{color:#8A7A52;font-size:28rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 @keyframes greet-in{0%{transform:scale(.3)}100%{transform:scale(1)}}
-.letter{margin-top:36rpx;padding:0 72rpx 0 56rpx;display:flex;gap:28rpx}
+.letter{margin-top:50rpx;padding:0 72rpx 0 56rpx;display:flex;gap:28rpx}
 .letter-main{flex:1}
 .letter-title{display:block;font-weight:400;font-size:76rpx;line-height:1.28;letter-spacing:10rpx}
-.letter-sub{display:block;margin-top:28rpx;font-size:28rpx;line-height:1.8;letter-spacing:2rpx;color:#5C554A}
+.letter-sub{display:block;margin-top:32rpx;font-size:28rpx;line-height:1.8;letter-spacing:2rpx;color:#5C554A}
 .letter-vertical{display:flex;flex-direction:column;align-items:center;padding-top:8rpx}
 .letter-vertical text{font-size:22rpx;color:#2E4A3E;line-height:1.75}
 .letter-vline{width:1rpx;height:72rpx;background:#BFA05A;margin-top:16rpx}
@@ -231,7 +231,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .slogan{flex:none;width:100%;box-sizing:border-box;padding:0 56rpx;display:flex;align-items:center;gap:24rpx}
 .slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
 .slogan-text{font-size:28rpx;letter-spacing:10rpx;white-space:nowrap}
-.between{flex:none;margin:48rpx 0 44rpx;display:flex;align-items:center;justify-content:center}
+.between{flex:none;margin:90rpx 0 80rpx;display:flex;align-items:center;justify-content:center}
 .bottom-block{padding-bottom:40rpx}
 .grid{margin:0 56rpx;display:flex;flex-wrap:wrap;border-top:1rpx solid #E4DDCE;border-left:1rpx solid #E4DDCE}
 .cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:34rpx 6rpx 28rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
