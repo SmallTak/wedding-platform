@@ -89,4 +89,8 @@ public class WorkCollection extends BaseBusinessEntity {
 
     @Column(name = "is_pinned", nullable = false)
     private Boolean pinned;
+
+    /** 拖到妆后时浮出的一句。空则用分类上的默认句。 */
+    @Column(name = "after_line", length = 40)
+    private String afterLine;
 }

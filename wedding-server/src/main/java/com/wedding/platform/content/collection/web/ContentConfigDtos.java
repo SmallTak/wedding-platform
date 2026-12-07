@@ -21,6 +21,7 @@ public final class ContentConfigDtos {
      * @param description 描述
      * @param sortOrder 排序号
      * @param parentId 父ID
+     * @param afterLine 妆后默认一句，可空
      */
     public record CreateCategoryRequest(
             @NotBlank(message = "Category name is required")
@@ -31,7 +32,9 @@ public final class ContentConfigDtos {
             @NotNull(message = "Sort order is required")
             @PositiveOrZero(message = "Sort order must not be negative")
             Integer sortOrder,
-            @jakarta.validation.constraints.Positive Long parentId
+            @jakarta.validation.constraints.Positive Long parentId,
+            @Size(max = 40, message = "After line is too long")
+            String afterLine
     ) {
     }
 
@@ -45,6 +48,7 @@ public final class ContentConfigDtos {
      * @param status 状态
      * @param parentId 父ID
      * @param moveToRoot 是否移动目标根
+     * @param afterLine 妆后默认一句，可空
      */
     public record UpdateCategoryRequest(
             @NotNull(message = "Version is required")
@@ -62,7 +66,9 @@ public final class ContentConfigDtos {
             @Pattern(regexp = "ACTIVE|DISABLED", message = "Status must be ACTIVE or DISABLED")
             String status,
             @jakarta.validation.constraints.Positive Long parentId,
-            Boolean moveToRoot
+            Boolean moveToRoot,
+            @Size(max = 40, message = "After line is too long")
+            String afterLine
     ) {
     }
 
@@ -119,6 +125,7 @@ public final class ContentConfigDtos {
      * @param version 版本号
      * @param createdAt 创建时间
      * @param updatedAt 更新时间
+     * @param afterLine 妆后默认一句
      */
     public record CategoryResponse(
             Long id,
@@ -130,7 +137,8 @@ public final class ContentConfigDtos {
             String status,
             Long version,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            String afterLine
     ) {
     }
 

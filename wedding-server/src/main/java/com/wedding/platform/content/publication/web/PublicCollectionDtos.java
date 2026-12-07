@@ -127,11 +127,13 @@ public final class PublicCollectionDtos {
      * @param collection 作品集汇总
      * @param photos 照片
      * @param inquirySourceAvailable 是否咨询来源可用
+     * @param afterLine 妆后一句，作品优先，否则分类默认，都没有则为空
      */
     public record CollectionDetail(
             CollectionSummary collection,
             List<PublicPhoto> photos,
-            boolean inquirySourceAvailable
+            boolean inquirySourceAvailable,
+            String afterLine
     ) {
     }
 

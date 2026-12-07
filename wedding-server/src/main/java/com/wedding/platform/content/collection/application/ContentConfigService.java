@@ -102,6 +102,7 @@ public class ContentConfigService {
         category.setName(name);
         category.setParentId(null);
         category.setDescription(trimToNull(request.description()));
+        category.setAfterLine(trimToNull(request.afterLine()));
         category.setSortOrder(request.sortOrder());
         category.setStatus("ACTIVE");
         category.setCreatedBy(operatorId);
@@ -141,6 +142,7 @@ public class ContentConfigService {
         category.setName(name);
         category.setParentId(null);
         category.setDescription(trimToNull(request.description()));
+        category.setAfterLine(trimToNull(request.afterLine()));
         category.setSortOrder(request.sortOrder());
         category.setStatus(request.status());
         category.setUpdatedBy(operatorId);
@@ -358,7 +360,8 @@ public class ContentConfigService {
                 category.getStatus(),
                 category.getVersion(),
                 category.getCreatedAt(),
-                category.getUpdatedAt()
+                category.getUpdatedAt(),
+                category.getAfterLine()
         );
     }
 

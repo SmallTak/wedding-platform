@@ -162,7 +162,8 @@ public class CollectionService {
                 request.eventDate(),
                 request.regionCode(),
                 request.locationText(),
-                category
+                category,
+                request.afterLine()
         );
         collection.setVisibility(ContentVisibility.HIDDEN);
         collection.setReviewStatus(ReviewStatus.DRAFT);
@@ -301,7 +302,6 @@ public class CollectionService {
         requireCollectionAccount(actor);
         WorkCollection collection = getCollection(collectionId);
         requireCollectionAccess(actor, collection);
-        requireEditable(collection);
         requireVersion(collection, request.version());
 
         ContentCategory category = getSelectableCategory(request.categoryId(), collection.getCategoryId());
@@ -311,9 +311,23 @@ public class CollectionService {
         LinkedHashSet<Long> tagIds = distinctTagIds(request.tagIds());
         loadSelectableTags(tagIds, existingTagIds);
 
-        if (!collectionDetailsChanged(collection, request, category, existingTagIds, tagIds)) {
+        boolean detailsChanged = collectionDetailsChanged(collection, request, category, existingTagIds, tagIds);
+        String nextLine = trimToNull(request.afterLine());
+        boolean lineChanged = !Objects.equals(trimToNull(collection.getAfterLine()), nextLine);
+        if (!detailsChanged && !lineChanged) {
             return toResponse(collection);
         }
+        // 只改妆后一句：已发布的作品也能改，不打回审核、不下架。
+        if (!detailsChanged) {
+            collection.setAfterLine(nextLine);
+            collection.setUpdatedBy(operatorId);
+            collection.setUpdatedAt(Instant.now());
+            collection = collectionRepository.saveAndFlush(collection);
+            auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION", "UPDATE_COLLECTION",
+                    "WORK_COLLECTION", collectionId, "Work collection after-line updated", ipAddress);
+            return toResponse(collection);
+        }
+        requireEditable(collection);
         List<CollectionPhoto> activePhotos = photoRepository
                 .findAllByCollectionIdAndDeletedFalseOrderBySortOrderAscIdAsc(collectionId);
         reviewRevisionService.ensureCollectionBaseline(collection, activePhotos);
@@ -325,7 +339,8 @@ public class CollectionService {
                 request.eventDate(),
                 request.regionCode(),
                 request.locationText(),
-                category
+                category,
+                request.afterLine()
         );
         replaceTags(collectionId, tagIds);
         markContentChanged(collection, operatorId);
@@ -477,7 +492,8 @@ public class CollectionService {
             LocalDate eventDate,
             String regionCode,
             String locationText,
-            ContentCategory category
+            ContentCategory category,
+            String afterLine
     ) {
         collection.setTitle(title.trim());
         collection.setDescription(trimToNull(description));
@@ -485,6 +501,7 @@ public class CollectionService {
         collection.setRegionCode(trimToNull(regionCode));
         collection.setLocationText(trimToNull(locationText));
         collection.setCategoryId(category.getId());
+        collection.setAfterLine(trimToNull(afterLine));
     }
 
     private boolean collectionDetailsChanged(
@@ -632,7 +649,8 @@ public class CollectionService {
                 collection.getUpdatedAt(),
                 collection.getVersion(),
                 creators,
-                favoriteRepository.countByCollectionIdAndDeletedFalse(collection.getId())
+                favoriteRepository.countByCollectionIdAndDeletedFalse(collection.getId()),
+                collection.getAfterLine()
         );
     }
 

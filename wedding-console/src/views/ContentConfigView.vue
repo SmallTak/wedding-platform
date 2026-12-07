@@ -19,6 +19,7 @@ const form = reactive({
   version: null,
   name: '',
   description: '',
+  afterLine: '',
   sortOrder: 0,
   status: 'ACTIVE',
 })
@@ -31,7 +32,7 @@ const items = computed(() => {
   const sorted = [...categories.value].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
   if (!keyword) return sorted
   return sorted.filter((item) =>
-    [item.name, item.description].filter(Boolean).some((value) => value.toLowerCase().includes(keyword)),
+    [item.name, item.description, item.afterLine].filter(Boolean).some((value) => value.toLowerCase().includes(keyword)),
   )
 })
 const pagedItems = computed(() => items.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
@@ -63,6 +64,7 @@ function resetForm() {
     version: null,
     name: '',
     description: '',
+    afterLine: '',
     sortOrder: 0,
     status: 'ACTIVE',
   })
@@ -87,6 +89,7 @@ function openEditDialog(item) {
     version: item.version,
     name: item.name,
     description: item.description || '',
+    afterLine: item.afterLine || '',
     sortOrder: item.sortOrder,
     status: item.status,
   })
@@ -108,6 +111,7 @@ async function saveItem() {
     sortOrder: form.sortOrder,
   }
   payload.description = form.description.trim() || null
+  payload.afterLine = form.afterLine.trim() || null
   if (editingId.value) {
     payload.version = form.version
     payload.status = form.status
@@ -209,6 +213,7 @@ function categoryActions(item) {
           </div>
           <span class="description-cell" data-label="说明">
             {{ item.description || '未填写说明' }}
+            <small v-if="item.afterLine">妆后：{{ item.afterLine }}</small>
           </span>
           <span data-label="排序">{{ item.sortOrder }}</span>
           <span data-label="状态" :class="['state-chip', statusTone(item.status)]">
@@ -238,6 +243,11 @@ function categoryActions(item) {
         <label>
           分类说明
           <el-input v-model="form.description" type="textarea" :rows="4" maxlength="500" show-word-limit />
+        </label>
+        <label>
+          妆后默认一句
+          <el-input v-model="form.afterLine" maxlength="40" show-word-limit placeholder="例如：这个红，适合夜里的那场" />
+          <small>作品自己没写时，滑到妆后就用这句。</small>
         </label>
         <label>
           排序值

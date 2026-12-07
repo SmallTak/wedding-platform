@@ -28,6 +28,7 @@ public final class CollectionDtos {
      * @param locationText 地点文本
      * @param categoryId 分类ID
      * @param tagIds 标签ID列表
+     * @param afterLine 妆后一句，可空
      */
     public record CreateCollectionRequest(
             @NotBlank(message = "Title is required")
@@ -44,7 +45,9 @@ public final class CollectionDtos {
             Long categoryId,
             @NotNull(message = "Tag ids are required")
             @Size(max = 20, message = "A collection cannot have more than 20 tags")
-            List<@NotNull(message = "Tag id is required") Long> tagIds
+            List<@NotNull(message = "Tag id is required") Long> tagIds,
+            @Size(max = 40, message = "After line is too long")
+            String afterLine
     ) {
     }
 
@@ -59,6 +62,7 @@ public final class CollectionDtos {
      * @param locationText 地点文本
      * @param categoryId 分类ID
      * @param tagIds 标签ID列表
+     * @param afterLine 妆后一句，可空
      */
     public record UpdateCollectionRequest(
             @NotNull(message = "Version is required")
@@ -78,7 +82,9 @@ public final class CollectionDtos {
             Long categoryId,
             @NotNull(message = "Tag ids are required")
             @Size(max = 20, message = "A collection cannot have more than 20 tags")
-            List<@NotNull(message = "Tag id is required") Long> tagIds
+            List<@NotNull(message = "Tag id is required") Long> tagIds,
+            @Size(max = 40, message = "After line is too long")
+            String afterLine
     ) {
     }
 
@@ -190,6 +196,7 @@ public final class CollectionDtos {
      * @param version 版本号
      * @param creators 创作者
      * @param favoriteCount 收藏数量
+     * @param afterLine 妆后一句
      */
     public record CollectionResponse(
             Long id,
@@ -221,7 +228,8 @@ public final class CollectionDtos {
             Instant updatedAt,
             Long version,
             List<CreatorResponse> creators,
-            long favoriteCount
+            long favoriteCount,
+            String afterLine
     ) {
     }
 

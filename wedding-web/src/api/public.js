@@ -24,6 +24,13 @@ export const publicApi = {
     return http.get('/home')
   },
   /**
+   * 当天的节气一行。和首页聚合分开请求，避免首页缓存把昨天的句子留住。
+   * @returns {Promise} axios 请求 Promise，成功时 data 含 name、line
+   */
+  solarTerm() {
+    return http.get('/home/solar-term')
+  },
+  /**
    * 拉取官网公开的作品分类列表，供首页筛选与收藏页分类下拉使用。
    * @returns {Promise} axios 请求 Promise，成功时 data 为分类数组
    */

@@ -46,6 +46,6 @@ public class MiniCollectionService {
                 .map(Object::toString).orElse(p.previewUrl());
             return new PublicPhoto(p.id(),p.width(),p.height(),url,p.previewUrl(),p.thumbnailUrl(),p.sortOrder(),p.compareGroup(),p.compareRole());
         }).filter(java.util.Objects::nonNull).toList();
-        return new CollectionDetail(detail.collection(),signed,detail.inquirySourceAvailable());
+        return new CollectionDetail(detail.collection(),signed,detail.inquirySourceAvailable(),detail.afterLine());
     }
 }

@@ -143,11 +143,14 @@ onShow(load)
         <text class="muted">到店出示核销码，店员核销后即可提货/享受服务。</text>
         <button class="secondary verify-copy" @tap="copyVerifyCode">复制核销码</button>
       </view>
-      <view v-else-if="order.status === 'REDEEMED'" class="panel verify-panel">
-        <text class="verify-title">已核销</text>
-        <text v-if="order.redeemedAt" class="muted">核销时间 {{ formatTime(order.redeemedAt) }}</text>
+      <view v-else-if="order.status === 'REDEEMED' || order.status === 'COMPLETED'" class="panel receipt">
+        <text class="receipt-kicker">糖诗小票</text>
+        <text v-for="item in order.items" :key="item.productId + '-' + (item.variantId || '')" class="receipt-name">{{ item.productName }}<text v-if="item.quantity > 1"> ×{{ item.quantity }}</text></text>
+        <view class="receipt-row"><text>实付</text><text>¥{{ money(order.totalAmount) }}</text></view>
+        <view class="receipt-row"><text>赠送积分</text><text>{{ order.pointsAwarded || 0 }}</text></view>
+        <text class="receipt-foot">已交到你手里</text>
       </view>
-      <text v-if="order.status === 'PAID' || order.status === 'REDEEMED' || order.status === 'COMPLETED'" class="muted">支付成功，赠送积分已到账，可在「会员积分」里查看。</text>
+      <text v-if="order.status === 'PAID'" class="muted">支付成功，赠送积分已到账。到店出示核销码，取走之后这里会换成一张小票。</text>
       <text v-else-if="order.status === 'CANCELLED'" class="muted">订单已取消。</text>
     </template>
   </view>
@@ -167,4 +170,9 @@ onShow(load)
 .verify-title { font-size: 28rpx; color: #294e43; letter-spacing: 4rpx; }
 .verify-code { font-size: 64rpx; font-weight: 700; letter-spacing: 10rpx; color: #26221e; }
 .verify-copy { margin-top: 8rpx; }
+.receipt { align-items: stretch; text-align: left; background: #FBF6E9; border: 1rpx dashed #BFA05A; }
+.receipt-kicker { display: block; text-align: center; letter-spacing: 6rpx; color: #8A7A52; font-size: 22rpx; }
+.receipt-name { display: block; margin-top: 18rpx; text-align: center; font-size: 30rpx; color: #26221E; }
+.receipt-row { display: flex; justify-content: space-between; margin-top: 16rpx; font-size: 26rpx; color: #5C554A; }
+.receipt-foot { display: block; margin-top: 28rpx; text-align: center; letter-spacing: 4rpx; color: #2E4A3E; font-size: 28rpx; }
 </style>

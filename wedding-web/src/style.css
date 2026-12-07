@@ -356,6 +356,12 @@ textarea:focus-visible {
   font-weight: 500;
 }
 
+.hero-solar {
+  margin: 18px 0 0;
+  color: rgba(255, 253, 248, 0.82);
+  font-size: 13px;
+  letter-spacing: 0.18em;
+}
 .hero-copy {
   max-width: 30em;
   margin: 24px 0 28px;
@@ -3374,6 +3380,25 @@ textarea:focus-visible {
   background: var(--white);
   color: var(--pine);
   box-shadow: 0 4px 14px rgba(28, 33, 29, 0.25);
+}
+.compare-line {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 6;
+  max-width: 84%;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(251, 246, 233, 0.92);
+  color: #2e4a3e;
+  font-family: var(--serif);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 .collection-compare { margin-top: 8px; }
 .compare-grid {

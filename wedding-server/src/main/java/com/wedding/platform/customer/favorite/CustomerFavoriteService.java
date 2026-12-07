@@ -3,7 +3,6 @@ package com.wedding.platform.customer.favorite;
 import com.wedding.platform.content.publication.application.PublicCollectionService;
 import com.wedding.platform.content.publication.web.PublicCollectionDtos.CollectionSummary;
 import com.wedding.platform.platform.web.ApiException;
-import com.wedding.platform.shop.application.ShopService;
 import com.wedding.platform.system.account.application.AccountService;
 import com.wedding.platform.system.account.persistence.repository.SystemUserRepository;
 import org.springframework.data.domain.PageRequest;
@@ -19,15 +18,10 @@ import java.util.stream.Collectors;
 /** 客户收藏业务服务，处理客户收藏相关业务逻辑。 */
 @Service
 public class CustomerFavoriteService {
-    /** 首次收藏奖励积分（只发一次，金额集中在此方便调整）。 */
-    static final int FIRST_FAVORITE_REWARD_POINTS = 5;
-    static final String FIRST_FAVORITE_REWARD_REASON = "首次收藏奖励";
-
     private final CustomerFavoriteRepository favorites;
     private final PublicCollectionService collections;
     private final SystemUserRepository users;
     private final AccountService accounts;
-    private final ShopService shop;
 
     /**
      * 构造客户收藏服务。
@@ -36,12 +30,10 @@ public class CustomerFavoriteService {
      * @param collections 公开作品集服务
      * @param users 系统用户仓储
      * @param accounts 账号
-     * @param shop 商城
      */
     public CustomerFavoriteService(CustomerFavoriteRepository favorites, PublicCollectionService collections,
-                                   SystemUserRepository users, AccountService accounts, ShopService shop) {
+                                   SystemUserRepository users, AccountService accounts) {
         this.favorites = favorites; this.collections = collections; this.users = users; this.accounts = accounts;
-        this.shop = shop;
     }
     /**
      * 项记录。
@@ -143,10 +135,6 @@ public class CustomerFavoriteService {
             current = new CustomerFavorite(); current.setUserId(userId); current.setCollectionId(collectionId); current.setCreatedAt(now);
         }
         current.setDeleted(!enabled); current.setUpdatedAt(now); favorites.save(current);
-        if (enabled) {
-            // 首次收藏奖励：同一 reason 只发一次（grantSystemReward 内部按流水去重）
-            shop.grantSystemReward(userId, FIRST_FAVORITE_REWARD_POINTS, FIRST_FAVORITE_REWARD_REASON);
-        }
         return new State(collectionId, enabled);
     }
 }

@@ -66,9 +66,9 @@ onShow(load)
       </view>
       <text class="muted">{{ order.itemCount }} 件 · ¥{{ money(order.totalAmount) }} · {{ formatTime(order.createdAt) }}</text>
       <text class="muted names">{{ order.items.map(item => `${item.productName} ×${item.quantity}`).join('、') }}</text>
-      <text v-if="order.pointsAwarded" class="muted names">已赠送 {{ order.pointsAwarded }} 积分</text>
+      <text v-if="order.pointsAwarded && order.status === 'PAID'" class="muted names">已赠送 {{ order.pointsAwarded }} 积分</text>
       <text v-if="order.status === 'PAID' && order.verifyCode" class="muted names">核销码 {{ order.verifyCode }}（到店出示）</text>
-      <text v-else-if="order.status === 'REDEEMED' && order.redeemedAt" class="muted names">已核销 {{ formatTime(order.redeemedAt) }}</text>
+      <text v-else-if="order.status === 'REDEEMED' || order.status === 'COMPLETED'" class="muted names">已交到你手里</text>
     </view>
   </view>
 </template>

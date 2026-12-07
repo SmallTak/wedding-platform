@@ -67,10 +67,12 @@ const form = reactive({
   version: null,
   title: '',
   description: '',
+  afterLine: '',
   categoryId: null,
   tagIds: [],
   creatorUserIds: [],
 })
+const detailsLocked = computed(() => editingCollection.value?.publishStatus === 'PUBLISHED')
 
 // 草稿自动保存：输入防抖写入 localStorage，关弹窗/刷新后重开恢复，保存成功清除
 const draftRestored = ref(false)
@@ -94,6 +96,7 @@ function snapshotForm() {
     version: form.version,
     title: form.title,
     description: form.description,
+    afterLine: form.afterLine,
     categoryId: form.categoryId,
     tagIds: [...form.tagIds],
     creatorUserIds: [...form.creatorUserIds],
@@ -107,6 +110,7 @@ function snapshotForm() {
 function isCreateFormBlank() {
   return !form.title.trim()
     && !form.description.trim()
+    && !form.afterLine.trim()
     && !form.creatorUserIds.length
     && (!form.categoryId || form.categoryId === singleCategory.value?.id)
 }
@@ -164,6 +168,7 @@ function clearDraftAndReset() {
       version: collection.version,
       title: collection.title,
       description: collection.description || '',
+      afterLine: collection.afterLine || '',
       categoryId: collection.category.id,
       tagIds: (collection.tags || []).map((tag) => tag.id),
       creatorUserIds: (collection.creators || []).map((creator) => creator.userId),
@@ -297,6 +302,7 @@ function resetForm() {
     version: null,
     title: '',
     description: '',
+    afterLine: '',
     categoryId: null,
     tagIds: [],
     creatorUserIds: [],
@@ -339,6 +345,7 @@ async function openEditDialog(collection) {
     version: collection.version,
     title: collection.title,
     description: collection.description || '',
+    afterLine: collection.afterLine || '',
     categoryId: collection.category.id,
     // Preserve legacy associations when editing other fields; tags no longer have a UI.
     tagIds: (collection.tags || []).map((tag) => tag.id),
@@ -381,6 +388,7 @@ async function saveCollection() {
   const payload = {
     title: form.title.trim(),
     description: form.description.trim() || null,
+    afterLine: form.afterLine.trim() || null,
     categoryId: form.categoryId,
     tagIds: form.tagIds,
   }
@@ -388,7 +396,7 @@ async function saveCollection() {
     const { data } = editingId.value
       ? await collectionApi.update(editingId.value, { version: form.version, ...payload })
       : await collectionApi.create(payload)
-    if (isAdmin.value) {
+    if (isAdmin.value && !detailsLocked.value) {
       const allowed = new Set(activeCreators.value.map((creator) => creator.id))
       await collectionApi.assignCreators(data.id, {
         version: data.version,
@@ -615,7 +623,7 @@ function collectionActions(collection) {
   const published = collection.publishStatus === 'PUBLISHED'
   return [
     { key: 'photos', label: '管理图片', icon: ImagePlus, primary: true, onClick: () => openPhotos(collection) },
-    { key: 'edit', label: '编辑作品集', icon: Pencil, disabled: published, onClick: () => openEditDialog(collection) },
+    { key: 'edit', label: '编辑作品集', icon: Pencil, onClick: () => openEditDialog(collection) },
     { key: 'creators', label: '分配共同创作者', icon: UsersRound, visible: isAdmin.value, disabled: published, onClick: () => openCreatorDialog(collection) },
     { key: 'publish', label: collection.publishStatus === 'OFFLINE' ? '重新上架作品集' : '发布作品集', icon: Rocket, visible: isAdmin.value && canPublish(collection), onClick: () => publishCollection(collection) },
     { key: 'offline', label: '下架作品集', icon: Undo2, visible: isAdmin.value && published, onClick: () => offlineCollection(collection) },
@@ -686,7 +694,7 @@ function collectionActions(collection) {
           <RowActions
             :label="collection.title"
             :actions="collectionActions(collection)"
-            :note="collection.publishStatus === 'PUBLISHED' ? '已发布 · 下架后可修改' : ''"
+            :note="collection.publishStatus === 'PUBLISHED' ? '已发布 · 只能改妆后一句' : ''"
             :busy="publishingId === collection.id || deletingId === collection.id"
           />
         </article>
@@ -720,16 +728,16 @@ function collectionActions(collection) {
           <el-button text type="primary" @click="clearDraftAndReset">清空草稿</el-button>
         </el-alert>
         <p v-else-if="draftSavedAt" class="draft-saved-tip">草稿已自动保存于 {{ draftSavedTime }}</p>
-        <label class="wide-field">作品集标题<i class="required-mark" aria-hidden="true"> *</i><el-input v-model="form.title" maxlength="200" show-word-limit /></label>
+        <label class="wide-field">作品集标题<i class="required-mark" aria-hidden="true"> *</i><el-input v-model="form.title" maxlength="200" show-word-limit :disabled="detailsLocked" /></label>
         <label class="wide-field">
           作品分类<i class="required-mark" aria-hidden="true"> *</i>
-          <el-tree-select v-model="form.categoryId" :data="formCategoryTree" filterable default-expand-all placeholder="选择作品分类" />
+          <el-tree-select v-model="form.categoryId" :data="formCategoryTree" filterable default-expand-all placeholder="选择作品分类" :disabled="detailsLocked" />
           <small>{{ categoryPath(formCategoryOptions.find(item => item.id === form.categoryId), categoryOptions) }}</small>
         </label>
         <fieldset v-if="isAdmin" class="wide-field creator-fieldset">
           <legend>共同创作者</legend>
           <p class="field-help">括号里是职业角色。角色在「创作者账号」里调整。</p>
-          <el-checkbox-group v-model="form.creatorUserIds" class="creator-option-list">
+          <el-checkbox-group v-model="form.creatorUserIds" class="creator-option-list" :disabled="detailsLocked">
             <el-checkbox v-for="creator in activeCreators" :key="creator.id" :value="creator.id">
               <span>{{ creator.displayName || creator.mobile }}</span>
               <small>{{ creator.professionalRoles.map((role) => role.name).join('、') || '未设置职业角色' }}</small>
@@ -737,7 +745,12 @@ function collectionActions(collection) {
           </el-checkbox-group>
           <p v-if="!activeCreators.length" class="empty-inline">还没有可分配的创作者。先到创作者账号开通，并勾选职业角色。</p>
         </fieldset>
-        <label class="wide-field">作品集介绍<el-input v-model="form.description" type="textarea" :rows="5" maxlength="5000" show-word-limit /></label>
+        <label class="wide-field">作品集介绍<el-input v-model="form.description" type="textarea" :rows="5" maxlength="5000" show-word-limit :disabled="detailsLocked" /></label>
+        <label class="wide-field">
+          妆后一句
+          <el-input v-model="form.afterLine" maxlength="40" show-word-limit placeholder="例如：这个红，适合夜里的那场" />
+          <small>滑杆拖到妆后时浮出。留空就用这个分类的默认句。{{ detailsLocked ? '已发布的作品只能改这一句。' : '只改这一句，不会重新送审。' }}</small>
+        </label>
       </form>
       <template #footer>
         <el-button @click="formDialogVisible = false">取消</el-button>

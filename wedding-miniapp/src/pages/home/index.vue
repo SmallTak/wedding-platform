@@ -7,6 +7,8 @@ import { refreshFavorites } from '../../lib/favorites'
 
 const home = ref(null), loading = ref(false), error = ref('')
 const birthday = ref(null)
+const solar = ref(null)
+const paperOpen = ref(false)
 /**
  * 首页项目列表（后台「关于糖诗」配置的 offerings），无数据时为空数组。
  */
@@ -70,14 +72,29 @@ async function load() {
   catch (e) { error.value = e.message }
   finally { loading.value = false }
 }
-// 生日彩蛋：登录后打开首页时领取（幂等），生日当天显示祝福与到账积分
-async function claimBirthday() {
-  if (!session.token) { birthday.value = null; return }
-  try { birthday.value = await request('/customer/birthday/claim', 'POST', {}, true) }
-  catch { /* 静默失败，不打扰首页浏览 */ }
+function birthdayPaperKey() {
+  const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(new Date())
+  return `tangshi-birthday-paper-${year}`
 }
-onLoad(load)
-onShow(() => { refreshFavorites().catch(() => {}); paintBar(); claimBirthday() })
+// 生日当天打开首页领取积分（幂等），并弹出一张糖纸。一年只弹一次。订阅消息等认证后再接。
+async function claimBirthday() {
+  if (!session.token) { birthday.value = null; paperOpen.value = false; return }
+  try {
+    birthday.value = await request('/customer/birthday/claim', 'POST', {}, true)
+    if (!birthday.value?.birthdayToday) { paperOpen.value = false; return }
+    paperOpen.value = !uni.getStorageSync(birthdayPaperKey())
+  } catch { /* 静默失败，不打扰首页浏览 */ }
+}
+function closePaper() {
+  try { uni.setStorageSync(birthdayPaperKey(), '1') } catch { /* 存不下也先收起 */ }
+  paperOpen.value = false
+}
+async function loadSolar() {
+  try { solar.value = await request('/public/home/solar-term') }
+  catch { solar.value = null }
+}
+onLoad(() => { load(); loadSolar() })
+onShow(() => { refreshFavorites().catch(() => {}); paintBar(); claimBirthday(); loadSolar() })
 onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path: '/pages/home/index' }))
 </script>
 
@@ -90,13 +107,6 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
         <text>SUGAR</text>
         <text>AESTHETICS</text>
       </view>
-    </view>
-
-    <!-- 生日彩蛋：仅生日当天显示 -->
-    <view v-if="birthday?.birthdayToday" class="birthday-banner">
-      <text class="birthday-title">生日快乐，今天也要甜甜的</text>
-      <text v-if="birthday.rewarded && birthday.points > 0" class="birthday-note">生日积分 +{{ birthday.points }} 已到账，去「我的」看看</text>
-      <text v-else class="birthday-note">糖诗陪你过生日，愿新岁妆成如愿</text>
     </view>
 
     <!-- 寄语 -->
@@ -121,6 +131,22 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
         <view class="slogan-rule"></view>
         <text class="slogan-text">重要场合，找糖诗</text>
         <view class="slogan-rule"></view>
+      </view>
+      <text v-if="solar?.line" class="solar-line">{{ solar.name }} · {{ solar.line }}</text>
+    </view>
+
+    <view v-if="paperOpen" class="paper-mask">
+      <view class="paper-wrap">
+        <view class="paper-twist"></view>
+        <view class="paper">
+          <text class="paper-kicker">糖纸</text>
+          <text class="paper-title">生日快乐</text>
+          <text class="paper-line">今天也要甜甜的</text>
+          <text v-if="birthday?.rewarded && birthday.points > 0" class="paper-note">生日积分 +{{ birthday.points }} 已到账</text>
+          <text v-else class="paper-note">糖诗陪你过生日</text>
+          <button class="paper-btn" @tap="closePaper">收下</button>
+        </view>
+        <view class="paper-twist"></view>
       </view>
     </view>
 
@@ -151,9 +177,16 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .brandbar{padding:calc(56rpx + env(safe-area-inset-top)) 56rpx 0;display:flex;align-items:flex-start;justify-content:space-between}
 .brand-logo{width:224rpx;height:61rpx;display:block}
 .brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:18rpx;letter-spacing:6rpx;color:#A39A8C;line-height:1.9}
-.birthday-banner{margin:48rpx 56rpx 0;padding:36rpx 40rpx;border:1rpx solid #BFA05A;border-radius:16rpx;background:#FBF6E9;text-align:center}
-.birthday-title{display:block;font-size:34rpx;letter-spacing:6rpx;color:#2E4A3E;line-height:1.6}
-.birthday-note{display:block;margin-top:14rpx;font-size:24rpx;letter-spacing:3rpx;color:#8A7A52;line-height:1.7}
+.solar-line{padding:0 56rpx;text-align:center;font-size:24rpx;letter-spacing:4rpx;color:#8A7A52;line-height:1.7}
+.paper-mask{position:fixed;left:0;right:0;top:0;bottom:0;z-index:30;background:rgba(38,34,30,.45);display:flex;align-items:center;justify-content:center;padding:48rpx}
+.paper-wrap{display:flex;align-items:center;width:100%}
+.paper-twist{width:28rpx;height:64rpx;background:#F3E6C4;border-radius:8rpx;flex-shrink:0}
+.paper{flex:1;margin:0 -8rpx;padding:64rpx 36rpx 48rpx;background:#FBF6E9;border:1rpx solid #BFA05A;text-align:center}
+.paper-kicker{display:block;font-size:22rpx;letter-spacing:8rpx;color:#BFA05A}
+.paper-title{display:block;margin-top:28rpx;font-size:56rpx;letter-spacing:10rpx;color:#2E4A3E}
+.paper-line{display:block;margin-top:24rpx;font-size:30rpx;letter-spacing:4rpx;color:#26221E}
+.paper-note{display:block;margin-top:18rpx;font-size:24rpx;letter-spacing:2rpx;color:#8A7A52}
+.paper-btn{margin-top:40rpx;background:#2E4A3E;color:#FBF6E9;border-radius:999rpx;font-size:28rpx;letter-spacing:6rpx}
 .letter{margin-top:88rpx;padding:0 56rpx;display:flex;gap:36rpx}
 .letter-main{flex:1}
 .letter-title{display:block;font-weight:400;font-size:82rpx;line-height:1.62;letter-spacing:15rpx}
@@ -161,8 +194,9 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .letter-vertical{display:flex;flex-direction:column;align-items:center;padding-top:12rpx}
 .letter-vertical text{font-size:22rpx;color:#2E4A3E;line-height:1.9}
 .letter-vline{width:1rpx;height:104rpx;background:#BFA05A;margin-top:24rpx}
-.slogan-zone{flex:1;display:flex;align-items:center;padding:48rpx 0}
-.slogan{flex:1;padding:0 56rpx;display:flex;align-items:center;gap:36rpx}
+.slogan-zone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28rpx;padding:48rpx 0}
+.slogan{width:100%;box-sizing:border-box}
+.slogan{flex:none;width:100%;padding:0 56rpx;display:flex;align-items:center;gap:36rpx}
 .slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
 .slogan-text{font-size:26rpx;letter-spacing:12rpx;white-space:nowrap}
 .bottom-block{padding-bottom:8rpx}

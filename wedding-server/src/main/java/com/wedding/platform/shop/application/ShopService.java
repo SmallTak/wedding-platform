@@ -465,7 +465,7 @@ public class ShopService {
     }
 
     /**
-     * 系统奖励积分（如首次收藏奖励）：不需要凭证，同一 reason 只发一次。
+     * 系统奖励积分（如生日积分）：不需要凭证，同一 reason 只发一次。
      * 返回 true 表示本次实际发放，false 表示此前已发过。
      */
     @Transactional

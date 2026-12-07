@@ -6,6 +6,7 @@ const props = defineProps({
   beforeUrl: { type: String, required: true },
   afterUrl: { type: String, required: true },
   alt: { type: String, default: '妆前妆后对比' },
+  line: { type: String, default: '' },
 })
 
 const root = ref(null)
@@ -17,6 +18,17 @@ let hintFrame = null
 
 const clipStyle = computed(() => ({ clipPath: `inset(0 ${100 - position.value}% 0 0)` }))
 const handleStyle = computed(() => ({ left: `${position.value}%` }))
+const showLine = ref(false)
+
+function syncLine() {
+  if (!String(props.line || '').trim()) {
+    showLine.value = false
+    return
+  }
+  // 妆后在下层。滑杆拖到左边，画面大部分是妆后，句子才浮出来；拖回去就收起。
+  if (position.value <= 38) showLine.value = true
+  else if (position.value >= 55) showLine.value = false
+}
 
 onMounted(() => {
   // 预加载两张图，避免拖动时闪烁
@@ -62,6 +74,7 @@ function updateFromClientX(clientX) {
   if (!rect || rect.width === 0) return
   const next = ((clientX - rect.left) / rect.width) * 100
   position.value = Math.min(98, Math.max(2, next))
+  syncLine()
 }
 
 // 手势方向锁定：横向才拖对比线，竖向交给页面滚动（touch-action: pan-y 配合）
@@ -125,6 +138,7 @@ function onPointerUp(event) {
 function onKeydown(event) {
   if (event.key === 'ArrowLeft') position.value = Math.max(2, position.value - 4)
   if (event.key === 'ArrowRight') position.value = Math.min(98, position.value + 4)
+  syncLine()
 }
 </script>
 
@@ -156,5 +170,6 @@ function onKeydown(event) {
         <ChevronsLeftRight :size="16" />
       </span>
     </div>
+    <p v-if="showLine" class="compare-line">{{ line }}</p>
   </div>
 </template>

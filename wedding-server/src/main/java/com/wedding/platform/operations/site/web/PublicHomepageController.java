@@ -1,6 +1,7 @@
 package com.wedding.platform.operations.site.web;
 
 import com.wedding.platform.operations.site.application.HomepageService;
+import com.wedding.platform.operations.site.application.SolarTermLines;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,5 +47,15 @@ public class PublicHomepageController {
                 .eTag(cached.eTag())
                 .header(HttpHeaders.CACHE_CONTROL, "public, no-cache")
                 .body(cached.body());
+    }
+
+    /**
+     * 当天的节气一行。单独算，不放进首页缓存，避免换日之后还是昨天的句子。
+     *
+     * @return 节气名和那一句
+     */
+    @GetMapping("/solar-term")
+    public SolarTermLines.Line solarTerm() {
+        return SolarTermLines.today();
     }
 }

@@ -54,7 +54,7 @@ onShareAppMessage(() => ({ title: detail.value?.collection.title || '糖诗美�
     <text v-if="detail.collection.creators?.length" class="muted">创作团队：{{ detail.collection.creators.map(c => c.displayName).join(' / ') }}</text>
     <template v-if="comparePairs.length">
       <text class="compare-heading">妆前妆后对比</text>
-      <CompareSlider v-for="(pair, index) in comparePairs" :key="index" class="compare-block" :before-url="media(pair.BEFORE.previewUrl || pair.BEFORE.originalUrl)" :after-url="media(pair.AFTER.previewUrl || pair.AFTER.originalUrl)" />
+      <CompareSlider v-for="(pair, index) in comparePairs" :key="index" class="compare-block" :before-url="media(pair.BEFORE.previewUrl || pair.BEFORE.originalUrl)" :after-url="media(pair.AFTER.previewUrl || pair.AFTER.originalUrl)" :line="detail.afterLine || ''" />
     </template>
     <image v-for="(photo, index) in detail.photos" :key="photo.id" class="gallery-image" :src="media(photo.previewUrl)" mode="widthFix" lazy-load @tap="preview(index)"/>
     <view v-if="feedbackList.length" class="feedback-section">

@@ -90,16 +90,12 @@ class CustomerFeaturesFlowTests {
         mvc.perform(get("/api/customer/favorites").header("Authorization", token)).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(put("/api/customer/favorites/9223372036854775807").header("Authorization", token)).andExpect(status().isNotFound());
     }
-    @Test void firstFavoriteGrantsFivePointsOnlyOnce() throws Exception {
+    @Test void favoriteDoesNotGrantPoints() throws Exception {
         String path = "/api/customer/favorites/" + work.getId();
         mvc.perform(put(path).header("Authorization", token)).andExpect(status().isOk());
-        var entries = pointLedger.findAllByUserIdOrderByCreatedAtDescIdDesc(customer);
-        assertEquals(1, entries.size());
-        assertEquals(5, entries.get(0).getDelta());
-        assertEquals("首次收藏奖励", entries.get(0).getReason());
-        assertEquals(5, pointAccounts.findById(customer).orElseThrow().getBalance());
+        assertTrue(pointLedger.findAllByUserIdOrderByCreatedAtDescIdDesc(customer).isEmpty());
+        assertEquals(0, pointAccounts.findById(customer).map(account -> account.getBalance()).orElse(0));
 
-        // 取消后再次收藏、以及收藏第二件作品，都不应重复发奖
         mvc.perform(delete(path).header("Authorization", token)).andExpect(status().isOk());
         mvc.perform(put(path).header("Authorization", token)).andExpect(status().isOk());
         var second = new WorkCollection(); second.setTitle("第二件作品"); second.setCategoryId(work.getCategoryId());
@@ -107,8 +103,8 @@ class CustomerFeaturesFlowTests {
         second.setPublishStatus(PublishStatus.PUBLISHED); second.setReviewStatus(ReviewStatus.APPROVED);
         second.setSortOrder(0); second.setFeatured(false); second.setPinned(false); collections.saveAndFlush(second);
         mvc.perform(put("/api/customer/favorites/" + second.getId()).header("Authorization", token)).andExpect(status().isOk());
-        assertEquals(1, pointLedger.findAllByUserIdOrderByCreatedAtDescIdDesc(customer).size());
-        assertEquals(5, pointAccounts.findById(customer).orElseThrow().getBalance());
+        assertTrue(pointLedger.findAllByUserIdOrderByCreatedAtDescIdDesc(customer).isEmpty());
+        assertEquals(0, pointAccounts.findById(customer).map(account -> account.getBalance()).orElse(0));
     }
     @Test void favoritesCanBeFilteredByCategory() throws Exception {
         var otherCategory = new ContentCategory(); otherCategory.setName("Other " + UUID.randomUUID());

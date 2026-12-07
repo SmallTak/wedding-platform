@@ -4,9 +4,11 @@ import { getCurrentInstance, onMounted, onUnmounted, ref } from 'vue'
 const props = defineProps({
   beforeUrl: { type: String, required: true },
   afterUrl: { type: String, required: true },
+  line: { type: String, default: '' },
 })
 
 const ratio = ref(0.5)
+const showLine = ref(false)
 const widthPx = ref(0)
 const instance = getCurrentInstance()
 let wiggleTimer = null
@@ -38,9 +40,20 @@ function measure(callback) {
  * 按触摸横坐标把对比线位置换算成 0~1 比例（相对容器左边缘/宽度，越界钳制）。
  * @param {number} clientX 触摸点的 clientX
  */
+function syncLine() {
+  if (!String(props.line || '').trim()) {
+    showLine.value = false
+    return
+  }
+  // 妆后在下层。滑杆拖到左边，画面大部分是妆后，句子才浮出来；拖回去就收起。
+  if (ratio.value <= 0.38) showLine.value = true
+  else if (ratio.value >= 0.55) showLine.value = false
+}
+
 function applyRatio(clientX) {
   if (!rectCache || !rectCache.width) return
   ratio.value = Math.min(1, Math.max(0, (clientX - rectCache.left) / rectCache.width))
+  syncLine()
 }
 
 /**
@@ -127,6 +140,7 @@ onUnmounted(stopWiggle)
     <view class="compare-handle" :style="{ left: `${ratio * 100}%` }">
       <view class="compare-knob"><text>‹ ›</text></view>
     </view>
+    <text v-if="showLine" class="compare-line">{{ line }}</text>
   </view>
 </template>
 
@@ -140,4 +154,5 @@ onUnmounted(stopWiggle)
 .compare-tag-after{right:20rpx}
 .compare-handle{position:absolute;top:0;bottom:0;width:4rpx;margin-left:-2rpx;background:rgba(255,253,248,.95);z-index:4;pointer-events:none}
 .compare-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:76rpx;height:76rpx;border-radius:50%;background:#fffdf8;color:#254b39;display:flex;align-items:center;justify-content:center;font-size:28rpx;box-shadow:0 4rpx 16rpx rgba(28,33,29,.25)}
+.compare-line{position:absolute;left:50%;bottom:28rpx;transform:translateX(-50%);z-index:6;max-width:78%;padding:12rpx 22rpx;border-radius:999rpx;background:rgba(251,246,233,.92);color:#2E4A3E;font-size:24rpx;letter-spacing:2rpx;text-align:center;line-height:1.6;pointer-events:none}
 </style>

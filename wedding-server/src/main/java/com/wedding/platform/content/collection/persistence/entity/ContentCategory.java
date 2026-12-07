@@ -30,4 +30,8 @@ public class ContentCategory extends BaseBusinessEntity {
 
     @Column(nullable = false, length = 32)
     private String status;
+
+    /** 这个分类的作品没写自己的一句时，妆后用这句。 */
+    @Column(name = "after_line", length = 40)
+    private String afterLine;
 }

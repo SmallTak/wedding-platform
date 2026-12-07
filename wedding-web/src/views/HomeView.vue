@@ -35,6 +35,7 @@ const collections = ref([])
 const feedback = ref([])
 const carousel = ref([])
 const about = ref({ summary: '', offerings: [] })
+const solarTerm = ref(null)
 const currentWorkIndex = ref(0)
 const keyword = ref('')
 const appliedKeyword = ref('')
@@ -61,7 +62,7 @@ onMounted(async () => {
   document.addEventListener('keydown', handlePageKeydown)
   publicApi.trackVisit('SITE').catch(() => {})
   useCustomerFavoritesStore().refresh()
-  await Promise.all([loadStatus(), loadCategories(), loadHomepage()])
+  await Promise.all([loadStatus(), loadCategories(), loadHomepage(), loadSolarTerm()])
 })
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handlePageKeydown)
@@ -72,6 +73,15 @@ onBeforeUnmount(() => {
  * 展开/收起顶部搜索框，展开时关闭菜单并聚焦搜索输入框。
  * @returns {Promise<void>}
  */
+async function loadSolarTerm() {
+  try {
+    const { data } = await publicApi.solarTerm()
+    solarTerm.value = data
+  } catch {
+    solarTerm.value = null
+  }
+}
+
 async function toggleSearch() {
   searchOpen.value = !searchOpen.value
   menuOpen.value = false
@@ -426,6 +436,7 @@ function formatDate(value) {
         <div class="hero-content">
           <p class="eyebrow">糖诗美学</p>
           <h1>重要场合，<br />找糖诗。</h1>
+          <p v-if="solarTerm?.line" class="hero-solar">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
           <p class="hero-copy">婚礼、仪式，以及值得认真相待的聚会。把心意做成可以记住的现场。</p>
           <div class="hero-actions">
             <a class="hero-primary-link" href="#works">浏览作品案例 <ArrowDown :size="17" /></a>

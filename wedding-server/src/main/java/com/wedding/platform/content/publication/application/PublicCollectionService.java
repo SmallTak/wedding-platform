@@ -244,7 +244,8 @@ public class PublicCollectionService {
                 && collection.getVisibility() == ContentVisibility.PUBLIC
                 && collection.getPublishStatus() == PublishStatus.PUBLISHED
                 && collection.getReviewStatus() == ReviewStatus.APPROVED;
-        return new PublicCollectionDtos.CollectionDetail(toSummary(collection), publicPhotos, inquirySourceAvailable);
+        return new PublicCollectionDtos.CollectionDetail(
+                toSummary(collection), publicPhotos, inquirySourceAvailable, afterLine(collection));
     }
 
     /**
@@ -274,6 +275,18 @@ public class PublicCollectionService {
                 request.password(),
                 clientAddress
         );
+    }
+
+    /** 作品写了用作品的一句，没写用分类默认，都没有就不浮字。 */
+    private String afterLine(WorkCollection collection) {
+        if (StringUtils.hasText(collection.getAfterLine())) {
+            return collection.getAfterLine().trim();
+        }
+        return categoryRepository.findById(collection.getCategoryId())
+                .map(ContentCategory::getAfterLine)
+                .filter(StringUtils::hasText)
+                .map(String::trim)
+                .orElse(null);
     }
 
     private PublicCollectionDtos.CollectionSummary toSummary(WorkCollection collection) {

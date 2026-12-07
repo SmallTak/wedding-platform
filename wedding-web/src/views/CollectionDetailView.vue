@@ -327,6 +327,7 @@ function photoFailed() {
             :before-url="pair.BEFORE.previewUrl || pair.BEFORE.originalUrl"
             :after-url="pair.AFTER.previewUrl || pair.AFTER.originalUrl"
             :alt="`${collection.title} 妆前妆后对比 ${index + 1}`"
+            :line="detail?.afterLine || ''"
           />
         </div>
       </section>
