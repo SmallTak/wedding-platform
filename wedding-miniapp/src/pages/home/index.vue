@@ -139,10 +139,6 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
     <!-- 左上 logo -->
     <view class="brandbar">
       <image class="brand-logo" src="/static/brand/tangshi-lockup-2026-light.png" mode="aspectFit" aria-label="糖诗·美学" />
-      <view class="brand-est">
-        <text>SUGAR</text>
-        <text>AESTHETICS</text>
-      </view>
     </view>
 
     <!-- 寄语 -->
@@ -211,7 +207,6 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
 .brandbar{padding:calc(8rpx + env(safe-area-inset-top)) 200rpx 0 56rpx;display:flex;align-items:flex-start;justify-content:space-between}
 .brand-logo{width:224rpx;height:61rpx;display:block}
-.brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:16rpx;letter-spacing:4rpx;color:#A39A8C;line-height:1.9}
 .solar-line{padding:0 56rpx;text-align:center;font-size:24rpx;letter-spacing:4rpx;color:#8A7A52;line-height:1.7}
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,247,242,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
@@ -226,12 +221,12 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .letter-sub{display:block;margin-top:32rpx;font-size:28rpx;line-height:1.8;letter-spacing:2rpx;color:#5C554A}
 .letter-vertical{display:flex;flex-direction:column;align-items:center;padding-top:8rpx}
 .letter-vertical text{font-size:22rpx;color:#2E4A3E;line-height:1.75}
-.letter-vline{width:1rpx;height:72rpx;background:#BFA05A;margin-top:16rpx}
+.letter-vline{width:1rpx;height:36rpx;background:#BFA05A;margin-top:16rpx}
 .slogan-zone{width:100%;display:flex;flex-direction:column;align-items:center;gap:16rpx}
 .slogan{flex:none;width:100%;box-sizing:border-box;padding:0 56rpx;display:flex;align-items:center;gap:24rpx}
 .slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
 .slogan-text{font-size:28rpx;letter-spacing:10rpx;white-space:nowrap}
-.between{flex:none;margin:90rpx 0 16vh;display:flex;align-items:center;justify-content:center}
+.between{flex:none;margin:90rpx 0 24vh;display:flex;align-items:center;justify-content:center}
 .bottom-block{padding-bottom:40rpx}
 .grid{margin:0 56rpx;display:flex;flex-wrap:wrap;border-top:1rpx solid #E4DDCE;border-left:1rpx solid #E4DDCE}
 .cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:34rpx 6rpx 28rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
