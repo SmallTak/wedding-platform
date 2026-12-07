@@ -9,6 +9,23 @@ const home = ref(null), loading = ref(false), error = ref('')
 const birthday = ref(null)
 const solar = ref(null)
 const paperOpen = ref(false)
+const bursts = [
+  { id: 'a', left: '18%', top: '22%', delay: 0 },
+  { id: 'b', left: '78%', top: '18%', delay: 160 },
+  { id: 'c', left: '48%', top: '34%', delay: 80 },
+]
+const SPARK_COLORS = ['#F4D58D', '#E7B3A1', '#F7F1DE', '#C9856A', '#D7E4DC']
+function raysOf(burst) {
+  const count = 14
+  return Array.from({ length: count }, (_, index) => ({
+    id: `${burst.id}-${index}`,
+    rotate: `rotate(${index * (360 / count)}deg)`,
+    color: SPARK_COLORS[index % SPARK_COLORS.length],
+    delay: `${burst.delay + (index % 3) * 40}ms`,
+    tall: index % 2 === 0,
+  }))
+}
+function holdPaper() {}
 /**
  * 首页项目列表（后台「关于糖诗」配置的 offerings），无数据时为空数组。
  */
@@ -76,7 +93,7 @@ function birthdayPaperKey() {
   const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(new Date())
   return `tangshi-birthday-paper-${year}`
 }
-// 生日当天打开首页领取积分（幂等），并弹出一张糖纸。一年只弹一次。订阅消息等认证后再接。
+// 生日当天打开首页领取积分（幂等），并炸开一束礼花，糖纸从中间弹出。一年只弹一次。订阅消息等认证后再接。
 async function claimBirthday() {
   if (!session.token) { birthday.value = null; paperOpen.value = false; return }
   try {
@@ -99,6 +116,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 </script>
 
 <template>
+  <view class="home-root">
   <view class="home-page">
     <!-- 左上 logo -->
     <view class="brandbar">
@@ -135,21 +153,6 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       <text v-if="solar?.line" class="solar-line">{{ solar.name }} · {{ solar.line }}</text>
     </view>
 
-    <view v-if="paperOpen" class="paper-mask">
-      <view class="paper-wrap">
-        <view class="paper-twist"></view>
-        <view class="paper">
-          <text class="paper-kicker">糖纸</text>
-          <text class="paper-title">生日快乐</text>
-          <text class="paper-line">今天也要甜甜的</text>
-          <text v-if="birthday?.rewarded && birthday.points > 0" class="paper-note">生日积分 +{{ birthday.points }} 已到账</text>
-          <text v-else class="paper-note">糖诗陪你过生日</text>
-          <button class="paper-btn" @tap="closePaper">收下</button>
-        </view>
-        <view class="paper-twist"></view>
-      </view>
-    </view>
-
     <!-- 项目网格（锚定底部） -->
     <view class="bottom-block">
       <view v-if="loading && !home" class="grid-state">正在准备美好…</view>
@@ -170,16 +173,49 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       </view>
     </view>
   </view>
+
+  <view v-if="paperOpen" class="paper-mask" @touchmove.stop.prevent="holdPaper">
+    <view v-for="burst in bursts" :key="burst.id" class="burst" :style="{ left: burst.left, top: burst.top }">
+      <view class="burst-core" :style="{ animationDelay: burst.delay + 'ms' }"></view>
+      <view v-for="ray in raysOf(burst)" :key="ray.id" class="ray" :style="{ transform: ray.rotate }">
+        <view class="ray-body" :class="ray.tall ? 'ray-long' : 'ray-short'" :style="{ background: ray.color, animationDelay: ray.delay }"></view>
+      </view>
+    </view>
+    <view class="paper-wrap paper-pop">
+      <view class="paper-twist"></view>
+      <view class="paper">
+        <text class="paper-kicker">糖纸</text>
+        <text class="paper-title">生日快乐</text>
+        <text class="paper-line">今天也要甜甜的</text>
+        <text v-if="birthday?.rewarded && birthday.points > 0" class="paper-note">生日积分 +{{ birthday.points }} 已到账</text>
+        <text v-else class="paper-note">糖诗陪你过生日</text>
+        <button class="paper-btn" @tap="closePaper">收下</button>
+      </view>
+      <view class="paper-twist"></view>
+    </view>
+  </view>
+  </view>
 </template>
 
 <style scoped>
+.home-root{min-height:100vh}
 .home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
 .brandbar{padding:calc(56rpx + env(safe-area-inset-top)) 56rpx 0;display:flex;align-items:flex-start;justify-content:space-between}
 .brand-logo{width:224rpx;height:61rpx;display:block}
 .brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:18rpx;letter-spacing:6rpx;color:#A39A8C;line-height:1.9}
 .solar-line{padding:0 56rpx;text-align:center;font-size:24rpx;letter-spacing:4rpx;color:#8A7A52;line-height:1.7}
-.paper-mask{position:fixed;left:0;right:0;top:0;bottom:0;z-index:30;background:rgba(38,34,30,.45);display:flex;align-items:center;justify-content:center;padding:48rpx}
-.paper-wrap{display:flex;align-items:center;width:100%}
+.paper-mask{position:fixed;left:0;top:0;right:0;bottom:0;width:100%;height:100%;z-index:1000;background:rgba(38,34,30,.42);display:flex;align-items:center;justify-content:center;padding:48rpx;box-sizing:border-box}
+.burst{position:absolute;width:0;height:0;z-index:1}
+.burst-core{position:absolute;left:0;top:0;width:18rpx;height:18rpx;margin:-9rpx 0 0 -9rpx;border-radius:50%;background:#FFF6D8;animation:core .9s ease-out forwards}
+.ray{position:absolute;left:0;top:0;width:0;height:0}
+.ray-body{position:absolute;left:0;top:0;width:8rpx;border-radius:8rpx;transform-origin:center bottom;opacity:0;animation:shoot 1.15s ease-out forwards}
+.ray-long{height:96rpx}
+.ray-short{height:58rpx}
+.paper-wrap{position:relative;z-index:2;display:flex;align-items:center;width:100%}
+.paper-pop{animation:paper-in .7s ease-out .18s both}
+@keyframes shoot{0%{transform:translate(-50%,0) scaleY(.2);opacity:0}20%{opacity:1}100%{transform:translate(-50%,-260rpx) scaleY(1);opacity:0}}
+@keyframes core{0%{transform:scale(.3);opacity:1}100%{transform:scale(7);opacity:0}}
+@keyframes paper-in{0%{transform:scale(.12) rotate(-14deg);opacity:0}68%{transform:scale(1.06) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
 .paper-twist{width:28rpx;height:64rpx;background:#F3E6C4;border-radius:8rpx;flex-shrink:0}
 .paper{flex:1;margin:0 -8rpx;padding:64rpx 36rpx 48rpx;background:#FBF6E9;border:1rpx solid #BFA05A;text-align:center}
 .paper-kicker{display:block;font-size:22rpx;letter-spacing:8rpx;color:#BFA05A}
