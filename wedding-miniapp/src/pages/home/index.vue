@@ -208,7 +208,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root{min-height:100vh}
-.home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
+.home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
 .brandbar{padding:calc(8rpx + env(safe-area-inset-top)) 40rpx 0 56rpx;display:flex;align-items:flex-start;justify-content:space-between}
 .brand-logo{width:224rpx;height:61rpx;display:block}
 .brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:16rpx;letter-spacing:4rpx;color:#A39A8C;line-height:1.9}
@@ -220,7 +220,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .greet-word{color:#26221E;font-size:46rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 .greet-gift{color:#8A7A52;font-size:28rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 @keyframes greet-in{0%{transform:scale(.3)}100%{transform:scale(1)}}
-.letter{margin-top:0;padding:0 72rpx 0 56rpx;display:flex;gap:28rpx}
+.letter{margin-top:120rpx;padding:0 72rpx 0 56rpx;display:flex;gap:28rpx}
 .letter-main{flex:1}
 .letter-title{display:block;font-weight:400;font-size:76rpx;line-height:1.28;letter-spacing:10rpx}
 .letter-sub{display:block;margin-top:48rpx;font-size:28rpx;line-height:1.8;letter-spacing:2rpx;color:#5C554A}
@@ -231,7 +231,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .slogan{flex:none;width:100%;box-sizing:border-box;padding:0 56rpx;display:flex;align-items:center;gap:24rpx}
 .slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
 .slogan-text{font-size:28rpx;letter-spacing:10rpx;white-space:nowrap}
-.between{flex:none;margin:0;display:flex;align-items:center;justify-content:center}
+.between{flex:1;margin:0;display:flex;align-items:center;justify-content:center}
 .bottom-block{padding-bottom:88rpx}
 .grid{margin:0 56rpx;display:flex;flex-wrap:wrap;border-top:1rpx solid #E4DDCE;border-left:1rpx solid #E4DDCE}
 .cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:40rpx 6rpx 34rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
