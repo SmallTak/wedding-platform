@@ -5,7 +5,10 @@
       "style": {
         "navigationStyle": "custom",
         "navigationBarTitleText": "",
-        "navigationBarTextStyle": "white"
+        "navigationBarTextStyle": "white",
+        "usingComponents": {
+          "confetti": "/wxcomponents/confetti/confetti"
+        }
       }
     },
     {
@@ -89,13 +92,13 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarBackgroundColor": "#f7f5ee",
-    "backgroundColor": "#f7f5ee"
+    "navigationBarBackgroundColor": "#FAF7F2",
+    "backgroundColor": "#FAF7F2"
   },
   "tabBar": {
-    "color": "#807d70",
-    "selectedColor": "#294e43",
-    "backgroundColor": "#fffef9",
+    "color": "#A39A8C",
+    "selectedColor": "#26221E",
+    "backgroundColor": "#FAF7F2",
     "borderStyle": "white",
     "list": [
       {

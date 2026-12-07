@@ -70,10 +70,10 @@ onLoad(() => { if (!loaded.value) load() })
 .category-bar { margin: 24rpx -36rpx 4rpx; border-top: 1px solid #e4ddce; border-bottom: 1px solid #e4ddce; }
 .category-track { display: flex; gap: 8rpx; padding: 0 28rpx; white-space: nowrap; }
 .category-item { display: inline-block; padding: 20rpx 16rpx; font-size: 14px; color: #817d70; border-bottom: 3rpx solid transparent; }
-.category-item.active { color: #294e43; border-bottom-color: #bfa05a; }
+.category-item.active { color: #26221E; border-bottom-color: #bfa05a; }
 .product-card { padding-bottom: 24rpx; }
 .product-image { width: 100%; height: 420rpx; border-radius: 12rpx; margin-bottom: 16rpx; background: #edece2; }
 .product-intro { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .product-meta { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 12rpx; color: #817d70; font-size: 14px; }
-.variant-count { color: #294e43; }
+.variant-count { color: #8A7A52; }
 </style>

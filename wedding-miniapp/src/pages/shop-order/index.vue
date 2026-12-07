@@ -140,7 +140,7 @@ onShow(load)
       <view v-if="order.status === 'PAID' && order.verifyCode" class="panel verify-panel">
         <text class="verify-title">线下核销码</text>
         <text class="verify-code" :selectable="true">{{ order.verifyCode }}</text>
-        <text class="muted">到店出示核销码，店员核销后即可提货/享受服务。</text>
+        <text class="muted">到店报这串数字</text>
         <button class="secondary verify-copy" @tap="copyVerifyCode">复制核销码</button>
       </view>
       <view v-else-if="order.status === 'REDEEMED' || order.status === 'COMPLETED'" class="panel receipt">
@@ -150,7 +150,7 @@ onShow(load)
         <view class="receipt-row"><text>赠送积分</text><text>{{ order.pointsAwarded || 0 }}</text></view>
         <text class="receipt-foot">已交到你手里</text>
       </view>
-      <text v-if="order.status === 'PAID'" class="muted">支付成功，赠送积分已到账。到店出示核销码，取走之后这里会换成一张小票。</text>
+      <text v-if="order.status === 'PAID'" class="muted">取走之后，这里换成一张小票。</text>
       <text v-else-if="order.status === 'CANCELLED'" class="muted">订单已取消。</text>
     </template>
   </view>
@@ -159,15 +159,15 @@ onShow(load)
 <style scoped>
 .cart-row { display: flex; gap: 24rpx; align-items: flex-start; }
 .cart-image { width: 140rpx; height: 140rpx; border-radius: 12rpx; background: #edece2; flex-shrink: 0; }
-.cart-image-empty { display: flex; align-items: center; justify-content: center; color: #294e43; font-family: serif; }
+.cart-image-empty { display: flex; align-items: center; justify-content: center; color: #26221E; font-family: serif; }
 .cart-copy { flex: 1; min-width: 0; }
 .cart-name { margin-top: 0; }
 .variant-name { display: block; margin-top: 4rpx; }
-.phone { color: #294e43; }
+.phone { color: #26221E; }
 .pay-btn { margin-top: 32rpx; }
 .cancel-btn { margin-top: 16rpx; }
 .verify-panel { display: flex; flex-direction: column; align-items: center; gap: 12rpx; text-align: center; }
-.verify-title { font-size: 28rpx; color: #294e43; letter-spacing: 4rpx; }
+.verify-title { font-size: 28rpx; color: #26221E; letter-spacing: 4rpx; }
 .verify-code { font-size: 64rpx; font-weight: 700; letter-spacing: 10rpx; color: #26221e; }
 .verify-copy { margin-top: 8rpx; }
 .receipt { align-items: stretch; text-align: left; background: #FBF6E9; border: 1rpx dashed #BFA05A; }

@@ -9,8 +9,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 小程序首页生日彩蛋：登录用户打开首页时调用，生日当天首次调用发放生日积分（幂等），
- * 返回是否生日、积分是否到账，供首页展示祝福文案。
+ * 小程序首页生日：登录用户每次进入首页调用。生日当天返回祝福语和赠送内容，供首页放礼花。
+ * 积分按年幂等，同一年只发放一次。
  */
 @RestController
 @RequestMapping("/api/customer/birthday")

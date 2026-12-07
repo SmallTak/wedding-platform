@@ -35,6 +35,10 @@ public class WechatNotifyConfig {
     @Column(name = "birthday_blessing", length = 200)
     private String birthdayBlessing;
 
+    /** 首页礼花下方展示的赠送内容，空则按积分写成「生日赠送 N 积分」。 */
+    @Column(name = "birthday_gift", length = 80)
+    private String birthdayGift;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 

@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -175,20 +176,26 @@ public final class ShopDtos {
      * 生日配置请求记录。
      *
      * @param templateId 模板ID
-     * @param blessing 字符串
+     * @param blessing 祝福语，空则首页用默认句
+     * @param points 生日赠送积分，缺省表示不修改
+     * @param gift 赠送的东西，空表示首页改按积分写
      */
     public record BirthdayConfigRequest(
             @Size(max = 64) String templateId,
-            @Size(max = 200) String blessing
+            @Size(max = 200) String blessing,
+            @Min(0) @Max(10000) Integer points,
+            @Size(max = 80) String gift
     ) {}
 
     /**
      * 生日配置响应记录。
      *
      * @param templateId 模板ID
-     * @param blessing 字符串
+     * @param blessing 祝福语
+     * @param points 生日赠送积分
+     * @param gift 赠送的东西，未配置时为空字符串
      */
-    public record BirthdayConfigResponse(String templateId, String blessing) {}
+    public record BirthdayConfigResponse(String templateId, String blessing, int points, String gift) {}
 
     /**
      * 生日发送响应记录。

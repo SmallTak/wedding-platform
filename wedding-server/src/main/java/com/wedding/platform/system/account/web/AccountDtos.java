@@ -196,6 +196,7 @@ public final class AccountDtos {
      * @param contactPhone 联系人电话
      * @param city 城市
      * @param birthDate 出生日期
+     * @param birthdayToday 今天是否按阴历过生日
      * @param accountType 账号类型
      * @param accountStatus 账号状态
      * @param mustChangePassword 是否must变更密码
@@ -220,6 +221,7 @@ public final class AccountDtos {
             String contactPhone,
             String city,
             LocalDate birthDate,
+            boolean birthdayToday,
             String accountType,
             String accountStatus,
             boolean mustChangePassword,

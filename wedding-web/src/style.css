@@ -329,9 +329,13 @@ textarea:focus-visible {
 .hero-content {
   position: absolute;
   z-index: 2;
-  bottom: clamp(116px, 14vh, 168px);
+  bottom: 40px;
   left: clamp(24px, 7vw, 112px);
-  width: min(520px, 52%);
+  width: min(640px, calc(100% - 220px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .eyebrow,
@@ -344,7 +348,7 @@ textarea:focus-visible {
 }
 
 .hero-content .eyebrow {
-  margin-bottom: 20px;
+  margin: 0;
   color: rgba(255, 253, 248, 0.76);
 }
 
@@ -357,17 +361,22 @@ textarea:focus-visible {
 }
 
 .hero-solar {
-  margin: 18px 0 0;
+  margin: 0;
   color: rgba(255, 253, 248, 0.82);
   font-size: 13px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.08em;
+}
+.hero-copy,
+.hero-solar,
+.hero-content h1 {
+  max-width: 100%;
+  min-width: 0;
 }
 .hero-copy {
-  max-width: 30em;
-  margin: 24px 0 28px;
+  margin: 0;
   color: rgba(255, 253, 248, 0.86);
   font-size: 15px;
-  line-height: 2;
+  line-height: 1.7;
 }
 
 .hero-link,
@@ -476,13 +485,11 @@ textarea:focus-visible {
 }
 
 .hero-caption {
-  position: absolute;
-  z-index: 2;
-  bottom: 46px;
-  left: clamp(24px, 7vw, 112px);
-  margin: 0;
+  position: static;
+  z-index: auto;
+  margin: 4px 0 0;
   display: grid;
-  gap: 5px;
+  gap: 4px;
   color: rgba(255, 253, 248, 0.72);
   font-size: 11px;
 }
@@ -547,12 +554,32 @@ textarea:focus-visible {
 
 .home-page .content-section,
 .home-page .homepage-feedback-section {
-  padding-top: 72px;
-  padding-bottom: 72px;
+  padding-top: 52px;
+  padding-bottom: 36px;
 }
 
 .home-page .section-heading {
-  margin-bottom: 32px;
+  margin-bottom: 24px;
+  justify-content: flex-start;
+  gap: 16px 36px;
+}
+
+.home-page .section-heading .text-link,
+.home-page .section-heading .works-filter-state {
+  margin-left: auto;
+}
+
+.home-page .work-grid {
+  gap: 32px 24px;
+}
+
+.home-page .brand-story-section {
+  padding: 52px clamp(24px, 7vw, 112px);
+  gap: clamp(28px, 4vw, 56px);
+}
+
+.home-page .brand-story-copy p {
+  line-height: 1.85;
 }
 
 .brand-story-copy p {
@@ -2701,13 +2728,14 @@ textarea:focus-visible {
 
   .hero-content {
     right: 22px;
-    bottom: 112px;
+    bottom: 84px;
     left: 22px;
     width: auto;
+    gap: 10px;
   }
 
   .hero-content .eyebrow {
-    margin-bottom: 16px;
+    margin: 0;
   }
 
   .hero-content h1 {
@@ -2716,15 +2744,17 @@ textarea:focus-visible {
   }
 
   .hero-copy {
-    margin: 18px 0 20px;
-    font-size: 13px;
-    line-height: 1.85;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.7;
   }
 
   .hero-caption {
-    right: 150px;
-    bottom: 30px;
-    left: 22px;
+    position: static;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    max-width: calc(100% - 108px);
   }
 
   .hero-controls {

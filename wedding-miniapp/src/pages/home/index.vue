@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { request, session } from '../../lib/api'
 import { openCategory } from '../../lib/references'
@@ -8,24 +8,13 @@ import { refreshFavorites } from '../../lib/favorites'
 const home = ref(null), loading = ref(false), error = ref('')
 const birthday = ref(null)
 const solar = ref(null)
-const paperOpen = ref(false)
-const bursts = [
-  { id: 'a', left: '18%', top: '22%', delay: 0 },
-  { id: 'b', left: '78%', top: '18%', delay: 160 },
-  { id: 'c', left: '48%', top: '34%', delay: 80 },
-]
-const SPARK_COLORS = ['#F4D58D', '#E7B3A1', '#F7F1DE', '#C9856A', '#D7E4DC']
-function raysOf(burst) {
-  const count = 14
-  return Array.from({ length: count }, (_, index) => ({
-    id: `${burst.id}-${index}`,
-    rotate: `rotate(${index * (360 / count)}deg)`,
-    color: SPARK_COLORS[index % SPARK_COLORS.length],
-    delay: `${burst.delay + (index % 3) * 40}ms`,
-    tall: index % 2 === 0,
-  }))
-}
-function holdPaper() {}
+const greetOpen = ref(false)
+const greetWord = ref('生日快乐')
+const giftLine = ref('')
+let greetTimer = 0
+let greetHideTimer = 0
+let playStartedAt = 0
+const pageProxy = getCurrentInstance()?.proxy
 /**
  * 首页项目列表（后台「关于糖诗」配置的 offerings），无数据时为空数组。
  */
@@ -89,23 +78,51 @@ async function load() {
   catch (e) { error.value = e.message }
   finally { loading.value = false }
 }
-function birthdayPaperKey() {
-  const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(new Date())
-  // 旧版糖纸嵌在页面里，点过「收下」不能挡住这次礼花，所以换一把钥匙。
-  return `tangshi-birthday-burst-${year}`
+function findConfetti() {
+  const page = getCurrentPages().slice(-1)[0]
+  const hosts = [page, page && page.$scope, page && page.$vm, pageProxy, pageProxy && pageProxy.$scope]
+  for (let i = 0; i < hosts.length; i++) {
+    const host = hosts[i]
+    if (!host || typeof host.selectComponent !== 'function') continue
+    const fx = host.selectComponent('#fx')
+    if (fx && typeof fx.celebrate === 'function') return fx
+  }
+  return null
 }
-// 生日当天打开首页领取积分（幂等），并炸开一束礼花，糖纸从中间弹出。一年只弹一次。订阅消息等认证后再接。
+function playConfetti(left = 8) {
+  nextTick(() => {
+    const fx = findConfetti()
+    if (fx) {
+      fx.celebrate()
+      clearTimeout(greetTimer)
+      clearTimeout(greetHideTimer)
+      greetOpen.value = false
+      // 画布就绪后再弹出祝福。没画出来不占这次，下次进首页再放。
+      greetTimer = setTimeout(() => {
+        if (!fx._ready && !(fx._parts && fx._parts.length)) return
+        greetOpen.value = true
+        greetHideTimer = setTimeout(() => { greetOpen.value = false }, 3200)
+      }, 420)
+    } else if (left > 0) {
+      setTimeout(() => playConfetti(left - 1), 80)
+    }
+  })
+}
+// 生日当天每次进首页都放礼花。积分仍一年只领一次。订阅消息等认证后再接。
 async function claimBirthday() {
-  if (!session.token) { birthday.value = null; paperOpen.value = false; return }
+  if (!session.token) { birthday.value = null; greetOpen.value = false; return }
   try {
     birthday.value = await request('/customer/birthday/claim', 'POST', {}, true)
-    if (!birthday.value?.birthdayToday) { paperOpen.value = false; return }
-    paperOpen.value = !uni.getStorageSync(birthdayPaperKey())
+    if (!birthday.value?.birthdayToday) { greetOpen.value = false; return }
+    const greeting = String(birthday.value.greeting || '').trim()
+    greetWord.value = greeting || '生日快乐'
+    const gift = String(birthday.value.gift || '').trim()
+    const points = Number(birthday.value.points || 0)
+    giftLine.value = gift || (points > 0 ? `生日赠送 ${points} 积分` : '')
+    if (Date.now() - playStartedAt < 800) return
+    playStartedAt = Date.now()
+    playConfetti()
   } catch { /* 静默失败，不打扰首页浏览 */ }
-}
-function closePaper() {
-  try { uni.setStorageSync(birthdayPaperKey(), '1') } catch { /* 存不下也先收起 */ }
-  paperOpen.value = false
 }
 async function loadSolar() {
   try { solar.value = await request('/public/home/solar-term') }
@@ -144,17 +161,19 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       </view>
     </view>
 
-    <!-- slogan（在文案与网格之间的空白区垂直居中） -->
-    <view class="slogan-zone">
-      <view class="slogan">
-        <view class="slogan-rule"></view>
-        <text class="slogan-text">重要场合，找糖诗</text>
-        <view class="slogan-rule"></view>
+    <!-- 口号和节气落在文案与项目格之间，空白由这一组占住 -->
+    <view class="between">
+      <view class="slogan-zone">
+        <view class="slogan">
+          <view class="slogan-rule"></view>
+          <text class="slogan-text">重要场合，找糖诗</text>
+          <view class="slogan-rule"></view>
+        </view>
+        <text v-if="solar?.line" class="solar-line">{{ solar.name }} · {{ solar.line }}</text>
       </view>
-      <text v-if="solar?.line" class="solar-line">{{ solar.name }} · {{ solar.line }}</text>
     </view>
 
-    <!-- 项目网格（锚定底部） -->
+    <!-- 项目网格 -->
     <view class="bottom-block">
       <view v-if="loading && !home" class="grid-state">正在准备美好…</view>
       <view v-else-if="error && !home" class="grid-state">{{ error }}<button class="secondary" @tap="load">重新加载</button></view>
@@ -175,24 +194,13 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
     </view>
   </view>
 
-  <view v-if="paperOpen" class="paper-mask" @touchmove.stop.prevent="holdPaper">
-    <view v-for="burst in bursts" :key="burst.id" class="burst" :style="{ left: burst.left, top: burst.top }">
-      <view class="burst-core" :style="{ animationDelay: burst.delay + 'ms' }"></view>
-      <view v-for="ray in raysOf(burst)" :key="ray.id" class="ray" :class="ray.tall ? 'ray-long' : 'ray-short'" :style="{ transform: ray.rotate }">
-        <view class="ray-body" :style="{ background: ray.color, animationDelay: ray.delay }"></view>
-      </view>
-    </view>
-    <view class="paper-wrap paper-pop">
-      <view class="paper-twist"></view>
-      <view class="paper">
-        <text class="paper-kicker">糖纸</text>
-        <text class="paper-title">生日快乐</text>
-        <text class="paper-line">今天也要甜甜的</text>
-        <text v-if="birthday?.rewarded && birthday.points > 0" class="paper-note">生日积分 +{{ birthday.points }} 已到账</text>
-        <text v-else class="paper-note">糖诗陪你过生日</text>
-        <button class="paper-btn" @tap="closePaper">收下</button>
-      </view>
-      <view class="paper-twist"></view>
+  <view v-if="greetOpen" class="greet-veil"></view>
+  <confetti id="fx" />
+  <view v-if="greetOpen" class="greet">
+    <view class="greet-card">
+      <view class="greet-rule"></view>
+      <text class="greet-word">{{ greetWord }}</text>
+      <text v-if="giftLine" class="greet-gift">{{ giftLine }}</text>
     </view>
   </view>
   </view>
@@ -201,47 +209,35 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 <style scoped>
 .home-root{min-height:100vh}
 .home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
-.brandbar{padding:calc(56rpx + env(safe-area-inset-top)) 56rpx 0;display:flex;align-items:flex-start;justify-content:space-between}
+.brandbar{padding:calc(32rpx + env(safe-area-inset-top)) 200rpx 0 56rpx;display:flex;align-items:flex-start;justify-content:space-between}
 .brand-logo{width:224rpx;height:61rpx;display:block}
-.brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:18rpx;letter-spacing:6rpx;color:#A39A8C;line-height:1.9}
+.brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:16rpx;letter-spacing:4rpx;color:#A39A8C;line-height:1.9}
 .solar-line{padding:0 56rpx;text-align:center;font-size:24rpx;letter-spacing:4rpx;color:#8A7A52;line-height:1.7}
-.paper-mask{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9999;background:rgba(38,34,30,.5);display:flex;align-items:center;justify-content:center;padding:48rpx;box-sizing:border-box;overflow:visible}
-.burst{position:absolute;width:24rpx;height:24rpx;margin-left:-12rpx;margin-top:-12rpx;overflow:visible;z-index:1}
-.burst-core{position:absolute;left:0;top:0;width:24rpx;height:24rpx;border-radius:50%;background:#FFF6D8;animation:core 1.1s ease-out infinite}
-.ray{position:absolute;left:6rpx;width:12rpx;overflow:visible;transform-origin:center bottom}
-.ray-long{top:-148rpx;height:160rpx}
-.ray-short{top:-100rpx;height:112rpx}
-.ray-body{width:100%;height:100%;border-radius:12rpx;transform-origin:center bottom;opacity:1;animation:shoot 1.15s ease-out infinite}
-.paper-wrap{position:relative;z-index:2;display:flex;align-items:center;width:100%;opacity:1}
-.paper-pop{animation:paper-in .55s ease-out}
-@keyframes shoot{0%{transform:scaleY(.2);opacity:1}100%{transform:scaleY(1.35);opacity:0}}
-@keyframes core{0%{transform:scale(.4);opacity:1}100%{transform:scale(6);opacity:0}}
-@keyframes paper-in{0%{transform:scale(.4) rotate(-10deg)}100%{transform:scale(1) rotate(0)}}
-.paper-twist{width:28rpx;height:64rpx;background:#F3E6C4;border-radius:8rpx;flex-shrink:0}
-.paper{flex:1;margin:0 -8rpx;padding:64rpx 36rpx 48rpx;background:#FBF6E9;border:1rpx solid #BFA05A;text-align:center}
-.paper-kicker{display:block;font-size:22rpx;letter-spacing:8rpx;color:#BFA05A}
-.paper-title{display:block;margin-top:28rpx;font-size:56rpx;letter-spacing:10rpx;color:#2E4A3E}
-.paper-line{display:block;margin-top:24rpx;font-size:30rpx;letter-spacing:4rpx;color:#26221E}
-.paper-note{display:block;margin-top:18rpx;font-size:24rpx;letter-spacing:2rpx;color:#8A7A52}
-.paper-btn{margin-top:40rpx;background:#2E4A3E;color:#FBF6E9;border-radius:999rpx;font-size:28rpx;letter-spacing:6rpx}
-.letter{margin-top:88rpx;padding:0 56rpx;display:flex;gap:36rpx}
+.greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,247,242,.78);pointer-events:none}
+.greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
+.greet-card{width:640rpx;max-width:100%;padding:52rpx 40rpx 44rpx;display:flex;flex-direction:column;align-items:center;gap:20rpx;background:#FFFEF9;border:1rpx solid #E4DDCE;box-shadow:0 24rpx 70rpx rgba(38,34,30,.12);animation:greet-in .45s ease-out}
+.greet-rule{width:72rpx;height:1rpx;background:#BFA05A}
+.greet-word{color:#26221E;font-size:46rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
+.greet-gift{color:#8A7A52;font-size:28rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
+@keyframes greet-in{0%{transform:scale(.3)}100%{transform:scale(1)}}
+.letter{margin-top:64rpx;padding:0 72rpx 0 56rpx;display:flex;gap:28rpx}
 .letter-main{flex:1}
-.letter-title{display:block;font-weight:400;font-size:82rpx;line-height:1.62;letter-spacing:15rpx}
-.letter-sub{display:block;margin-top:52rpx;font-size:28rpx;line-height:2.1;letter-spacing:4rpx;color:#5C554A}
-.letter-vertical{display:flex;flex-direction:column;align-items:center;padding-top:12rpx}
-.letter-vertical text{font-size:22rpx;color:#2E4A3E;line-height:1.9}
-.letter-vline{width:1rpx;height:104rpx;background:#BFA05A;margin-top:24rpx}
-.slogan-zone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28rpx;padding:48rpx 0}
-.slogan{width:100%;box-sizing:border-box}
-.slogan{flex:none;width:100%;padding:0 56rpx;display:flex;align-items:center;gap:36rpx}
+.letter-title{display:block;font-weight:400;font-size:76rpx;line-height:1.28;letter-spacing:10rpx}
+.letter-sub{display:block;margin-top:36rpx;font-size:28rpx;line-height:1.8;letter-spacing:2rpx;color:#5C554A}
+.letter-vertical{display:flex;flex-direction:column;align-items:center;padding-top:8rpx}
+.letter-vertical text{font-size:22rpx;color:#2E4A3E;line-height:1.75}
+.letter-vline{width:1rpx;height:72rpx;background:#BFA05A;margin-top:16rpx}
+.slogan-zone{width:100%;display:flex;flex-direction:column;align-items:center;gap:16rpx}
+.slogan{flex:none;width:100%;box-sizing:border-box;padding:0 56rpx;display:flex;align-items:center;gap:24rpx}
 .slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
-.slogan-text{font-size:26rpx;letter-spacing:12rpx;white-space:nowrap}
-.bottom-block{padding-bottom:8rpx}
+.slogan-text{font-size:28rpx;letter-spacing:10rpx;white-space:nowrap}
+.between{flex:1;min-height:72rpx;display:flex;align-items:center;justify-content:center}
+.bottom-block{padding-bottom:40rpx}
 .grid{margin:0 56rpx;display:flex;flex-wrap:wrap;border-top:1rpx solid #E4DDCE;border-left:1rpx solid #E4DDCE}
-.cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:44rpx 4rpx 36rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:34rpx 6rpx 28rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
 .cell-hover{background:#F3EEE3}
 .cell-name{display:block;font-size:28rpx;letter-spacing:1rpx;line-height:1.5;word-break:break-all}
-.cell-en{display:block;margin-top:16rpx;font-size:13rpx;letter-spacing:2rpx;color:#A39A8C;white-space:nowrap}
+.cell-en{display:block;margin-top:8rpx;font-size:13rpx;letter-spacing:2rpx;color:#A39A8C;white-space:nowrap}
 .grid-state{margin:0 56rpx;padding:64rpx 24rpx;text-align:center;color:#817d70;font-size:28rpx;border:1rpx solid #E4DDCE}
 .grid-state .secondary{margin-top:24rpx}
 </style>

@@ -269,7 +269,7 @@ async function generateInspiration() {
           </button>
         </article>
       </div>
-      <div v-else class="customer-empty-state">还没有收藏，去作品页点爱心收藏喜欢的作品吧</div>
+      <div v-else class="customer-empty-state">灵感册还是空的。</div>
 
       <nav v-if="totalPages > 1" class="customer-pagination" aria-label="收藏分页">
         <button type="button" aria-label="上一页" :disabled="page === 0" @click="changePage(page - 1)">

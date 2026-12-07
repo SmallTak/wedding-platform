@@ -50,7 +50,7 @@ export async function setFavorite(id, enabled) {
     if (ownerGeneration !== session.generation) return false
     revision++
     favorites.ids = next ? [...new Set([...favorites.ids, id])] : favorites.ids.filter(value => value !== id)
-    notify(next ? '已收藏，可在“我的”查看' : '已取消收藏')
+    notify(next ? '收进灵感册了' : '已取消收藏')
     return true
   } catch (e) { notify(e); return false } finally { if (ownerGeneration === session.generation) delete favorites.pending[id] }
 }

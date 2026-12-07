@@ -83,7 +83,7 @@ async function submit() {
     <text class="muted">结算后微信支付，支付成功按金额赠送积分。</text>
 
     <view v-if="!cart.items.length" class="empty">
-      购物车还是空的。去糖诗甄选看看喜欢的彩妆。
+      还没挑。
       <button class="secondary" @tap="openShop">去看看</button>
     </view>
 
@@ -124,12 +124,12 @@ async function submit() {
 .cart-page { padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
 .cart-row { display: flex; gap: 24rpx; align-items: flex-start; }
 .cart-image { width: 160rpx; height: 160rpx; border-radius: 12rpx; background: #edece2; flex-shrink: 0; }
-.cart-image-empty { display: flex; align-items: center; justify-content: center; color: #294e43; font-family: serif; }
+.cart-image-empty { display: flex; align-items: center; justify-content: center; color: #8A7A52; font-family: serif; }
 .cart-copy { flex: 1; min-width: 0; }
 .cart-name { margin-top: 0; }
 .variant-name { display: block; margin-top: 4rpx; }
 .qty-row { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; }
-.qty-btn { width: 64rpx; height: 64rpx; min-height: 64rpx; padding: 0; border-radius: 50%; background: #ece9de; color: #294e43; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+.qty-btn { width: 64rpx; height: 64rpx; min-height: 64rpx; padding: 0; border-radius: 50%; background: #ece9de; color: #26221E; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; }
 .qty-value { min-width: 48rpx; text-align: center; font-size: 16px; }
 .remove { margin-left: auto; }
 .total-row { display: flex; align-items: center; justify-content: space-between; }
@@ -139,6 +139,6 @@ async function submit() {
   padding: 18rpx 36rpx calc(18rpx + env(safe-area-inset-bottom));
   background: #fffef9; border-top: 1px solid #e7e2d6;
 }
-.buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: #294e43; }
+.buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: #8A7A52; }
 .buy { flex: 0 0 auto; min-width: 240rpx; }
 </style>

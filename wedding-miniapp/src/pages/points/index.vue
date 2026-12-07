@@ -27,6 +27,12 @@ const balanceText = computed(() => {
   return `余额 ${balance.value}`
 })
 
+/** 余额下面的一句：有分提醒到店说，没有分就说还没记下。 */
+const balanceNote = computed(() => {
+  if (!session.token || error.value || balance.value == null) return ''
+  return Number(balance.value) > 0 ? '到店可以说换什么' : '还没有记下分'
+})
+
 /**
  * 积分变动带符号格式化：正数加 + 号，负数与 0 原样输出。
  * @param {number|string} delta 积分变动值
@@ -104,7 +110,7 @@ onShow(load)
     <text class="eyebrow">POINTS</text>
     <text class="title">会员积分</text>
     <text class="muted">{{ balanceText }}</text>
-    <text class="muted">积分到店兑换，由店员扣减。现金订单按金额赠送积分。</text>
+    <text v-if="balanceNote" class="muted">{{ balanceNote }}</text>
 
     <view v-if="!session.token" class="empty">登录后可以查看消费记录和余额变动。<button class="primary" @tap="signIn">微信登录</button></view>
     <template v-else>
@@ -139,6 +145,6 @@ onShow(load)
 .row-note { display: block; margin-top: 6rpx; color: #817d70; font-size: 13px; line-height: 1.5; }
 .alone { margin-top: 0; }
 .delta { flex-shrink: 0; font-family: serif; font-size: 18px; line-height: 1; }
-.plus { color: #294e43; }
+.plus { color: #8A7A52; }
 .minus { color: #8a5a32; }
 </style>

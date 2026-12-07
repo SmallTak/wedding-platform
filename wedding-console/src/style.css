@@ -5936,3 +5936,58 @@ article.creator-row {
     box-shadow: none;
   }
 }
+
+/* 实心按钮、选中页签和当前页码改浅底深字。深绿底上的白字太小，看不清。 */
+html body .primary-command {
+  background: #dceadf;
+  color: #1d3b2e;
+  border: 1px solid #b7cfc0;
+}
+html body .primary-command:hover:not(:disabled),
+html body .primary-command:active:not(:disabled) {
+  background: #cfe3d4;
+  color: #1d3b2e;
+}
+html body .el-button.el-button--primary {
+  --el-button-text-color: #1d3b2e;
+  --el-button-bg-color: #dceadf;
+  --el-button-border-color: #b7cfc0;
+  --el-button-hover-text-color: #1d3b2e;
+  --el-button-hover-bg-color: #cfe3d4;
+  --el-button-hover-border-color: #a9c6b4;
+  --el-button-active-text-color: #1d3b2e;
+  --el-button-active-bg-color: #c5dccd;
+  --el-button-active-border-color: #a9c6b4;
+  --el-button-disabled-text-color: #4a6658;
+  --el-button-disabled-bg-color: #eef4f0;
+  --el-button-disabled-border-color: #d5e3db;
+  --el-button-outline-color: #b7cfc0;
+}
+html body .el-button.el-button--primary.is-plain,
+html body .el-button.el-button--primary.is-text,
+html body .el-button.el-button--primary.is-link {
+  --el-button-text-color: #1d3b2e;
+  --el-button-bg-color: #f3f8f5;
+  --el-button-border-color: #b7cfc0;
+  --el-button-hover-text-color: #1d3b2e;
+  --el-button-hover-bg-color: #e7f2eb;
+  --el-button-hover-border-color: #a9c6b4;
+  --el-button-active-text-color: #1d3b2e;
+}
+html body .el-tabs__item.is-active,
+html body .homepage-section-tabs button[aria-pressed="true"] {
+  background: #dceadf;
+  color: #1d3b2e;
+  border-color: #b7cfc0;
+}
+html body .el-pagination .el-pager li.is-active,
+html body .el-pagination.is-background .el-pager li.is-active {
+  background: #dceadf;
+  color: #1d3b2e;
+}
+html body .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: #dceadf;
+  color: #1d3b2e;
+  border-color: #b7cfc0;
+  box-shadow: -1px 0 0 0 #b7cfc0;
+}

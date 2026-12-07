@@ -57,7 +57,7 @@ onShow(load)
     <view v-if="!session.token" class="empty">登录后查看订单。<button class="primary" @tap="signIn">微信登录</button></view>
     <view v-else-if="error" class="notice">{{ error }}<button class="link" @tap="load">重试</button></view>
     <view v-else-if="loading" class="empty">正在读取订单…</view>
-    <view v-else-if="!orders.length" class="empty">还没有订单。把喜欢的彩妆加进购物车，结算后就能下单。<button class="secondary" @tap="openCart">去购物车</button></view>
+    <view v-else-if="!orders.length" class="empty">还没有订单。<button class="secondary" @tap="openCart">去购物车</button></view>
 
     <view v-for="order in orders" :key="order.id" class="panel section" @tap="openDetail(order)">
       <view class="row spread">
@@ -67,7 +67,7 @@ onShow(load)
       <text class="muted">{{ order.itemCount }} 件 · ¥{{ money(order.totalAmount) }} · {{ formatTime(order.createdAt) }}</text>
       <text class="muted names">{{ order.items.map(item => `${item.productName} ×${item.quantity}`).join('、') }}</text>
       <text v-if="order.pointsAwarded && order.status === 'PAID'" class="muted names">已赠送 {{ order.pointsAwarded }} 积分</text>
-      <text v-if="order.status === 'PAID' && order.verifyCode" class="muted names">核销码 {{ order.verifyCode }}（到店出示）</text>
+      <text v-if="order.status === 'PAID' && order.verifyCode" class="muted names">到店报 {{ order.verifyCode }}</text>
       <text v-else-if="order.status === 'REDEEMED' || order.status === 'COMPLETED'" class="muted names">已交到你手里</text>
     </view>
   </view>

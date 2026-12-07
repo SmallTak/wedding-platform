@@ -1,6 +1,7 @@
 package com.wedding.platform.system.account.application;
 
 import com.wedding.platform.platform.audit.AuditLogService;
+import com.wedding.platform.shop.application.LunarDates;
 import com.wedding.platform.platform.security.JwtService;
 import com.wedding.platform.platform.web.ApiException;
 import com.wedding.platform.platform.web.PageResponse;
@@ -25,6 +26,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -617,6 +619,7 @@ public class AccountService {
                 customerProfile == null ? null : customerProfile.getContactPhone(),
                 customerProfile == null ? null : customerProfile.getCity(),
                 customerProfile == null ? null : customerProfile.getBirthDate(),
+                customerProfile != null && LunarDates.isBirthday(customerProfile.getBirthDate(), LocalDate.now(ZoneId.of("Asia/Shanghai"))),
                 user.getAccountType(),
                 user.getAccountStatus(),
                 Boolean.TRUE.equals(user.getMustChangePassword()),

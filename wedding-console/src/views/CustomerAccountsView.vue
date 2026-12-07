@@ -24,7 +24,7 @@ const savingPoints = ref(false)
 const pointForm = reactive({ customerId: null, name: '', mode: 'grant', amount: 1, reason: '', voucherPath: '' })
 const birthdayDialog = ref(false)
 const savingBirthday = ref(false)
-const birthdayForm = reactive({ templateId: '', blessing: '' })
+const birthdayForm = reactive({ templateId: '', blessing: '', gift: '', points: 20 })
 const sendingBlessingId = ref(null)
 const uploadingVoucher = ref(false)
 const query = ref('')
@@ -222,16 +222,12 @@ function initial(customer) {
   return (customer.nickname || customer.displayName || customer.mobile || '客').slice(0, 1)
 }
 /**
- * 判断出生日期的月日是否为今天（用于生日标记与祝福入口显隐）。
- * @param {string} birthDate 出生日期字符串
+ * 今天是否按阴历过生日。由账号接口给出，和发生日祝福用同一条规则。
+ * @param {Object} customer 客户账号
  * @returns {boolean} 是否为今日生日
  */
-function isBirthdayToday(birthDate) {
-  if (!birthDate) return false
-  const parts = String(birthDate).slice(0, 10).split('-').map(Number)
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return false
-  const today = new Date()
-  return parts[1] === today.getMonth() + 1 && parts[2] === today.getDate()
+function isBirthdayToday(customer) {
+  return !!customer && customer.birthdayToday === true
 }
 /**
  * 取积分流水行头像占位首字（客户名/手机号首字，兜底「客」）。
@@ -258,6 +254,8 @@ async function openBirthdaySettings() {
     const { data } = await customerAdminApi.birthdayConfig()
     birthdayForm.templateId = data.templateId || ''
     birthdayForm.blessing = data.blessing || ''
+    birthdayForm.gift = data.gift || ''
+    birthdayForm.points = Number.isInteger(data.points) ? data.points : 20
     birthdayDialog.value = true
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '生日祝福设置加载失败'))
@@ -269,11 +267,18 @@ async function openBirthdaySettings() {
  * @returns {Promise<void>}
  */
 async function saveBirthdaySettings() {
+  const points = birthdayForm.points
+  if (!Number.isInteger(points) || points < 0 || points > 10000) {
+    ElMessage.warning('赠送积分请填 0 到 10000 的整数')
+    return
+  }
   savingBirthday.value = true
   try {
     await customerAdminApi.updateBirthdayConfig({
       templateId: birthdayForm.templateId.trim(),
       blessing: birthdayForm.blessing.trim(),
+      gift: birthdayForm.gift.trim(),
+      points,
     })
     birthdayDialog.value = false
     ElMessage.success('生日祝福设置已保存')
@@ -410,7 +415,7 @@ function customerActions(customer) {
 
           <div v-loading="loadingAccounts" class="management-table customer-account-table" role="table" aria-label="客户账号">
             <div class="management-row management-table-head" role="row">
-              <span>客户</span><span>账号状态</span><span>密码状态</span><span>出生日期</span><span>最近登录</span><span>注册时间</span><span>操作</span>
+              <span>客户</span><span>账号状态</span><span>密码状态</span><span title="身份证上的阳历，生日按阴历过">出生日期</span><span>最近登录</span><span>注册时间</span><span>操作</span>
             </div>
             <article v-for="customer in customers" :key="customer.id" class="management-row" role="row">
               <div class="creator-identity" data-label="客户">
@@ -419,8 +424,8 @@ function customerActions(customer) {
                 <div>
                   <span class="customer-name-line">
                     <strong :title="customer.nickname || customer.displayName || ''">{{ customer.nickname || customer.displayName || '未填写昵称' }}</strong>
-                    <span v-if="isBirthdayToday(customer.birthDate)" class="status-tag warning birthday-tag">今日生日</span>
-                    <button v-if="isBirthdayToday(customer.birthDate)" type="button" class="blessing-button" :disabled="sendingBlessingId === customer.id" @click="sendBlessing(customer)">{{ sendingBlessingId === customer.id ? '发送中…' : '发生日祝福' }}</button>
+                    <span v-if="isBirthdayToday(customer)" class="status-tag warning birthday-tag">今日生日</span>
+                    <button v-if="isBirthdayToday(customer)" type="button" class="blessing-button" :disabled="sendingBlessingId === customer.id" @click="sendBlessing(customer)">{{ sendingBlessingId === customer.id ? '发送中…' : '发生日祝福' }}</button>
                   </span>
                   <small>{{ customer.mobile }} · 积分 {{ points[customer.id] ?? 0 }}</small>
                 </div>
@@ -538,13 +543,22 @@ function customerActions(customer) {
 
     <el-drawer v-model="birthdayDialog" title="生日祝福设置" size="min(460px, 94vw)" class="form-drawer">
       <form id="birthday-form" class="dialog-form" @submit.prevent="saveBirthdaySettings">
+        <small>客人按身份证上的阳历填写。今日生日按阴历月日算。</small>
         <label>订阅消息模板 ID
           <el-input v-model="birthdayForm.templateId" maxlength="64" placeholder="在微信公众平台申请生日祝福模板后填入" />
           <small>模板需包含字段：name1 姓名、thing1 祝福语、date1 日期。客户需先在小程序「我的」里开启生日祝福提醒（授权订阅）才能收到。</small>
         </label>
         <label>祝福语
           <el-input v-model="birthdayForm.blessing" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="生日快乐，貌美如花，万事顺遂！" />
-          <small>发送时按模板字段上限截取前 20 字，建议写短句。</small>
+          <small>生日当天每次进入首页，礼花后显示这句。留空则用「生日快乐，貌美如花，万事顺遂！」。订阅消息最多显示前 20 字。</small>
+        </label>
+        <label>赠送的东西
+          <el-input v-model="birthdayForm.gift" maxlength="80" show-word-limit placeholder="例如：一支柔雾唇釉" />
+          <small>显示在祝福语下面。留空时，赠送积分大于 0 就写「生日赠送 N 积分」。</small>
+        </label>
+        <label>赠送积分
+          <el-input-number v-model="birthdayForm.points" :min="0" :max="10000" :step="1" :precision="0" controls-position="right" />
+          <small>生日当天第一次打开首页记入这一笔，同一年只记一次。填 0 表示不送积分。每次进首页仍会放礼花。</small>
         </label>
       </form>
       <template #footer>

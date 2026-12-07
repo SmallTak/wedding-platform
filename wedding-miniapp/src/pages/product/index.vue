@@ -240,13 +240,13 @@ onShareAppMessage(() => ({
 .gallery image { width: 100%; height: 750rpx; display: block; }
 .price-row { display: flex; align-items: baseline; gap: 10rpx; margin: 8rpx 0 16rpx; }
 .price-row .amount { line-height: 1; }
-.price-unit { color: #294e43; font-size: 14px; }
+.price-unit { color: #8A7A52; font-size: 14px; }
 .stock { margin-left: auto; }
 .variant-block { margin-top: 28rpx; }
-.variant-label { display: block; color: #294e43; font-size: 14px; margin-bottom: 12rpx; }
+.variant-label { display: block; color: #26221E; font-size: 14px; margin-bottom: 12rpx; }
 .variant-list { display: flex; flex-wrap: wrap; gap: 12rpx; }
 .variant-chip { padding: 12rpx 22rpx; border: 1px solid #d8d0ba; border-radius: 999rpx; font-size: 13px; color: #4c463c; background: #fffef9; }
-.variant-chip.selected { border-color: #294e43; color: #294e43; background: #eef3ec; font-weight: 600; }
+.variant-chip.selected { border-color: #26221E; color: #26221E; background: #F3EEE3; font-weight: 600; }
 .variant-chip.disabled { color: #b7b2a6; border-color: #e7e2d6; background: #f6f3ea; text-decoration: line-through; }
 .params-block { margin-top: 32rpx; }
 .params-block .subtitle { margin-bottom: 8rpx; }
@@ -260,7 +260,7 @@ onShareAppMessage(() => ({
   padding: 18rpx 36rpx calc(18rpx + env(safe-area-inset-bottom));
   background: #fffef9; border-top: 1px solid #e7e2d6;
 }
-.buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: #294e43; }
+.buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: #8A7A52; }
 .buy { flex: 0 0 auto; min-width: 200rpx; }
 .buy-actions { display: flex; gap: 12rpx; flex-shrink: 0; }
 .add-cart, .buy-now { min-width: 154rpx; padding-left: 18rpx; padding-right: 18rpx; }

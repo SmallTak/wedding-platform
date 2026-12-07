@@ -382,6 +382,7 @@ class ShopFlowTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of("templateId", "test-birthday-template", "blessing", "生日快乐！"))))
                 .andExpect(status().isOk());
+        // 不在这里调用领取接口。生日积分会记到本类共用的客户上，后面的积分断言会变成 45。
         mvc.perform(post("/api/admin/customers/" + customerId + "/birthday-blessing").header("Authorization", adminToken))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("BIRTHDAY_NO_WECHAT"));
 
@@ -397,10 +398,28 @@ class ShopFlowTests {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertEquals("test-birthday-template", pub.path("templateId").asText());
 
+        // 赠送的东西可单独配置；请求里不带积分时，不改原来的生日积分
+        var beforeGift = mapper.readTree(mvc.perform(get("/api/admin/customers/birthday-config").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        int birthdayPoints = beforeGift.path("points").asInt();
+        var withGift = new LinkedHashMap<String, Object>();
+        withGift.put("templateId", "test-birthday-template");
+        withGift.put("blessing", "生日快乐！");
+        withGift.put("gift", "一支柔雾唇釉");
+        mvc.perform(put("/api/admin/customers/birthday-config").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(withGift)))
+                .andExpect(status().isOk());
+        var gifted = mapper.readTree(mvc.perform(get("/api/admin/customers/birthday-config").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("一支柔雾唇釉", gifted.path("gift").asText());
+        assertEquals(birthdayPoints, gifted.path("points").asInt());
+
         // 清理配置，避免影响其他用例
         var clear = new LinkedHashMap<String, Object>();
         clear.put("templateId", null);
         clear.put("blessing", null);
+        clear.put("gift", null);
+        clear.put("points", birthdayPoints);
         mvc.perform(put("/api/admin/customers/birthday-config").header("Authorization", adminToken)
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(clear)))
                 .andExpect(status().isOk());

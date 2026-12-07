@@ -42,6 +42,7 @@ public class BirthdayNotifyService {
     private final WechatSubscribeClient subscribeClient;
     private final WechatProperties wechatProperties;
     private final AuditLogService audit;
+    private final ShopPayConfigService payConfig;
 
     /**
      * 构造生日通知服务。
@@ -53,11 +54,12 @@ public class BirthdayNotifyService {
      * @param subscribeClient 订阅客户端
      * @param wechatProperties 微信配置属性
      * @param audit 审计日志服务
+     * @param payConfig 支付与生日积分配置
      */
     public BirthdayNotifyService(WechatNotifyConfigRepository configs, SystemUserRepository users,
                                  CustomerProfileRepository profiles, WechatIdentityRepository identities,
                                  WechatSubscribeClient subscribeClient, WechatProperties wechatProperties,
-                                 AuditLogService audit) {
+                                 AuditLogService audit, ShopPayConfigService payConfig) {
         this.configs = configs;
         this.users = users;
         this.profiles = profiles;
@@ -65,6 +67,7 @@ public class BirthdayNotifyService {
         this.subscribeClient = subscribeClient;
         this.wechatProperties = wechatProperties;
         this.audit = audit;
+        this.payConfig = payConfig;
     }
 
     /**
@@ -76,9 +79,26 @@ public class BirthdayNotifyService {
     public ShopDtos.BirthdayConfigResponse config() {
         WechatNotifyConfig config = configs.findById(CONFIG_ID).orElse(null);
         String blessing = config == null ? null : config.getBirthdayBlessing();
+        String gift = config == null ? null : config.getBirthdayGift();
         return new ShopDtos.BirthdayConfigResponse(
                 config == null ? null : config.getBirthdayTemplateId(),
-                StringUtils.hasText(blessing) ? blessing : DEFAULT_BLESSING);
+                StringUtils.hasText(blessing) ? blessing : DEFAULT_BLESSING,
+                payConfig.birthdayPoints(),
+                StringUtils.hasText(gift) ? gift.trim() : "");
+    }
+
+    /** 首页大字。没配祝福语时用默认句。 */
+    @Transactional(readOnly = true)
+    public String homepageGreeting() {
+        return config().blessing();
+    }
+
+    /** 首页第二行。配了赠送内容就用原文，否则积分大于 0 时写成「生日赠送 N 积分」。 */
+    @Transactional(readOnly = true)
+    public String homepageGift(int points) {
+        String gift = config().gift();
+        if (StringUtils.hasText(gift)) return gift;
+        return points > 0 ? "生日赠送 " + points + " 积分" : "";
     }
 
     /**
@@ -108,7 +128,11 @@ public class BirthdayNotifyService {
         });
         config.setBirthdayTemplateId(blankToNull(request.templateId()));
         config.setBirthdayBlessing(blankToNull(request.blessing()));
+        config.setBirthdayGift(blankToNull(request.gift()));
         configs.saveAndFlush(config);
+        if (request.points() != null) {
+            payConfig.updateBirthdayPoints(operatorId, request.points(), ip);
+        }
         audit.record(operatorId, "ADMIN", "SHOP", "UPDATE_BIRTHDAY_CONFIG", "WECHAT_NOTIFY_CONFIG", CONFIG_ID, "生日祝福设置", ip);
         return config();
     }
@@ -131,7 +155,7 @@ public class BirthdayNotifyService {
         CustomerProfile profile = profiles.findById(customerId).orElse(null);
         LocalDate birthDate = profile == null ? null : profile.getBirthDate();
         LocalDate today = LocalDate.now(ZONE);
-        if (birthDate == null || birthDate.getMonth() != today.getMonth() || birthDate.getDayOfMonth() != today.getDayOfMonth()) {
+        if (!LunarDates.isBirthday(birthDate, today)) {
             throw invalid("BIRTHDAY_NOT_TODAY", "该客户今天不是生日");
         }
         WechatNotifyConfig config = configs.findById(CONFIG_ID).orElse(null);

@@ -76,16 +76,16 @@ onLoad(load)
     <view class="field"><text class="label">昵称</text><input v-model="form.nickname" name="nickname" type="nickname" maxlength="100" placeholder="你希望我们怎么称呼你" :disabled="saving"/></view>
     <view class="field"><text class="label">联系手机 · 选填</text><input v-model="form.contactPhone" name="contactPhone" type="number" maxlength="11" placeholder="方便联系" :disabled="saving"/><text class="muted small field-note">仅作为联系信息，保存不会更改登录方式。</text></view>
     <view class="field"><text class="label">所在城市 · 选填</text><input v-model="form.city" name="city" maxlength="100" placeholder="例如：西藏拉萨" :disabled="saving"/></view>
-    <view class="field"><view class="field-heading"><text class="label">出生日期 · 选填</text><button v-if="form.birthDate" :disabled="saving" class="link field-action" @tap="form.birthDate = ''">清除</button></view><picker mode="date" :end="dateToday()" :value="form.birthDate" :disabled="saving" @change="form.birthDate = $event.detail.value"><view class="select">{{ form.birthDate || '请选择出生日期' }} ▾</view></picker></view>
+    <view class="field"><view class="field-heading"><text class="label">出生日期 · 选填</text><button v-if="form.birthDate" :disabled="saving" class="link field-action" @tap="form.birthDate = ''">清除</button></view><picker mode="date" :end="dateToday()" :value="form.birthDate" :disabled="saving" @change="form.birthDate = $event.detail.value"><view class="select">{{ form.birthDate || '请选择出生日期' }} ▾</view></picker><text class="muted small field-note">按身份证上的阳历选，生日按阴历过</text></view>
     <button class="primary section" form-type="submit" :loading="saving" :disabled="saving || uploading">保存基本信息</button>
   </form>
 </view></template>
 <style scoped>
-.title{font-family:"Songti SC","STSong","SimSun",serif;font-weight:400;letter-spacing:4rpx;color:#294e43}
+.title{font-family:"Songti SC","STSong","SimSun",serif;font-weight:400;letter-spacing:4rpx;color:#26221E}
 .field{margin:40rpx 0}
 .label{font-size:12px;letter-spacing:3rpx;color:#857b67;margin-bottom:6rpx}
 input{background:transparent;border:0;border-bottom:1px solid #e5e1d5;border-radius:0;padding:18rpx 2rpx;height:88rpx;font-size:16px}
 .select{background:transparent;border:0;border-bottom:1px solid #e5e1d5;border-radius:0;padding:18rpx 2rpx;min-height:88rpx;display:flex;align-items:center;font-size:16px}
-.avatar-field{display:flex;flex-direction:column;align-items:center;gap:16rpx;margin:44rpx 0 8rpx}.avatar-button{padding:0;width:132rpx;height:132rpx;border-radius:50%;background:#e8e9dc;color:#294e43;display:flex;align-items:center;justify-content:center;font-family:"Songti SC","STSong","SimSun",serif;font-size:18px;box-shadow:0 0 0 1px #e5e1d5}.avatar-button image{width:100%;height:100%}.avatar-field .muted{font-size:12px;letter-spacing:2rpx;color:#97917f}.field-note{margin-top:12rpx}
+.avatar-field{display:flex;flex-direction:column;align-items:center;gap:16rpx;margin:44rpx 0 8rpx}.avatar-button{padding:0;width:132rpx;height:132rpx;border-radius:50%;background:#e8e9dc;color:#26221E;display:flex;align-items:center;justify-content:center;font-family:"Songti SC","STSong","SimSun",serif;font-size:18px;box-shadow:0 0 0 1px #e5e1d5}.avatar-button image{width:100%;height:100%}.avatar-field .muted{font-size:12px;letter-spacing:2rpx;color:#97917f}.field-note{margin-top:12rpx}
 .field-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:8px}.field-heading .label{margin-bottom:0}.field-action{flex-shrink:0;padding:8px 0 8px 8px;font-size:13px}
 </style>

@@ -78,6 +78,7 @@ onReachBottom(() => { if (page.value < pages.value) load() })
     </view>
     <view class="inspiration-bar"><view class="inspiration-fill" :style="{ width: inspirationPercent + '%' }"></view></view>
     <text v-if="inspirationReady" class="inspiration-note">已攒满 {{ INSPIRATION_MIN }} 件，你的灵感册已生成，去官网收藏页可生成分享图</text>
+    <text v-else-if="!savedCount" class="inspiration-note">灵感册还是空的</text>
     <text v-else class="inspiration-note">已收藏 {{ savedCount }} 件，再收藏 {{ inspirationLeft }} 件生成灵感册</text>
   </view>
   <view v-if="categories.length" class="chips">
@@ -91,7 +92,7 @@ onReachBottom(() => { if (page.value < pages.value) load() })
   </view>
   <view v-if="error" class="empty">{{ error }}<button class="secondary" @tap="load(!items.length)">重试</button></view>
   <view v-else-if="loading" class="empty">正在整理你的收藏…</view>
-  <view v-else-if="!items.length" class="empty"><text class="empty-symbol">♡</text><text>还没有收藏，先去发现一份喜欢。</text><button class="secondary" @tap="browse()">去看糖诗妆造</button></view>
+  <view v-else-if="!items.length" class="empty"><text class="empty-symbol">♡</text><text>灵感册还是空的。</text><button class="secondary" @tap="browse()">去看糖诗妆造</button></view>
   <button v-else-if="page < pages" class="secondary" @tap="load()">加载更多收藏</button>
   </template>
 </view></template>

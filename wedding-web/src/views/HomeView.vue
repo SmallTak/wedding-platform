@@ -441,6 +441,15 @@ function formatDate(value) {
           <div class="hero-actions">
             <a class="hero-primary-link" href="#works">浏览作品案例 <ArrowDown :size="17" /></a>
           </div>
+          <RouterLink
+            v-if="activeSlide"
+            class="hero-caption"
+            :to="{ name: 'collection-detail', params: { collectionId: activeSlide.collectionId } }"
+            :aria-label="`查看此卷作品：${activeSlide.collectionTitle}`"
+          >
+            <span>{{ activeSlide.collectionTitle }} <ArrowUpRight :size="14" /></span>
+            <span>{{ [activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ') }}</span>
+          </RouterLink>
         </div>
 
         <div v-if="workSlides.length > 1" class="hero-controls" aria-label="首屏轮播控制">
@@ -466,15 +475,6 @@ function formatDate(value) {
           </button>
         </div>
 
-        <RouterLink
-          v-if="activeSlide"
-          class="hero-caption"
-          :to="{ name: 'collection-detail', params: { collectionId: activeSlide.collectionId } }"
-          :aria-label="`查看此卷作品：${activeSlide.collectionTitle}`"
-        >
-          <span>{{ activeSlide.collectionTitle }} <ArrowUpRight :size="14" /></span>
-          <span>{{ [activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ') }}</span>
-        </RouterLink>
       </section>
 
       <section id="works" class="content-section featured-section">

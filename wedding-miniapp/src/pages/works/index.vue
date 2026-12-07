@@ -117,7 +117,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜糖诗妆造', path: '/pages/w
 .search-field:focus-within{border-color:#637e6e}
 .search-input{flex:1;width:0;min-width:0;height:48px;padding:0 12px;border:0;border-radius:0;background:transparent}
 .search-clear{display:flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;padding:0;min-height:48px;border-radius:0;background:transparent;color:#817d70;font-size:22px;font-weight:400}
-.search-submit{display:flex;align-items:center;justify-content:center;flex:0 0 64px;width:64px;padding:0 10px;min-height:48px;border-radius:0 8px 8px 0;background:#294e43;color:#fffdf6;font-size:14px;white-space:nowrap}
+.search-submit{display:flex;align-items:center;justify-content:center;flex:0 0 64px;width:64px;padding:0 10px;min-height:48px;border-radius:0 8px 8px 0;background:#26221E;color:#FAF7F2;font-size:14px;white-space:nowrap}
 .chips{margin-top:0}
 .search-submit[disabled]{opacity:1;background:#dfe5dc;color:#58644f}
 </style>
