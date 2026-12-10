@@ -325,7 +325,7 @@ function replaceOrder(updated) {
       <div class="management-toolbar">
         <h2 class="category-heading">甄选订单</h2>
         <TableSearch v-model="query" placeholder="搜索单号、客户、电话或商品" aria-label="搜索订单" />
-        <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 130px" @change="onStatusChange">
+        <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 152px" @change="onStatusChange">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
         <el-input
@@ -361,7 +361,7 @@ function replaceOrder(updated) {
           <span data-label="赠送积分">{{ item.pointsAwarded || 0 }}</span>
           <span data-label="支付时间">{{ item.paidAt ? formatDateTime(item.paidAt) : '—' }}</span>
           <span data-label="状态">
-            <el-select :model-value="item.status" size="small" style="width: 104px" @change="changeStatus(item, $event)">
+            <el-select :model-value="item.status" size="small" style="width: 134px" @change="changeStatus(item, $event)">
               <el-option v-for="value in statusOptions(item)" :key="value" :label="statusLabels[value] || value" :value="value" />
             </el-select>
           </span>
@@ -562,7 +562,7 @@ function replaceOrder(updated) {
 .order-management-table .management-row > :nth-child(5) { flex: 0 0 104px; }
 .order-management-table .management-row > :nth-child(6) { flex: 0 0 76px; }
 .order-management-table .management-row > :nth-child(7) { flex: 0 0 140px; }
-.order-management-table .management-row > :nth-child(8) { flex: 0 0 118px; }
+.order-management-table .management-row > :nth-child(8) { flex: 0 0 148px; }
 .order-management-table .management-row > :nth-child(9) { flex: 0 0 130px; }
 .order-management-table .management-row > :nth-child(10) { flex: 0 0 216px; }
 @media (max-width: 1100px) {
