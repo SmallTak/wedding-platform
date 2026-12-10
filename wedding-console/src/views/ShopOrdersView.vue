@@ -132,7 +132,9 @@ function statusOptions(item) {
  * @returns {boolean} 可核销
  */
 function canRedeem(item) {
-  return item.status === 'PAID' || item.status === 'PARTIALLY_REFUNDED'
+  // 全额退款处理中（回调未落账）时剩余可退为 0，核销码已失效，不显示核销
+  return (item.status === 'PAID' || item.status === 'PARTIALLY_REFUNDED')
+    && Number(item.refundableAmount || 0) > 0
 }
 
 /**

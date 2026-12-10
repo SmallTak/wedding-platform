@@ -433,6 +433,38 @@ class ShopFlowTests {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VERIFY_ORDER_NOT_PAID"));
     }
 
+    @Test void fullRefundProcessingBlocksRedeemBeforeCallback() throws Exception {
+        String buyerToken = "Bearer " + accountNode("13900000886", "CUSTOMER").path("accessToken").asText();
+        var product = createProduct("退款中核销测试商品", 100, 3);
+        var order = mapper.readTree(mvc.perform(post("/api/customer/shop/orders").header("Authorization", buyerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("items", List.of(Map.of("productId", product.path("id").asLong(), "quantity", 1))))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long orderId = order.path("id").asLong();
+        String orderNo = order.path("orderNo").asText();
+        var paid = mapper.readTree(mvc.perform(post("/api/admin/shop/orders/" + orderId + "/mark-paid").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String code = paid.path("verifyCode").asText();
+        var entity = shopOrders.findById(orderId).orElseThrow();
+        entity.setTransactionId("wx-tx-refund-processing-test");
+        shopOrders.saveAndFlush(entity);
+        when(gateway.ready()).thenReturn(true);
+        // 微信已受理全额退款但回调未到：退款记录停在退款中，订单状态仍是已支付
+        when(gateway.refund(eq(orderNo), anyString(), anyInt(), eq(10000), anyString()))
+                .thenAnswer(invocation -> new PaymentGateway.Refund(orderNo, invocation.getArgument(1),
+                        "PROCESSING", invocation.getArgument(2), 10000, "CNY", "merchant-test"));
+        var refunding = mapper.readTree(mvc.perform(post("/api/admin/shop/orders/" + orderId + "/refunds").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("amount", 100, "reason", "全额退货", "idempotencyKey", "refund-processing-1"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("PAID", refunding.path("status").asText());
+        assertEquals(0, refunding.path("refundableAmount").asInt());
+        // 核销必须被拦，不能等回调落账才失效
+        mvc.perform(post("/api/admin/shop/orders/verify").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("code", code))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFY_ORDER_REFUNDED"));
+    }
+
     @Test void birthdayBlessingNeedsTemplateAndWechatIdentity() throws Exception {
         var config = mapper.readTree(mvc.perform(get("/api/admin/customers/birthday-config").header("Authorization", adminToken))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());

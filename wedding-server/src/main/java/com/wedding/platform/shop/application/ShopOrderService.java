@@ -32,6 +32,7 @@ import com.wedding.platform.system.account.persistence.repository.SystemUserRepo
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -421,6 +422,10 @@ public class ShopOrderService {
                 && order.getStatus() != ShopOrder.Status.PARTIALLY_REFUNDED) {
             throw invalid("VERIFY_ORDER_NOT_PAID", "这张订单当前状态不能核销");
         }
+        // 全额退款已发起但回调未落账时状态仍是已支付：已退+退款中占用达到实付即视为核销码失效，禁止核销。
+        if (refundableAmount(order).compareTo(BigDecimal.ZERO) <= 0) {
+            throw conflict("VERIFY_ORDER_REFUNDED", "订单已全额退款（或退款处理中），核销码已失效，不能核销");
+        }
         order.setStatus(ShopOrder.Status.REDEEMED);
         order.setRedeemedAt(Instant.now());
         order.setRedeemedBy(operatorId);
@@ -533,6 +538,32 @@ public class ShopOrderService {
             }
         }
         return tx.execute(status -> present(orders.findById(id).orElseThrow()));
+    }
+
+    /**
+     * 定时对账退款中/异常记录：微信退款成功但回调延迟或丢失时，主动查单落账，
+     * 避免订单长期停在已支付、核销码未失效。查不到且已超过 10 分钟才标记失败释放占用。
+     */
+    @Scheduled(fixedDelay = 60000, initialDelay = 30000)
+    public void reconcileProcessingRefunds() {
+        if (!gateway.ready()) return;
+        var pending = refunds.findAllByStatusInOrderByCreatedAtAsc(
+                List.of(ShopOrderRefund.Status.PROCESSING, ShopOrderRefund.Status.ABNORMAL));
+        for (ShopOrderRefund refund : pending) {
+            try {
+                PaymentGateway.Refund queried = gateway.queryRefund(refund.getRefundNo());
+                if ("NOT_FOUND".equals(queried.state())) {
+                    if (refund.getCreatedAt() != null
+                            && refund.getCreatedAt().isBefore(Instant.now().minus(10, ChronoUnit.MINUTES))) {
+                        markRefundFailed(refund.getRefundNo());
+                    }
+                } else {
+                    applyRefundResult(queried);
+                }
+            } catch (RuntimeException e) {
+                log.warn("reconcile refund {} failed", refund.getRefundNo(), e);
+            }
+        }
     }
 
     /** 微信退款回调：校验商户/金额后更新退款记录与订单，重复通知幂等。 */

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +29,9 @@ public interface ShopOrderRefundRepository extends JpaRepository<ShopOrderRefund
 
     /** 按幂等键查询（重复提交返回已有退款）。 */
     Optional<ShopOrderRefund> findByIdempotencyKey(String idempotencyKey);
+
+    /** 按状态批量查询退款记录（定时对账退款中/异常记录）。 */
+    List<ShopOrderRefund> findAllByStatusInOrderByCreatedAtAsc(Collection<ShopOrderRefund.Status> statuses);
 
     /** 判断退款单号是否已存在。 */
     boolean existsByRefundNo(String refundNo);
