@@ -116,17 +116,6 @@ function openDetail(item) {
 }
 
 /**
- * 按订单当前状态给出可流转的状态选项（已支付可完成/取消，未支付仅可取消）。
- * @param {Object} item 订单对象
- * @returns {Array} 可选状态数组
- */
-function statusOptions(item) {
-  if (item.status === 'PAID' || item.status === 'PARTIALLY_REFUNDED') return [item.status, 'COMPLETED']
-  if (item.status === 'UNPAID') return ['UNPAID', 'CANCELLED']
-  return [item.status]
-}
-
-/**
  * 是否可核销（已支付待核销或部分退款未核销）。
  * @param {Object} item 订单对象
  * @returns {boolean} 可核销
@@ -280,10 +269,16 @@ function verifyText(item) {
  */
 async function changeStatus(item, status) {
   if (status === item.status) return
+  const label = status === 'COMPLETED' ? '完成' : '取消'
+  try {
+    await ElMessageBox.confirm(`确认${label}订单 ${item.orderNo}？`, `${label}订单`, { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const result = await shopApi.updateOrderStatus(item.id, status)
     replaceOrder(result.data)
-    ElMessage.success('状态已更新')
+    ElMessage.success(status === 'COMPLETED' ? '订单已完成' : '订单已取消')
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '状态更新失败'))
     await load()
@@ -361,17 +356,15 @@ function replaceOrder(updated) {
           </span>
           <span data-label="赠送积分">{{ item.pointsAwarded || 0 }}</span>
           <span data-label="支付时间">{{ item.paidAt ? formatDateTime(item.paidAt) : '—' }}</span>
-          <span data-label="状态">
-            <el-select :model-value="item.status" size="small" style="width: 134px" @change="changeStatus(item, $event)">
-              <el-option v-for="value in statusOptions(item)" :key="value" :label="statusLabels[value] || value" :value="value" />
-            </el-select>
-          </span>
+          <span data-label="状态">{{ statusLabels[item.status] || item.status }}</span>
           <span data-label="核销">{{ verifyText(item) }}</span>
           <span data-label="操作" class="row-actions">
             <button class="link-command" type="button" @click="openDetail(item)">详情</button>
             <button v-if="canRedeem(item)" class="link-command is-primary" type="button" @click="openRedeem(item)">核销</button>
             <button v-if="canRefund(item)" class="link-command is-danger" type="button" @click="openRefund(item)">退款</button>
             <button v-if="item.status === 'UNPAID'" class="link-command" type="button" @click="markPaid(item)">确认收款</button>
+            <button v-if="item.status === 'PAID' || item.status === 'PARTIALLY_REFUNDED'" class="link-command" type="button" @click="changeStatus(item, 'COMPLETED')">完成</button>
+            <button v-if="item.status === 'UNPAID'" class="link-command is-danger" type="button" @click="changeStatus(item, 'CANCELLED')">取消订单</button>
           </span>
         </article>
         <EmptyState v-if="!loading && !orders.length" text="暂无订单" />
@@ -461,6 +454,8 @@ function replaceOrder(updated) {
           <el-button v-if="detail.status === 'UNPAID'" @click="markPaid(detail)">确认收款</el-button>
           <el-button v-if="canRedeem(detail)" type="primary" @click="openRedeem(detail)">核销</el-button>
           <el-button v-if="canRefund(detail)" type="danger" plain @click="openRefund(detail)">退款</el-button>
+          <el-button v-if="detail.status === 'PAID' || detail.status === 'PARTIALLY_REFUNDED'" @click="changeStatus(detail, 'COMPLETED')">完成</el-button>
+          <el-button v-if="detail.status === 'UNPAID'" type="danger" plain @click="changeStatus(detail, 'CANCELLED')">取消订单</el-button>
         </div>
       </template>
     </el-drawer>
