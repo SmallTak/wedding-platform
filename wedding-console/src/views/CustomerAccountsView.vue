@@ -404,7 +404,7 @@ function customerActions(customer) {
 
     <section class="dashboard-section management-panel">
       <el-tabs v-model="activeTab" class="customer-admin-tabs">
-        <el-tab-pane label="客户账号" name="accounts">
+        <el-tab-pane label="账号列表" name="accounts">
           <div class="management-toolbar">
             <TableSearch v-model="query" placeholder="搜索昵称或手机号" aria-label="搜索客户账号" />
             <div class="toolbar-commands">

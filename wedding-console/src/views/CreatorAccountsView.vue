@@ -247,7 +247,7 @@ function formatDate(value) {
  */
 function creatorActions(creator) {
   return [
-    { key: 'roles', label: '调整职业角色', icon: Pencil, primary: true, onClick: () => openRoleDialog(creator) },
+    { key: 'roles', label: '调整职业角色', shortLabel: '调整角色', icon: Pencil, primary: true, onClick: () => openRoleDialog(creator) },
     { key: 'password', label: '重置密码', icon: KeyRound, onClick: () => resetPassword(creator) },
     { key: 'status', label: creator.accountStatus === 'ACTIVE' ? '停用账号' : '启用账号', icon: Power, onClick: () => toggleStatus(creator) },
     { key: 'delete', label: '删除账号', icon: Trash2, danger: true, onClick: () => deleteCreator(creator) },
@@ -257,10 +257,10 @@ function creatorActions(creator) {
 </script>
 
 <template>
-  <main class="dashboard-content account-content" v-loading="loading">
+  <main class="dashboard-content management-content account-content" v-loading="loading">
 
 
-    <section class="dashboard-section account-section">
+    <section class="dashboard-section management-panel account-section">
       <div class="management-toolbar">
         <TableSearch v-model="query" placeholder="搜索姓名、手机号或职业" aria-label="搜索创作者" />
         <div class="toolbar-commands">

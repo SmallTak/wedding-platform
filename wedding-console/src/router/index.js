@@ -25,7 +25,7 @@ const router = createRouter({
           path: '',
           name: 'dashboard',
           component: () => import('../views/DashboardView.vue'),
-          meta: { title: '运营工作台', permission: '/dashboard' },
+          meta: { title: '工作台', permission: '/dashboard' },
         },
         {
           path: 'notifications',
@@ -37,7 +37,7 @@ const router = createRouter({
           path: 'creators',
           name: 'creators',
           component: () => import('../views/CreatorAccountsView.vue'),
-          meta: { title: '创作者账号', permission: '/accounts/creators' },
+          meta: { title: '创作者', permission: '/accounts/creators' },
         },
         {
           path: 'customers',

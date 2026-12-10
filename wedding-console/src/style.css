@@ -5934,7 +5934,7 @@ article.creator-row {
 .creator-table .creator-row > :nth-child(3) { flex: 0 0 84px; }
 .creator-table .creator-row > :nth-child(4) { flex: 0 0 70px; }
 .creator-table .creator-row > :nth-child(5) { flex: 0 0 92px; }
-.creator-table .creator-row > :nth-child(6) { flex: 0 0 168px; }
+.creator-table .creator-row > :nth-child(6) { flex: 0 0 196px; }
 
 /* 操作列（最后一列）sticky 固定在最右侧，横滚时始终可见 */
 .collection-management-table .management-row > :last-child,
@@ -6059,7 +6059,8 @@ html body .el-radio-button__original-radio:checked + .el-radio-button__inner {
   box-shadow: none;
 }
 .management-panel .management-toolbar,
-.management-panel .management-table-head {
+.management-panel .management-table-head,
+.management-panel .creator-table-head {
   background: var(--canvas);
 }
 .review-metadata-band {
@@ -6135,3 +6136,25 @@ html body .el-radio-button__original-radio:checked + .el-radio-button__inner {
 .photo-page-heading {
   min-height: 0;
 }
+
+/* 订单行内操作与全局行操作统一：文字按钮，无胶囊底 */
+.order-management-table .row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.link-command {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.link-command:hover:not(:disabled) { background: #f0f5f1; color: var(--green); }
+.link-command.is-primary { color: var(--green); font-weight: 600; }
+.link-command.is-danger { color: var(--red); }
+.link-command.is-danger:hover:not(:disabled) { background: #fbf0f1; color: var(--red); }
