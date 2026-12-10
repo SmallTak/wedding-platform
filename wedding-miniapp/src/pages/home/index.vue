@@ -1,7 +1,7 @@
 <script setup>
 import { computed, getCurrentInstance, nextTick, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
-import { request, session } from '../../lib/api'
+import { request, session, ensureLogin } from '../../lib/api'
 import { openCategory } from '../../lib/references'
 import { refreshFavorites } from '../../lib/favorites'
 
@@ -89,7 +89,7 @@ function findConfetti() {
   }
   return null
 }
-function playConfetti(left = 8) {
+function playConfetti(left = 20) {
   nextTick(() => {
     const fx = findConfetti()
     if (fx) {
@@ -97,20 +97,23 @@ function playConfetti(left = 8) {
       clearTimeout(greetTimer)
       clearTimeout(greetHideTimer)
       greetOpen.value = false
-      // 画布就绪后再弹出祝福。没画出来不占这次，下次进首页再放。
+      // 礼花与祝福弹窗一起出，画布未就绪也不挡祝福。
       greetTimer = setTimeout(() => {
-        if (!fx._ready && !(fx._parts && fx._parts.length)) return
         greetOpen.value = true
         greetHideTimer = setTimeout(() => { greetOpen.value = false }, 3200)
       }, 420)
     } else if (left > 0) {
-      setTimeout(() => playConfetti(left - 1), 80)
+      setTimeout(() => playConfetti(left - 1), 100)
     }
   })
 }
-// 生日当天每次进首页都放礼花。积分仍一年只领一次。订阅消息等认证后再接。
-async function claimBirthday() {
-  if (!session.token) { birthday.value = null; greetOpen.value = false; return }
+// 生日当天每次进首页都放礼花并弹祝福。积分仍一年只领一次。
+async function claimBirthday(retry = true) {
+  // 游客不自动登录；曾登录过但令牌已失效/被清时，静默恢复登录再领生日礼花。
+  if (!session.token) {
+    if (!session.user) { birthday.value = null; greetOpen.value = false; return }
+    try { await ensureLogin() } catch { return }
+  }
   try {
     birthday.value = await request('/customer/birthday/claim', 'POST', {}, true)
     if (!birthday.value?.birthdayToday) { greetOpen.value = false; return }
@@ -122,7 +125,12 @@ async function claimBirthday() {
     if (Date.now() - playStartedAt < 800) return
     playStartedAt = Date.now()
     playConfetti()
-  } catch { /* 静默失败，不打扰首页浏览 */ }
+  } catch (e) {
+    // claim 是 POST，请求层遇 401 不自动重放；这里恢复登录后只重试一次。
+    if (retry && e?.status === 401) {
+      try { await ensureLogin(); return claimBirthday(false) } catch { /* 静默失败，不打扰首页浏览 */ }
+    }
+  }
 }
 async function loadSolar() {
   try { solar.value = await request('/public/home/solar-term') }

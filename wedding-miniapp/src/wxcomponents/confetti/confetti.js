@@ -28,6 +28,11 @@ Component({
           .select('#confettiCanvas')
           .fields({ node: true, size: true })
           .exec(function (res) {
+            if (!res || !res[0] || !res[0].node || !res[0].width || !res[0].height) {
+              self._initing = null
+              resolve()
+              return
+            }
             var canvas = res[0].node
             var dpr = (wx.getWindowInfo && wx.getWindowInfo().pixelRatio) || 2
             canvas.width = res[0].width * dpr
@@ -68,6 +73,7 @@ Component({
       var self = this
       count = count || 70
       return this.ensureCanvas().then(function () {
+        if (!self._ready) return
         for (var i = 0; i < count; i++) {
           self._parts.push(self.makeParticle(8, self._H - 6, rand(2.5, 7.5), -rand(10.5, 16.5)))
           self._parts.push(self.makeParticle(self._W - 8, self._H - 6, -rand(2.5, 7.5), -rand(10.5, 16.5)))
@@ -81,6 +87,7 @@ Component({
       var self = this
       count = count || 60
       return this.ensureCanvas().then(function () {
+        if (!self._ready) return
         for (var i = 0; i < count; i++) {
           self._parts.push(self.makeParticle(rand(0, self._W), rand(-self._H * 0.35, -10), rand(-0.5, 0.5), rand(0.4, 1.4)))
         }
@@ -93,6 +100,7 @@ Component({
       var self = this
       count = count || 60
       return this.ensureCanvas().then(function () {
+        if (!self._ready) return
         cx = (cx == null ? self._W / 2 : cx)
         cy = (cy == null ? self._H * 0.32 : cy)
         for (var i = 0; i < count; i++) {
