@@ -350,13 +350,14 @@ public class ShopInquiryService {
                 inquiries.saveAndFlush(inquiry);
                 return;
             }
-            SystemUser customer = users.findById(inquiry.getUserId()).orElse(null);
-            String name = customerName(inquiry.getUserId(), customer);
+            // 与订单共用新模板「订单支付成功通知」字段：character_string1 单号 / date2 时间 / amount3 金额 / thing4 商品名称
+            String productNames = String.join("、", readItems(inquiry.getItemsJson()).stream()
+                    .map(ShopInquiryDtos.ItemSnapshot::productName).filter(StringUtils::hasText).toList());
             Map<String, String> data = new LinkedHashMap<>();
-            data.put("thing6", truncate(name, 20));
-            data.put("number8", String.valueOf(inquiry.getItemCount()));
-            data.put("number7", inquiry.getTotalAmount().stripTrailingZeros().toPlainString());
+            data.put("character_string1", truncate(inquiry.getOrderNo(), 32));
             data.put("date2", DATE_FORMAT.format(inquiry.getCreatedAt()));
+            data.put("amount3", inquiry.getTotalAmount().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+            data.put("thing4", truncate(StringUtils.hasText(productNames) ? productNames : "糖诗甄选商品", 20));
             String page = "pages/cart-inquiry/index?id=" + inquiry.getId();
             boolean anySent = false;
             for (WechatNotifyReceiver target : targets) {

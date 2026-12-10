@@ -521,12 +521,14 @@ public class ShopOrderService {
                 order.setNotifyStatus(ShopOrder.NotifyStatus.SKIPPED);
                 return;
             }
-            SystemUser customer = users.findById(order.getUserId()).orElse(null);
+            // 新模板「订单支付成功通知」字段：character_string1 订单编号 / date2 支付时间 / amount3 订单金额 / thing4 商品名称
+            String productNames = String.join("、", readItems(order.getItemsJson()).stream()
+                    .map(ShopInquiryDtos.ItemSnapshot::productName).filter(StringUtils::hasText).toList());
             Map<String, String> data = new LinkedHashMap<>();
-            data.put("thing6", truncate(customerName(order.getUserId(), customer), 20));
-            data.put("number8", String.valueOf(order.getItemCount()));
-            data.put("number7", String.valueOf(order.getPointsAwarded()));
+            data.put("character_string1", truncate(order.getOrderNo(), 32));
             data.put("date2", DATE_FORMAT.format(order.getPaidAt() == null ? Instant.now() : order.getPaidAt()));
+            data.put("amount3", order.getTotalAmount().setScale(2, RoundingMode.HALF_UP).toPlainString());
+            data.put("thing4", truncate(StringUtils.hasText(productNames) ? productNames : "糖诗甄选商品", 20));
             String page = "pages/shop-order/index?id=" + order.getId();
             boolean anySent = false;
             String buyerOpenId = identities.findByAppIdAndUserId(wechatProperties.getAppId(), order.getUserId())

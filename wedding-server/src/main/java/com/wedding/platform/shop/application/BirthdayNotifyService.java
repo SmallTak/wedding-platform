@@ -25,7 +25,7 @@ import java.util.Map;
 
 /**
  * 生日祝福：后台客户列表对「今日生日」客户一键发微信订阅消息。
- * 模板 ID 与祝福语后台可配；模板需在微信公众平台申请（字段：name1 姓名 / thing1 祝福语 / date1 日期），
+ * 模板 ID 与祝福语后台可配；模板为微信公众平台「纪念日提醒」（字段：thing1 纪念日名称 / time2 纪念日日期 / thing3 纪念日祝福），
  * 且客户需先在小程序里授权订阅该模板。未配置、未授权、无微信身份时都给明确提示，不报错崩溃。
  */
 @Service
@@ -33,7 +33,7 @@ public class BirthdayNotifyService {
     private static final long CONFIG_ID = 1L;
     private static final String DEFAULT_BLESSING = "生日快乐，貌美如花，万事顺遂！";
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy年M月d日");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     private final WechatNotifyConfigRepository configs;
     private final SystemUserRepository users;
@@ -175,9 +175,9 @@ public class BirthdayNotifyService {
                 ? profile.getNickname().trim()
                 : (StringUtils.hasText(customer.getDisplayName()) ? customer.getDisplayName().trim() : "糖诗客户");
         Map<String, String> data = new LinkedHashMap<>();
-        data.put("name1", truncate(name, 20));
-        data.put("thing1", truncate(blessing.trim(), 20));
-        data.put("date1", DATE_FORMAT.format(today));
+        data.put("thing1", truncate(name + "生日", 20));
+        data.put("time2", DATE_FORMAT.format(today));
+        data.put("thing3", truncate(blessing.trim(), 20));
         boolean sent = subscribeClient.send(openId, templateId.trim(), "pages/mine/index", data);
         if (!sent) {
             throw invalid("BIRTHDAY_SEND_FAILED",
