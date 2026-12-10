@@ -323,7 +323,7 @@ async function openCreateDialog() {
   resetForm()
   if (singleCategory.value) form.categoryId = singleCategory.value.id
   if (isAdmin.value) {
-    try { await loadCreators() } catch (error) {
+    try { /* 作者默认当前账号，无需加载创作者 */ } catch (error) {
       ElMessage.error(apiErrorMessage(error, '共同创作者选项加载失败'))
     }
   }
@@ -352,7 +352,7 @@ async function openEditDialog(collection) {
     creatorUserIds: (collection.creators || []).map((creator) => creator.userId),
   })
   if (isAdmin.value) {
-    try { await loadCreators() } catch (error) {
+    try { /* 作者默认当前账号，无需加载创作者 */ } catch (error) {
       ElMessage.error(apiErrorMessage(error, '共同创作者选项加载失败'))
     }
   }
@@ -396,13 +396,6 @@ async function saveCollection() {
     const { data } = editingId.value
       ? await collectionApi.update(editingId.value, { version: form.version, ...payload })
       : await collectionApi.create(payload)
-    if (isAdmin.value && !detailsLocked.value) {
-      const allowed = new Set(activeCreators.value.map((creator) => creator.id))
-      await collectionApi.assignCreators(data.id, {
-        version: data.version,
-        creatorUserIds: form.creatorUserIds.filter((id) => allowed.has(id)),
-      })
-    }
     ElMessage.success(editingId.value ? '作品集资料已更新' : '作品集已创建')
     discardDraft()
     formDialogVisible.value = false
@@ -482,7 +475,7 @@ async function assignCreators() {
  * @returns {string} 创作者展示文案
  */
 function creatorNames(collection) {
-  if (!collection.creators.length) return '暂无共同创作者'
+  if (!collection.creators.length) return '暂无作者'
   return collection.creators
     .map((creator) => {
       const name = creator.displayName || `用户 ${creator.userId}`
@@ -624,7 +617,6 @@ function collectionActions(collection) {
   return [
     { key: 'photos', label: '管理图片', icon: ImagePlus, primary: true, onClick: () => openPhotos(collection) },
     { key: 'edit', label: '编辑作品集', icon: Pencil, onClick: () => openEditDialog(collection) },
-    { key: 'creators', label: '分配共同创作者', icon: UsersRound, visible: isAdmin.value, disabled: published, onClick: () => openCreatorDialog(collection) },
     { key: 'publish', label: collection.publishStatus === 'OFFLINE' ? '重新上架作品集' : '发布作品集', icon: Rocket, visible: isAdmin.value && canPublish(collection), onClick: () => publishCollection(collection) },
     { key: 'offline', label: '下架作品集', icon: Undo2, visible: isAdmin.value && published, onClick: () => offlineCollection(collection) },
     { key: 'delete', label: '删除作品集', icon: Trash2, danger: true, disabled: published, onClick: () => deleteCollection(collection) },
@@ -663,7 +655,7 @@ function collectionActions(collection) {
 
       <div class="management-table collection-management-table" role="table" aria-label="作品集">
         <div class="management-row management-table-head" role="row">
-          <span>作品集</span><span>作品分类</span><span>共同创作者</span><span>收藏</span><span>审核</span><span>发布</span><span>操作</span>
+          <span>作品集</span><span>作品分类</span><span>作者</span><span>收藏</span><span>审核</span><span>发布</span><span>操作</span>
         </div>
         <article v-for="collection in collections" :key="collection.id" class="management-row" role="row">
           <div class="primary-cell collection-title-cell" data-label="作品集">
@@ -677,7 +669,7 @@ function collectionActions(collection) {
           <div class="taxonomy-cell" data-label="作品分类" :title="categoryPath(collection.category, categoryOptions)">
             <strong>{{ categoryPath(collection.category, categoryOptions) }}</strong>
           </div>
-          <div class="creator-cell" data-label="共同创作者" :title="creatorNames(collection)">
+          <div class="creator-cell" data-label="作者" :title="creatorNames(collection)">
             <UsersRound :size="15" />
             <span>{{ creatorNames(collection) }}</span>
           </div>
@@ -734,17 +726,6 @@ function collectionActions(collection) {
           <el-tree-select v-model="form.categoryId" :data="formCategoryTree" filterable default-expand-all placeholder="选择作品分类" :disabled="detailsLocked" />
           <small>{{ categoryPath(formCategoryOptions.find(item => item.id === form.categoryId), categoryOptions) }}</small>
         </label>
-        <fieldset v-if="isAdmin" class="wide-field creator-fieldset">
-          <legend>共同创作者</legend>
-          <p class="field-help">括号里是职业角色。角色在「创作者账号」里调整。</p>
-          <el-checkbox-group v-model="form.creatorUserIds" class="creator-option-list" :disabled="detailsLocked">
-            <el-checkbox v-for="creator in activeCreators" :key="creator.id" :value="creator.id">
-              <span>{{ creator.displayName || creator.mobile }}</span>
-              <small>{{ creator.professionalRoles.map((role) => role.name).join('、') || '未设置职业角色' }}</small>
-            </el-checkbox>
-          </el-checkbox-group>
-          <p v-if="!activeCreators.length" class="empty-inline">还没有可分配的创作者。先到创作者账号开通，并勾选职业角色。</p>
-        </fieldset>
         <label class="wide-field">作品集介绍<el-input v-model="form.description" type="textarea" :rows="5" maxlength="5000" show-word-limit :disabled="detailsLocked" /></label>
         <label class="wide-field">
           妆后一句
@@ -760,29 +741,6 @@ function collectionActions(collection) {
       </template>
     </el-drawer>
 
-    <el-drawer
-      v-model="creatorDialogVisible"
-      title="分配共同创作者"
-      size="min(600px, 94vw)"
-      class="form-drawer"
-    >
-      <div v-loading="creatorsLoading" class="assignment-dialog">
-        <p>{{ creatorCollection?.title }}</p>
-        <el-checkbox-group v-model="creatorUserIds" class="creator-option-list">
-          <el-checkbox v-for="creator in creatorChoices" :key="creator.id" :value="creator.id">
-            <span>{{ creator.displayName || creator.mobile }}</span>
-            <small>{{ creator.professionalRoles.map((role) => role.name).join('、') }}</small>
-          </el-checkbox>
-        </el-checkbox-group>
-        <div v-if="!creatorsLoading && creatorChoices.length === 0" class="empty-inline">
-          暂无可分配的启用创作者
-        </div>
-      </div>
-      <template #footer>
-        <el-button @click="creatorDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="assigning" @click="assignCreators">保存共同创作者</el-button>
-      </template>
-    </el-drawer>
 
     <PublicationDialog
       v-model="publicationDialogVisible"

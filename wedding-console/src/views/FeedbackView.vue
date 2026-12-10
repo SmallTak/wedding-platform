@@ -90,7 +90,7 @@ onMounted(async () => {
 })
 
 /**
- * 加载评价表单选项（可选作品集与创作者）。
+ * 加载评价表单选项（可选作品集与作者）。
  * @returns {Promise<void>}
  */
 async function loadOptions() {
@@ -207,10 +207,6 @@ async function saveFeedback() {
     ElMessage.warning('请选择作品集')
     return
   }
-  if (!availableCreators.value.length) {
-    ElMessage.warning('该作品集暂无创作者，请先在作品集管理中为该作品集添加创作者，再代提交评价')
-    return
-  }
   if (!form.customerDisplayName.trim()) {
     ElMessage.warning('请填写客户称呼')
     return
@@ -222,7 +218,7 @@ async function saveFeedback() {
   saving.value = true
   const payload = {
     collectionId: form.collectionId,
-    creatorUserId: form.creatorUserId,
+    creatorUserId: null, // 作者由后端按作品集归属自动带出
     customerDisplayName: form.customerDisplayName.trim(),
     rating: form.rating,
     content: form.content.trim(),
@@ -573,7 +569,7 @@ function feedbackActions(item) {
 
       <div class="management-table feedback-management-table" role="table" aria-label="客户评价">
         <div class="management-row management-table-head" role="row">
-          <span>评价</span><span>作品集与创作者</span><span>星级</span><span>审核</span><span>公开</span><span>回复</span><span>操作</span>
+          <span>评价</span><span>作品集与作者</span><span>星级</span><span>审核</span><span>公开</span><span>回复</span><span>操作</span>
         </div>
         <article v-for="item in feedback" :key="item.id" class="management-row" role="row">
           <div class="feedback-copy primary-cell" data-label="评价">
@@ -583,9 +579,9 @@ function feedbackActions(item) {
             <small v-if="item.rejectionReason" class="negative-text">驳回：{{ item.rejectionReason }}</small>
             <small v-if="item.offlineReason" class="negative-text">下架：{{ item.offlineReason }}</small>
           </div>
-          <div class="feedback-target" data-label="作品集与创作者">
+          <div class="feedback-target" data-label="作品集与作者">
             <strong>{{ item.collection?.title || '作品集已不可用' }}</strong>
-            <span>{{ item.creator?.displayName || '创作者已不可用' }}</span>
+            <span>{{ item.creator?.displayName || '作者已不可用' }}</span>
           </div>
           <div class="feedback-rating" data-label="星级" :aria-label="`${item.rating} 星`">
             <Star v-for="index in 5" :key="index" :size="14" :class="{ filled: index <= item.rating }" />
@@ -645,19 +641,6 @@ function feedbackActions(item) {
           </el-select>
         </label>
         <label>
-          被评价创作者
-          <el-select v-model="form.creatorUserId" :disabled="!isAdmin" placeholder="选择作品集创作者" no-data-text="该作品集暂无创作者">
-            <el-option
-              v-for="creator in availableCreators"
-              :key="creator.id"
-              :label="creator.displayName"
-              :value="creator.id"
-            />
-          </el-select>
-          <small v-if="availableCreators.length" style="color: #909399">已自动带出作品集创作者，可改选</small>
-          <small v-else style="color: #b56a5d">该作品集暂无创作者，请先在作品集管理中添加创作者</small>
-        </label>
-        <label>
           客户称呼 *
           <el-input v-model="form.customerDisplayName" :disabled="Boolean(editingId)" maxlength="100" show-word-limit placeholder="例如：林女士" />
         </label>
@@ -673,7 +656,7 @@ function feedbackActions(item) {
       </form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" native-type="submit" form="feedback-form" :loading="saving" :disabled="!availableCreators.length">提交审核</el-button>
+        <el-button type="primary" native-type="submit" form="feedback-form" :loading="saving" >提交审核</el-button>
       </template>
     </el-drawer>
 

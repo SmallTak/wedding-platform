@@ -25,7 +25,8 @@ import java.util.List;
 /** 后台账号与角色管理接口，仅超级管理员可调用。 */
 @RestController
 @RequestMapping("/api/admin")
-@PreAuthorize("hasRole('ADMIN') and hasAuthority('/accounts/admins')")
+// 权限点实时查库：旧令牌缺新权限点时超级管理员刷新即可用，不必重新登录。
+@PreAuthorize("hasRole('ADMIN') and (hasAuthority('/accounts/admins') or @permissionRepository.findResourcesByUserId(T(Long).valueOf(authentication.principal.claims['uid'])).contains('/accounts/admins'))")
 public class AdminAccountController {
 
     private final AdminAccountService service;

@@ -101,6 +101,8 @@ export const useAuthStore = defineStore('auth', () => {
    * @returns {boolean} 是否拥有该权限
    */
   function hasPermission(permission) {
+    // 超级管理员（绑 ADMIN 角色）全权限兜底：旧缓存缺新权限点时刷新即可见，不必重新登录。
+    if (user.value?.roles?.includes('ADMIN')) return true
     return user.value?.permissions?.includes(permission) || false
   }
 

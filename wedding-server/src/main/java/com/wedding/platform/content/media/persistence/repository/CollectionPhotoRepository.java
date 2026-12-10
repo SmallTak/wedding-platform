@@ -106,7 +106,7 @@ public interface CollectionPhotoRepository extends JpaRepository<CollectionPhoto
             SELECT photo
             FROM CollectionPhoto photo, SystemUser user
             WHERE photo.createdBy = user.id
-              AND user.accountType = :accountType
+              AND (:accountType IS NULL OR user.accountType = :accountType)
               AND photo.deleted = false
               AND photo.createdAt >= :createdAt
               AND photo.createdAt < :endAt

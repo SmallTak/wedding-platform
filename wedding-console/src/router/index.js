@@ -34,12 +34,6 @@ const router = createRouter({
           meta: { title: '站内消息', permission: '/notifications' },
         },
         {
-          path: 'creators',
-          name: 'creators',
-          component: () => import('../views/CreatorAccountsView.vue'),
-          meta: { title: '创作者', permission: '/accounts/creators' },
-        },
-        {
           path: 'customers',
           name: 'customers',
           component: () => import('../views/CustomerAccountsView.vue'),
@@ -121,6 +115,7 @@ const router = createRouter({
  * 后台路由守卫：公开页已登录时跳回工作台/完善页；未登录跳登录并带回跳地址；
  * 资料未完善强制去完善页；无权限跳操作指引页。
  */
+let permissionsRefreshed = false
 router.beforeEach(async (to) => {
   const auth = useAuthStore(pinia)
   if (to.meta.public) {
@@ -129,9 +124,11 @@ router.beforeEach(async (to) => {
   if (!auth.token) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  if (!auth.user) {
+  // 每次打开后台先向后端实时拉一次权限，避免旧缓存缺新权限点导致菜单/路由被拦。
+  if (!permissionsRefreshed) {
     try {
       await auth.fetchCurrentUser()
+      permissionsRefreshed = true
     } catch {
       auth.logout()
       return '/login'

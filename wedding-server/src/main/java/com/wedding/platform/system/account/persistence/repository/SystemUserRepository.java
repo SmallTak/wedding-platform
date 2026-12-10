@@ -50,6 +50,8 @@ public interface SystemUserRepository extends JpaRepository<SystemUser, Long> {
      * @return 系统用户列表
      */
     List<SystemUser> findAllByAccountTypeAndDeletedFalseOrderByCreatedAtDesc(String accountType);
+
+    List<SystemUser> findAllByAccountTypeInAndDeletedFalseOrderByCreatedAtDesc(java.util.Collection<String> accountTypes);
     /**
      * 按账号类型和未删除统计数量系统用户。
      *

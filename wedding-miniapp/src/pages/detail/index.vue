@@ -51,7 +51,7 @@ onShareAppMessage(() => ({ title: detail.value?.collection.title || '糖诗美�
 </script>
 <template><view class="page"><view v-if="error" class="empty">{{ error }}<button class="secondary" @tap="load">重新加载</button></view><view v-else-if="loading" class="empty">正在展开这份故事…</view>
   <template v-if="detail"><text class="eyebrow">{{ detail.collection.category?.name || 'SELECTED STORY' }}</text><text class="title">{{ detail.collection.title }}</text><text class="muted">{{ detail.collection.locationText }} {{ detail.collection.eventDate }}</text><text class="terms section">{{ detail.collection.description }}</text>
-    <text v-if="detail.collection.creators?.length" class="muted">创作团队：{{ detail.collection.creators.map(c => c.displayName).join(' / ') }}</text>
+    <text v-if="detail.collection.creators?.length" class="muted">作者：{{ detail.collection.creators.map(c => c.displayName).join(' / ') }}</text>
     <template v-if="comparePairs.length">
       <text class="compare-heading">妆前妆后对比</text>
       <CompareSlider v-for="(pair, index) in comparePairs" :key="index" class="compare-block" :before-url="media(pair.BEFORE.previewUrl || pair.BEFORE.originalUrl)" :after-url="media(pair.AFTER.previewUrl || pair.AFTER.originalUrl)" :line="detail.afterLine || ''" />

@@ -45,7 +45,6 @@ const navItems = [
     routes: ['collections', 'collection-photos'],
   },
   { label: '审核中心', to: '/reviews', icon: ShieldCheck, permission: '/review/collections', route: 'reviews' },
-  { label: '创作者', to: '/creators', icon: UsersRound, permission: '/accounts/creators', route: 'creators' },
   { label: '客户账号', to: '/customers', icon: CircleUserRound, permission: '/accounts/customers', route: 'customers' },
   { label: '账号管理', to: '/accounts', icon: ShieldCheck, permission: '/accounts/admins', route: 'admin-accounts' },
   { label: '糖诗甄选', to: '/shop', icon: ShoppingBag, permission: '/shop/products', route: 'shop' },

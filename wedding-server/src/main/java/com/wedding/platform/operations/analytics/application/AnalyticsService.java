@@ -177,7 +177,7 @@ public class AnalyticsService {
                 .inquiryCount++);
 
         List<CollectionPhoto> creatorUploads =
-                photoRepository.findCreatorUploadsBetween(startInstant, endInstant, "CREATOR");
+                photoRepository.findCreatorUploadsBetween(startInstant, endInstant, null);
         creatorUploads.forEach(photo -> trend.get(photo.getCreatedAt().atZone(BUSINESS_ZONE).toLocalDate())
                 .creatorUploadCount++);
 

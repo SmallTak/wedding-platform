@@ -56,7 +56,7 @@ const totalsCards = computed(() => {
 
 const businessMetrics = computed(() => [
   { label: '咨询线索', value: overview.value.summary.inquiryCount, note: `近 ${days.value} 天` },
-  { label: '创作者上传', value: overview.value.summary.creatorUploadCount, note: `近 ${days.value} 天图片` },
+  { label: '作品上传', value: overview.value.summary.creatorUploadCount, note: `近 ${days.value} 天图片` },
   { label: '待审核内容', value: overview.value.summary.pendingContent, note: '当前作品集' },
   { label: '被驳回内容', value: overview.value.summary.rejectedContent, note: '当前部分驳回' },
   { label: '已发布内容', value: overview.value.summary.publishedContent, note: '当前作品集' },

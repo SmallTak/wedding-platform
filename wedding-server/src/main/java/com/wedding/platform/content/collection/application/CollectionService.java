@@ -176,11 +176,10 @@ public class CollectionService {
         collection = collectionRepository.saveAndFlush(collection);
 
         replaceTags(collection.getId(), tagIds);
-        if (isCreator(actor)) {
-            CollectionCreator creator = new CollectionCreator();
-            creator.setId(new CollectionCreatorId(collection.getId(), operatorId));
-            collectionCreatorRepository.save(creator);
-        }
+        // 作品默认归当前登录账号（作者关系兼容保留 collection_creator 表）。
+        CollectionCreator creator = new CollectionCreator();
+        creator.setId(new CollectionCreatorId(collection.getId(), operatorId));
+        collectionCreatorRepository.save(creator);
 
         auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION", "CREATE_COLLECTION",
                 "WORK_COLLECTION", collection.getId(), "Work collection created", ipAddress);
@@ -418,11 +417,11 @@ public class CollectionService {
         }
 
         SystemUser owner = userRepository.findById(collection.getCreatedBy()).orElse(null);
-        if (owner != null && isCreator(owner)) {
+        if (owner != null) {
             desiredCreatorIds.add(owner.getId());
         }
         LinkedHashSet<Long> creatorIdsToValidate = new LinkedHashSet<>(desiredCreatorIds);
-        if (owner != null && isCreator(owner)) {
+        if (owner != null) {
             creatorIdsToValidate.remove(owner.getId());
         }
         validateActiveCreators(creatorIdsToValidate);
@@ -580,7 +579,7 @@ public class CollectionService {
         Map<Long, SystemUser> creators = userRepository.findAllById(creatorIds).stream()
                 .collect(Collectors.toMap(SystemUser::getId, Function.identity()));
         boolean invalid = creators.size() != creatorIds.size()
-                || creators.values().stream().anyMatch(user -> !isCreator(user)
+                || creators.values().stream().anyMatch(user -> !isCreator(user) && !isAdmin(user)
                 || !"ACTIVE".equals(user.getAccountStatus())
                 || Boolean.TRUE.equals(user.getDeleted()));
         if (invalid) {

@@ -841,8 +841,8 @@ class OperationsFlowTests {
                                   "content": "应该被明确拒绝"
                                 }
                                 """.formatted(noCreator.getId())))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("FEEDBACK_COLLECTION_NO_CREATOR"));
+                // 无创作者关系时作者默认作品集创建账号，代提交评价可成功。
+                .andExpect(status().isCreated());
     }
 
     private String feedbackRequest(Long collectionId, Long creatorId, Long version, String content) {

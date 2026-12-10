@@ -144,7 +144,7 @@ public class FeedbackService {
                         PageRequest.of(0, OPTIONS_LIMIT))
                 .getContent();
         // 不按 ACTIVE 过滤：已停用但仍参与作品集的创作者也要能被选为被评价人
-        List<SystemUser> creators = userRepository.findAllByAccountTypeAndDeletedFalseOrderByCreatedAtDesc("CREATOR");
+        List<SystemUser> creators = userRepository.findAllByAccountTypeInAndDeletedFalseOrderByCreatedAtDesc(List.of("ADMIN", "CREATOR"));
         return new FeedbackDtos.FeedbackOptions(
                 collections.stream().map(this::collectionSummary).toList(),
                 creators.stream().map(this::creatorSummary).toList()
@@ -815,7 +815,6 @@ public class FeedbackService {
     private List<Long> collectionCreatorIds(WorkCollection collection) {
         LinkedHashSet<Long> creatorIds = new LinkedHashSet<>();
         userRepository.findById(collection.getCreatedBy())
-                .filter(this::isCreator)
                 .ifPresent(user -> creatorIds.add(user.getId()));
         collectionCreatorRepository.findAllByCollectionId(collection.getId()).stream()
                 .map(CollectionCreator::getId)
@@ -914,7 +913,7 @@ public class FeedbackService {
                     .filter(user -> !Boolean.TRUE.equals(user.getDeleted()))
                     .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "FEEDBACK_CREATOR_INVALID",
                             "The reviewed creator does not exist"));
-            if (!isCreator(creator)) {
+            if (!isCreator(creator) && !"ADMIN".equals(creator.getAccountType())) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "FEEDBACK_CREATOR_INVALID",
                         "The reviewed account must be a creator");
             }
@@ -923,14 +922,13 @@ public class FeedbackService {
         for (Long candidateId : collectionCreatorIds(collection)) {
             SystemUser candidate = userRepository.findById(candidateId)
                     .filter(user -> !Boolean.TRUE.equals(user.getDeleted()))
-                    .filter(this::isCreator)
                     .orElse(null);
             if (candidate != null) {
                 return candidate;
             }
         }
         throw new ApiException(HttpStatus.BAD_REQUEST, "FEEDBACK_COLLECTION_NO_CREATOR",
-                "该作品集还没有创作者，请先在作品集管理中为该作品集添加创作者，再代提交评价");
+                "该作品集还没有作者，无法代提交评价");
     }
 
     private SystemUser getCreator(Long creatorId) {
