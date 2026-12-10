@@ -2393,14 +2393,15 @@ textarea {
   padding-right: 12px;
   padding-left: 12px;
   border-left: 1px solid var(--line);
-  background: var(--surface, #fff);
-  box-shadow: -10px 0 10px -10px rgba(38, 34, 30, 0.16);
+  background: var(--canvas);
+  box-shadow: none;
 }
 .shop-management-table .management-table-head > :last-child,
 .category-management-table .management-table-head > :last-child,
 .order-management-table .management-table-head > :last-child {
   z-index: 30;
-  background: var(--surface, #fff);
+  background: var(--canvas);
+  box-shadow: none;
 }
 .management-table .row-actions,
 .management-table .row-commands {
@@ -5947,8 +5948,12 @@ article.creator-row {
   z-index: 6;
   align-self: stretch;
   align-items: center;
-  background: var(--surface);
-  box-shadow: -12px 0 12px -12px rgba(38, 34, 30, 0.18);
+  margin-right: -12px;
+  padding-right: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  background: var(--canvas);
+  box-shadow: none;
 }
 
 /* 表头操作列同样固定在最右侧 */
@@ -5957,6 +5962,8 @@ article.creator-row {
   display: flex;
   align-items: center;
   z-index: 25;
+  background: var(--canvas);
+  box-shadow: none;
 }
 
 /* 平板/手机卡片布局恢复 grid，取消操作列固定 */
@@ -5978,6 +5985,10 @@ article.creator-row {
   .creator-table .creator-row > :last-child {
     position: static;
     align-self: auto;
+    margin-right: 0;
+    padding-right: 0;
+    padding-left: 0;
+    border-left: 0;
     background: transparent;
     box-shadow: none;
   }
