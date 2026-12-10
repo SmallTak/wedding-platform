@@ -178,10 +178,19 @@ public class BirthdayNotifyService {
         data.put("thing1", truncate(name + "生日", 20));
         data.put("time2", DATE_FORMAT.format(today));
         data.put("thing3", truncate(blessing.trim(), 20));
-        boolean sent = subscribeClient.send(openId, templateId.trim(), "pages/mine/index", data);
-        if (!sent) {
+        var result = subscribeClient.sendResult(openId, templateId.trim(), "pages/mine/index", data);
+        if (!result.sent()) {
+            // 43101=user refuse to accept the msg：客户未授权或一次性授权已用完，与模板字段无关。
+            if (result.errcode() == 43101) {
+                throw invalid("BIRTHDAY_NOT_SUBSCRIBED",
+                        "发送失败：客户尚未授权生日祝福（微信订阅是一次性的）。让客户在小程序「我的 → 生日祝福提醒」点允许后再发");
+            }
+            if (result.errcode() == 47003 || result.errcode() == 40037) {
+                throw invalid("BIRTHDAY_TEMPLATE_INVALID",
+                        "发送失败：生日祝福模板配置有误（微信错误码 " + result.errcode() + "），请核对公众平台纪念日提醒模板");
+            }
             throw invalid("BIRTHDAY_SEND_FAILED",
-                    "发送失败：客户未授权订阅生日祝福，或模板字段不匹配。让客户在小程序「我的」里开启生日祝福提醒后再试");
+                    "发送失败：微信返回错误码 " + result.errcode() + "，请稍后再试");
         }
         audit.record(operatorId, "ADMIN", "SHOP", "SEND_BIRTHDAY_BLESSING", "USER", customerId, name, ip);
         return new ShopDtos.BirthdaySendResponse(true, "生日祝福已发送");

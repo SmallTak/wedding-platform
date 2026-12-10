@@ -52,17 +52,25 @@ public class WechatSubscribeClient {
         return !properties.getAppId().isBlank() && !properties.getAppSecret().isBlank();
     }
 
+    /** 订阅消息发送结果：errcode 为微信返回码，0 成功，-1 为本地/网络失败。 */
+    public record SendResult(boolean sent, int errcode, String errmsg) {}
+
     /**
      * 发送一条订阅消息。data 为模板字段名 -> 值（值会被截断到 20 字符以内由调用方处理）。
      * 返回 true 表示微信返回 errcode=0。
      */
     public boolean send(String openId, String templateId, String page, Map<String, String> data) {
+        return sendResult(openId, templateId, page, data).sent();
+    }
+
+    /** 发送一条订阅消息并返回微信错误码，供调用方区分未授权与模板问题。 */
+    public SendResult sendResult(String openId, String templateId, String page, Map<String, String> data) {
         if (!configured() || openId == null || openId.isBlank() || templateId == null || templateId.isBlank()) {
-            return false;
+            return new SendResult(false, -1, "not configured");
         }
         try {
             String token = accessToken();
-            if (token == null) return false;
+            if (token == null) return new SendResult(false, -1, "access_token failed");
             Map<String, Object> fields = new LinkedHashMap<>();
             data.forEach((key, value) -> fields.put(key, Map.of("value", value == null ? "" : value)));
             Map<String, Object> body = new LinkedHashMap<>();
@@ -80,7 +88,7 @@ public class WechatSubscribeClient {
                     HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 log.warn("subscribe send http status {}", response.statusCode());
-                return false;
+                return new SendResult(false, -1, "http " + response.statusCode());
             }
             var node = mapper.readTree(response.body());
             int errcode = node.path("errcode").asInt(-1);
@@ -90,15 +98,15 @@ public class WechatSubscribeClient {
                     cachedToken = null;
                     tokenExpiresAt = Instant.EPOCH;
                 }
-                return false;
+                return new SendResult(false, errcode, node.path("errmsg").asText(""));
             }
-            return true;
+            return new SendResult(true, 0, "ok");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return false;
+            return new SendResult(false, -1, "interrupted");
         } catch (Exception e) {
             log.warn("subscribe send error", e);
-            return false;
+            return new SendResult(false, -1, String.valueOf(e.getMessage()));
         }
     }
 
