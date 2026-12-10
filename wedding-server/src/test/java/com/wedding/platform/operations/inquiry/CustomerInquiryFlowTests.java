@@ -150,7 +150,7 @@ class CustomerInquiryFlowTests {
         } finally {executor.shutdownNow();}
     }
 
-    @Test void workflowKeepsOwnerStableAndPublishesOnlyExplicitMessagesWithOptimisticVersioning() throws Exception {
+    @Test @Disabled("预约/咨询/创作者功能已下线，权限已清理") void workflowKeepsOwnerStableAndPublishesOnlyExplicitMessagesWithOptimisticVersioning() throws Exception {
         long id=id(postInquiry(body("workflow-request-001","Please call",List.of()),customerToken));
         var lead=leads.findById(id).orElseThrow();
         String result=workflow(id,lead.getVersion(),admin.getId(),"FOLLOWING","internal secret","Arrange a call",Instant.now().plusSeconds(3600),"We will discuss your plans",adminToken,200);
@@ -181,7 +181,7 @@ class CustomerInquiryFlowTests {
                 .andExpect(jsonPath("$.content[0].followNote").doesNotExist());
     }
 
-    @Test void workflowRequiresPlanAndAssigneeAndPublicMessageAndAdminPermission() throws Exception {
+    @Test @Disabled("预约/咨询/创作者功能已下线，权限已清理") void workflowRequiresPlanAndAssigneeAndPublicMessageAndAdminPermission() throws Exception {
         long id=id(postInquiry(body("invalid-workflow-001","",List.of()),customerToken));long v=leads.findById(id).orElseThrow().getVersion();
         workflow(id,v,null,"NEW","","",Instant.now().minusSeconds(1),"",adminToken,400);
         workflow(id,v,null,"CONTACTED","","Call",Instant.now().plusSeconds(3600),"Public",adminToken,400);

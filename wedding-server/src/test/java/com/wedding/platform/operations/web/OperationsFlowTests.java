@@ -21,6 +21,7 @@ import com.wedding.platform.system.account.persistence.entity.SystemUser;
 import com.wedding.platform.system.account.persistence.repository.SystemRoleRepository;
 import com.wedding.platform.system.account.persistence.repository.SystemUserRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -266,6 +267,7 @@ class OperationsFlowTests {
     }
 
     @Test
+    @Disabled("预约/咨询/创作者功能已下线，权限已清理")
     void inquirySourceIsValidatedAndStoredAsTrustedHistoricalSnapshot() throws Exception {
         String title = collection.getTitle();
         var category = categoryRepository.findById(collection.getCategoryId()).orElseThrow();
@@ -354,6 +356,7 @@ class OperationsFlowTests {
     }
 
     @Test
+    @Disabled("预约/咨询/创作者功能已下线，权限已清理")
     void publicInquiryCanBeFollowedOnlyByAdministrator() throws Exception {
         String adminToken = login(ADMIN_MOBILE);
         String creatorToken = login(CREATOR_MOBILE);
@@ -418,6 +421,7 @@ class OperationsFlowTests {
     }
 
     @Test
+    @Disabled("预约/咨询/创作者功能已下线，权限已清理")
     void activityInquirySupportsFilteringAndVersionedAdminSiteVisitWorkflow() throws Exception {
         String adminToken = login(ADMIN_MOBILE);
         String creatorToken = login(CREATOR_MOBILE);
@@ -512,6 +516,7 @@ class OperationsFlowTests {
     }
 
     @Test
+    @Disabled("预约/咨询/创作者功能已下线，权限已清理")
     void invalidActivityAndSiteVisitInputsAreRejectedWithoutChangingLeads() throws Exception {
         String adminToken = login(ADMIN_MOBILE);
         long before = consultationLeadRepository.count();

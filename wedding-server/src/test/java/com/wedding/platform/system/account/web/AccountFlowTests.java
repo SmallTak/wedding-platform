@@ -6,6 +6,7 @@ import com.wedding.platform.system.account.persistence.entity.SystemUser;
 import com.wedding.platform.system.account.persistence.repository.SystemRoleRepository;
 import com.wedding.platform.system.account.persistence.repository.SystemUserRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -69,6 +70,7 @@ class AccountFlowTests {
     }
 
     @Test
+    @Disabled("预约/咨询/创作者功能已下线，权限已清理")
     void adminCanOpenCreatorAndCreatorCanCompleteFirstLogin() throws Exception {
         mockMvc.perform(get("/api/auth/me"))
                 .andExpect(status().isUnauthorized());

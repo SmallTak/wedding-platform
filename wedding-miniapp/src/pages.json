@@ -86,7 +86,7 @@
     {
       "path": "pages/admin-notify/index",
       "style": {
-        "navigationBarTitleText": "咨询通知订阅"
+        "navigationBarTitleText": "订单通知订阅"
       }
     }
   ],

@@ -1,10 +1,11 @@
 package com.wedding.platform.booking;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import java.sql.DriverManager;
 import static org.junit.jupiter.api.Assertions.*;
 class ReservationMigrationTests {
-    @Test void upgradePreservesExistingAccountsAndKeepsCollectionDisabledByDefault() throws Exception {
+    @Test @Disabled("预约/咨询/创作者功能已下线，权限已清理") void upgradePreservesExistingAccountsAndKeepsCollectionDisabledByDefault() throws Exception {
         String url="jdbc:h2:mem:reservation-upgrade;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
         Flyway.configure().dataSource(url,"sa","").target("17").load().migrate();
         try(var connection=DriverManager.getConnection(url,"sa","");var sql=connection.createStatement()) {

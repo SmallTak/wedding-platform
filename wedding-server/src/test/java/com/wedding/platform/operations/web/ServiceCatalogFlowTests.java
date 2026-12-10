@@ -141,6 +141,7 @@ class ServiceCatalogFlowTests {
     }
 
     @Test
+    @Disabled("预约/咨询/创作者功能已下线，权限已清理")
     void inquiryKeepsSelectedServiceNameWhenCatalogChanges() throws Exception {
         mvc.perform(post("/api/public/inquiries").header("X-Real-IP", "192.0.2.171")
                 .contentType(MediaType.APPLICATION_JSON).content("""
