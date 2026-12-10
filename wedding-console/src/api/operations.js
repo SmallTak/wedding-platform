@@ -476,6 +476,24 @@ export const shopApi = {
     return http.post('/admin/shop/orders/verify', { code })
   },
   /**
+   * 发起订单退款（支持部分/多次退款，服务端校验剩余可退与状态机）。
+   * @param {number|string} id 订单 id
+   * @param {Object} body 退款金额、原因与幂等键
+   * @returns {Promise} axios 请求 Promise，成功时 data 为更新后的订单（含退款记录）
+   */
+  refundOrder(id, body) {
+    return http.post(`/admin/shop/orders/${id}/refunds`, body)
+  },
+  /**
+   * 对账一笔退款中记录（查微信退款状态更新订单）。
+   * @param {number|string} id 订单 id
+   * @param {number|string} refundId 退款记录 id
+   * @returns {Promise} axios 请求 Promise，成功时 data 为更新后的订单
+   */
+  syncRefund(id, refundId) {
+    return http.post(`/admin/shop/orders/${id}/refunds/${refundId}/sync`)
+  },
+  /**
    * 拉取微信支付商户配置（敏感字段由服务端脱敏/不展示）。
    * @returns {Promise} axios 请求 Promise
    */

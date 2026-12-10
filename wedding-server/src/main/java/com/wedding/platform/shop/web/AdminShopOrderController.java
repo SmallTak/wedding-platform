@@ -121,6 +121,42 @@ public class AdminShopOrderController {
     }
 
     /**
+     * 发起退款（支持部分/多次退款，金额与状态由服务端状态机校验）。
+     *
+     * @param jwt 登录用户 JWT
+     * @param id 订单ID
+     * @param request 退款请求（金额/原因/幂等键）
+     * @param servletRequest servlet请求
+     * @return 更新后的订单（含退款记录）
+     */
+    @PostMapping("/api/admin/shop/orders/{id}/refunds")
+    public ShopOrderDtos.OrderResponse refund(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id,
+            @Valid @RequestBody ShopOrderDtos.RefundRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return orders.refund(userId(jwt), id, request, clientIp(servletRequest));
+    }
+
+    /**
+     * 对账一笔退款中记录（查微信退款状态更新订单）。
+     *
+     * @param jwt 登录用户 JWT
+     * @param id 订单ID
+     * @param refundId 退款记录ID
+     * @return 更新后的订单（含退款记录）
+     */
+    @PostMapping("/api/admin/shop/orders/{id}/refunds/{refundId}/sync")
+    public ShopOrderDtos.OrderResponse syncRefund(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long id,
+            @PathVariable long refundId
+    ) {
+        return orders.syncRefund(userId(jwt), id, refundId);
+    }
+
+    /**
      * 支付配置。
      *
      * @return 支付配置响应

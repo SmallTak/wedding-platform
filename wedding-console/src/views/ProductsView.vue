@@ -791,15 +791,8 @@ function productActions(product) {
 .category-management-table .management-row > :nth-child(3) { flex: 0 0 90px; }
 .category-management-table .management-row > :nth-child(4) { flex: 0 0 90px; }
 .category-management-table .management-row > :nth-child(5) { flex: 0 0 150px; }
-.shop-management-table .management-row > :last-child,
-.category-management-table .management-row > :last-child {
-  position: sticky; right: 0; z-index: 6; align-self: stretch; align-items: center;
-  background: var(--surface, #fff); box-shadow: -12px 0 12px -12px rgba(38, 34, 30, 0.18);
-}
 @media (max-width: 1100px) {
   .shop-management-table .management-row,
   .category-management-table .management-row { display: grid; }
-  .shop-management-table .management-row > :last-child,
-  .category-management-table .management-row > :last-child { position: static; align-self: auto; background: transparent; box-shadow: none; }
 }
 </style>

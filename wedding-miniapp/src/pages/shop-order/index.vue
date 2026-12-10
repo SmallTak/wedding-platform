@@ -9,7 +9,7 @@ const loading = ref(false)
 const error = ref('')
 const busy = ref(false)
 let orderId = ''
-const labels = { UNPAID: '待支付', PAID: '已支付·待核销', REDEEMED: '已核销', COMPLETED: '已完成', CANCELLED: '已取消' }
+const labels = { UNPAID: '待支付', PAID: '已支付·待核销', PARTIALLY_REFUNDED: '部分退款', REDEEMED: '已核销', COMPLETED: '已完成', REFUNDED: '已全额退款', CANCELLED: '已取消' }
 
 /**
  * 加载订单详情：确保登录后先调 sync 主动同步支付状态（支付回调未到的兜底），sync 失败再退回普通 GET 查询。
@@ -137,7 +137,7 @@ onShow(load)
         <button class="primary pay-btn" :disabled="busy" :loading="busy" @tap="pay">立即支付 ¥{{ money(order.totalAmount) }}</button>
         <button class="secondary cancel-btn" :disabled="busy" @tap="cancel">取消订单</button>
       </template>
-      <view v-if="order.status === 'PAID' && order.verifyCode" class="panel verify-panel">
+      <view v-if="(order.status === 'PAID' || order.status === 'PARTIALLY_REFUNDED') && order.verifyCode" class="panel verify-panel">
         <text class="verify-title">线下核销码</text>
         <text class="verify-code" :selectable="true">{{ order.verifyCode }}</text>
         <text class="muted">到店报这串数字</text>

@@ -20,8 +20,15 @@ const verifyCodeInput = ref('')
 const verifyTarget = ref(null)
 const verifyVisible = ref(false)
 const verifyBusy = ref(false)
+const refundTarget = ref(null)
+const refundVisible = ref(false)
+const refundBusy = ref(false)
+const refundAmount = ref(0)
+const refundReason = ref('')
+const refundKey = ref('')
 
-const statusLabels = { UNPAID: '待支付', PAID: '已支付·待核销', REDEEMED: '已核销', COMPLETED: '已完成', CANCELLED: '已取消' }
+const statusLabels = { UNPAID: '待支付', PAID: '已支付·待核销', PARTIALLY_REFUNDED: '部分退款', REDEEMED: '已核销', COMPLETED: '已完成', REFUNDED: '已全额退款', CANCELLED: '已取消' }
+const refundStatusLabels = { PROCESSING: '退款中', SUCCESS: '退款成功', FAILED: '退款失败', ABNORMAL: '退款异常', CLOSED: '已关闭' }
 const notifyLabels = { SKIPPED: '未通知', SENT: '已通知', FAILED: '通知失败' }
 
 let searchTimer = null
@@ -114,9 +121,93 @@ function openDetail(item) {
  * @returns {Array} 可选状态数组
  */
 function statusOptions(item) {
-  if (item.status === 'PAID') return ['PAID', 'CANCELLED']
+  if (item.status === 'PAID' || item.status === 'PARTIALLY_REFUNDED') return [item.status, 'COMPLETED']
   if (item.status === 'UNPAID') return ['UNPAID', 'CANCELLED']
   return [item.status]
+}
+
+/**
+ * 是否可核销（已支付待核销或部分退款未核销）。
+ * @param {Object} item 订单对象
+ * @returns {boolean} 可核销
+ */
+function canRedeem(item) {
+  return item.status === 'PAID' || item.status === 'PARTIALLY_REFUNDED'
+}
+
+/**
+ * 是否可退款（已支付类状态且剩余可退大于 0）。
+ * @param {Object} item 订单对象
+ * @returns {boolean} 可退款
+ */
+function canRefund(item) {
+  return ['PAID', 'PARTIALLY_REFUNDED', 'REDEEMED', 'COMPLETED'].includes(item.status)
+    && Number(item.refundableAmount || 0) > 0
+}
+
+/**
+ * 行内核销：直接用该单打开核销抽屉核对后确认。
+ * @param {Object} item 订单对象
+ */
+function openRedeem(item) {
+  verifyTarget.value = item
+  verifyVisible.value = true
+}
+
+/**
+ * 打开退款弹窗：默认退剩余可退金额，生成本次幂等键。
+ * @param {Object} item 订单对象
+ */
+function openRefund(item) {
+  refundTarget.value = item
+  refundAmount.value = Number(item.refundableAmount || 0)
+  refundReason.value = ''
+  refundKey.value = (globalThis.crypto?.randomUUID?.() || `refund-${Date.now()}-${Math.random()}`).slice(0, 64)
+  refundVisible.value = true
+}
+
+/**
+ * 提交退款：校验金额不超过剩余可退，成功后就地替换订单并提示。
+ * @returns {Promise<void>}
+ */
+async function submitRefund() {
+  if (!refundTarget.value) return
+  const amount = Number(refundAmount.value || 0)
+  const max = Number(refundTarget.value.refundableAmount || 0)
+  if (!(amount > 0) || amount > max) {
+    ElMessage.warning(`退款金额需大于 0 且不超过剩余可退 ¥${max.toFixed(2)}`)
+    return
+  }
+  refundBusy.value = true
+  try {
+    const result = await shopApi.refundOrder(refundTarget.value.id, {
+      amount, reason: refundReason.value.trim() || undefined, idempotencyKey: refundKey.value,
+    })
+    replaceOrder(result.data)
+    refundTarget.value = result.data
+    refundVisible.value = false
+    ElMessage.success('退款已提交')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '退款失败'))
+  } finally {
+    refundBusy.value = false
+  }
+}
+
+/**
+ * 对账一笔退款中记录并刷新订单。
+ * @param {Object} item 订单对象
+ * @param {Object} refund 退款记录
+ * @returns {Promise<void>}
+ */
+async function syncRefund(item, refund) {
+  try {
+    const result = await shopApi.syncRefund(item.id, refund.id)
+    replaceOrder(result.data)
+    ElMessage.success('退款状态已更新')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '退款对账失败'))
+  }
 }
 
 /**
@@ -146,7 +237,7 @@ async function lookupVerify() {
  * @returns {Promise<void>}
  */
 async function confirmRedeem() {
-  if (!verifyTarget.value || verifyTarget.value.status !== 'PAID') return
+  if (!verifyTarget.value || !canRedeem(verifyTarget.value)) return
   try {
     await ElMessageBox.confirm(`确认核销订单 ${verifyTarget.value.orderNo}（${verifyTarget.value.customerName}，¥${Number(verifyTarget.value.totalAmount || 0).toFixed(2)}）？核销后不能重复核销。`, '确认核销', { type: 'warning' })
   } catch {
@@ -174,7 +265,8 @@ async function confirmRedeem() {
  */
 function verifyText(item) {
   if (item.status === 'REDEEMED') return `已核销 ${item.redeemedAt ? formatDateTime(item.redeemedAt) : ''}`.trim()
-  if (item.status === 'PAID') return item.verifyCode || '待生成'
+  if (item.status === 'REFUNDED') return '已退款·码失效'
+  if (canRedeem(item)) return item.verifyCode || '待生成'
   return '—'
 }
 
@@ -262,7 +354,10 @@ function replaceOrder(updated) {
           <span data-label="客户">{{ item.customerName }}</span>
           <span data-label="电话">{{ phoneOf(item) }}</span>
           <span data-label="商品" class="items-cell">{{ itemsText(item) }}</span>
-          <span data-label="总金额">¥{{ Number(item.totalAmount || 0).toFixed(2) }}（{{ item.itemCount }} 件）</span>
+          <span data-label="总金额" class="amount-cell">
+            ¥{{ Number(item.totalAmount || 0).toFixed(2) }}（{{ item.itemCount }} 件）
+            <small v-if="Number(item.refundedAmount || 0) > 0" class="refunded-text">已退 ¥{{ Number(item.refundedAmount).toFixed(2) }}</small>
+          </span>
           <span data-label="赠送积分">{{ item.pointsAwarded || 0 }}</span>
           <span data-label="支付时间">{{ item.paidAt ? formatDateTime(item.paidAt) : '—' }}</span>
           <span data-label="状态">
@@ -273,6 +368,8 @@ function replaceOrder(updated) {
           <span data-label="核销">{{ verifyText(item) }}</span>
           <span data-label="操作" class="row-actions">
             <button class="link-command" type="button" @click="openDetail(item)">详情</button>
+            <button v-if="canRedeem(item)" class="link-command is-primary" type="button" @click="openRedeem(item)">核销</button>
+            <button v-if="canRefund(item)" class="link-command is-danger" type="button" @click="openRefund(item)">退款</button>
             <button v-if="item.status === 'UNPAID'" class="link-command" type="button" @click="markPaid(item)">确认收款</button>
           </span>
         </article>
@@ -293,32 +390,77 @@ function replaceOrder(updated) {
       />
     </section>
 
-    <el-drawer v-model="detailVisible" title="订单详情" size="min(640px, 94vw)" class="form-drawer">
+    <el-drawer v-model="detailVisible" title="订单详情" size="min(680px, 96vw)" class="form-drawer order-detail-drawer">
       <template v-if="detail">
-        <div class="detail-lines">
-          <div><span>订单号</span><strong>{{ detail.orderNo }}</strong></div>
-          <div><span>客户</span><strong>{{ detail.customerName }}</strong></div>
-          <div><span>联系电话</span><strong>{{ phoneOf(detail) }}</strong></div>
-          <div><span>下单时间</span><strong>{{ formatDateTime(detail.createdAt) }}</strong></div>
-          <div><span>状态</span><strong>{{ statusLabels[detail.status] || detail.status }}</strong></div>
-          <div v-if="detail.paidAt"><span>支付时间</span><strong>{{ formatDateTime(detail.paidAt) }}</strong></div>
-          <div v-if="detail.transactionId"><span>交易号</span><strong>{{ detail.transactionId }}</strong></div>
-          <div v-if="detail.verifyCode"><span>核销码</span><strong>{{ detail.verifyCode }}</strong></div>
-          <div v-if="detail.redeemedAt"><span>核销时间</span><strong>{{ formatDateTime(detail.redeemedAt) }}</strong></div>
-          <div v-if="detail.redeemedByName"><span>核销人</span><strong>{{ detail.redeemedByName }}</strong></div>
-          <div><span>赠送积分</span><strong>{{ detail.pointsAwarded || 0 }}</strong></div>
-          <div><span>微信通知</span><strong>{{ notifyLabels[detail.notifyStatus] || detail.notifyStatus }}</strong></div>
-        </div>
-        <div class="detail-items">
-          <div v-for="entry in detail.items" :key="entry.productId" class="detail-item">
-            <img v-if="entry.imagePath" :src="entry.imagePath" alt="" class="detail-thumb" loading="lazy" />
-            <div class="detail-item-copy">
-              <strong>{{ entry.productName }}</strong>
-              <small>¥{{ Number(entry.price || 0).toFixed(2) }} × {{ entry.quantity }} · 小计 ¥{{ Number(entry.subtotal || 0).toFixed(2) }}</small>
+        <section class="detail-hero">
+          <div>
+            <span class="status-pill">{{ statusLabels[detail.status] || detail.status }}</span>
+            <strong class="detail-order-no">{{ detail.orderNo }}</strong>
+            <small>{{ formatDateTime(detail.createdAt) }} 下单</small>
+          </div>
+          <div class="detail-hero-amount">
+            <strong>¥{{ Number(detail.totalAmount || 0).toFixed(2) }}</strong>
+            <small v-if="Number(detail.refundedAmount || 0) > 0">已退 ¥{{ Number(detail.refundedAmount).toFixed(2) }} · 剩余可退 ¥{{ Number(detail.refundableAmount || 0).toFixed(2) }}</small>
+            <small v-else>共 {{ detail.itemCount }} 件</small>
+          </div>
+        </section>
+
+        <section class="detail-card">
+          <h3>客户信息</h3>
+          <div class="detail-grid">
+            <div><span>客户</span><strong>{{ detail.customerName }}</strong></div>
+            <div><span>联系电话</span><strong>{{ phoneOf(detail) }}</strong></div>
+          </div>
+        </section>
+
+        <section class="detail-card">
+          <h3>支付与核销</h3>
+          <div class="detail-grid">
+            <div v-if="detail.paidAt"><span>支付时间</span><strong>{{ formatDateTime(detail.paidAt) }}</strong></div>
+            <div v-if="detail.transactionId"><span>交易号</span><strong class="mono">{{ detail.transactionId }}</strong></div>
+            <div v-if="detail.verifyCode"><span>核销码</span><strong class="mono">{{ detail.verifyCode }}{{ detail.status === 'REFUNDED' ? '（已失效）' : '' }}</strong></div>
+            <div v-if="detail.redeemedAt"><span>核销时间</span><strong>{{ formatDateTime(detail.redeemedAt) }}</strong></div>
+            <div v-if="detail.redeemedByName"><span>核销人</span><strong>{{ detail.redeemedByName }}</strong></div>
+            <div><span>赠送积分</span><strong>{{ detail.pointsAwarded || 0 }}{{ detail.pointsClawedBack ? `（退款扣回 ${detail.pointsClawedBack}）` : '' }}</strong></div>
+            <div><span>微信通知</span><strong>{{ notifyLabels[detail.notifyStatus] || detail.notifyStatus }}</strong></div>
+          </div>
+        </section>
+
+        <section class="detail-card">
+          <h3>商品</h3>
+          <div class="detail-items">
+            <div v-for="entry in detail.items" :key="entry.productId" class="detail-item">
+              <img v-if="entry.imagePath" :src="entry.imagePath" alt="" class="detail-thumb" loading="lazy" />
+              <div class="detail-item-copy">
+                <strong>{{ entry.productName }}</strong>
+                <small>¥{{ Number(entry.price || 0).toFixed(2) }} × {{ entry.quantity }}</small>
+              </div>
+              <strong>¥{{ Number(entry.subtotal || 0).toFixed(2) }}</strong>
             </div>
           </div>
+        </section>
+
+        <section class="detail-card">
+          <h3>退款记录</h3>
+          <div v-if="detail.refunds?.length" class="refund-list">
+            <div v-for="refund in detail.refunds" :key="refund.id" class="refund-row">
+              <div>
+                <strong>¥{{ Number(refund.amount || 0).toFixed(2) }}</strong>
+                <span class="refund-status">{{ refundStatusLabels[refund.status] || refund.status }}</span>
+                <small>{{ refund.refundNo }} · {{ formatDateTime(refund.createdAt) }} · {{ refund.operatorName }}{{ refund.reason ? ` · ${refund.reason}` : '' }}</small>
+              </div>
+              <button v-if="refund.status === 'PROCESSING' || refund.status === 'ABNORMAL'" class="link-command" type="button" @click="syncRefund(detail, refund)">对账</button>
+            </div>
+          </div>
+          <p v-else class="detail-empty">暂无退款</p>
+        </section>
+      </template>
+      <template v-if="detail" #footer>
+        <div class="detail-footer-actions">
+          <el-button v-if="detail.status === 'UNPAID'" @click="markPaid(detail)">确认收款</el-button>
+          <el-button v-if="canRedeem(detail)" type="primary" @click="openRedeem(detail)">核销</el-button>
+          <el-button v-if="canRefund(detail)" type="danger" plain @click="openRefund(detail)">退款</el-button>
         </div>
-        <p class="detail-total">共 {{ detail.itemCount }} 件 · ¥{{ Number(detail.totalAmount || 0).toFixed(2) }}</p>
       </template>
     </el-drawer>
 
@@ -344,11 +486,34 @@ function replaceOrder(updated) {
           </div>
         </div>
         <p class="detail-total">共 {{ verifyTarget.itemCount }} 件 · ¥{{ Number(verifyTarget.totalAmount || 0).toFixed(2) }}</p>
-        <el-button v-if="verifyTarget.status === 'PAID'" type="primary" :loading="verifyBusy" @click="confirmRedeem">确认核销</el-button>
+        <el-button v-if="canRedeem(verifyTarget)" type="primary" :loading="verifyBusy" @click="confirmRedeem">确认核销</el-button>
         <el-alert v-else-if="verifyTarget.status === 'REDEEMED'" title="该订单已核销，不能重复核销" type="warning" :closable="false" show-icon />
         <el-alert v-else title="这张订单当前状态不能核销" type="error" :closable="false" show-icon />
       </template>
     </el-drawer>
+    <el-dialog v-model="refundVisible" title="订单退款" width="min(460px, 94vw)" class="refund-dialog">
+      <template v-if="refundTarget">
+        <div class="detail-lines">
+          <div><span>订单号</span><strong>{{ refundTarget.orderNo }}</strong></div>
+          <div><span>实付金额</span><strong>¥{{ Number(refundTarget.totalAmount || 0).toFixed(2) }}</strong></div>
+          <div><span>已退金额</span><strong>¥{{ Number(refundTarget.refundedAmount || 0).toFixed(2) }}</strong></div>
+          <div><span>剩余可退</span><strong>¥{{ Number(refundTarget.refundableAmount || 0).toFixed(2) }}</strong></div>
+        </div>
+        <el-form label-position="top">
+          <el-form-item label="退款金额（元）">
+            <el-input-number v-model="refundAmount" :min="0.01" :max="Number(refundTarget.refundableAmount || 0)" :precision="2" :step="1" style="width: 100%" />
+          </el-form-item>
+          <el-form-item label="退款原因">
+            <el-input v-model="refundReason" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="如：客户退货、规格换错" />
+          </el-form-item>
+        </el-form>
+        <el-alert title="退款将原路退回微信支付；全额退款后核销码失效，赠送积分按比例扣回。" type="warning" :closable="false" show-icon />
+      </template>
+      <template #footer>
+        <el-button @click="refundVisible = false">取消</el-button>
+        <el-button type="danger" :loading="refundBusy" @click="submitRefund">确认退款</el-button>
+      </template>
+    </el-dialog>
   </main>
 </template>
 
@@ -356,7 +521,7 @@ function replaceOrder(updated) {
 .order-management-table .management-row {
   min-width: 1300px;
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(84px, 0.7fr) 112px minmax(150px, 1.4fr) 104px 76px 140px 110px 130px 158px;
+  grid-template-columns: minmax(140px, 1fr) minmax(84px, 0.7fr) 112px minmax(150px, 1.4fr) 118px 76px 140px 118px 130px 216px;
   gap: 12px;
 }
 .items-cell { overflow-wrap: anywhere; }
@@ -397,15 +562,38 @@ function replaceOrder(updated) {
 .order-management-table .management-row > :nth-child(5) { flex: 0 0 104px; }
 .order-management-table .management-row > :nth-child(6) { flex: 0 0 76px; }
 .order-management-table .management-row > :nth-child(7) { flex: 0 0 140px; }
-.order-management-table .management-row > :nth-child(8) { flex: 0 0 110px; }
+.order-management-table .management-row > :nth-child(8) { flex: 0 0 118px; }
 .order-management-table .management-row > :nth-child(9) { flex: 0 0 130px; }
-.order-management-table .management-row > :nth-child(10) { flex: 0 0 158px; }
-.order-management-table .management-row > :last-child {
-  position: sticky; right: 0; z-index: 6; align-self: stretch;
-  background: var(--surface, #fff); box-shadow: -12px 0 12px -12px rgba(38, 34, 30, 0.18);
-}
+.order-management-table .management-row > :nth-child(10) { flex: 0 0 216px; }
 @media (max-width: 1100px) {
   .order-management-table .management-row { display: grid; }
-  .order-management-table .management-row > :last-child { position: static; align-self: auto; background: transparent; box-shadow: none; }
 }
+
+.amount-cell { display: flex; flex-direction: column; gap: 2px; }
+.refunded-text { color: #b3543f; }
+.row-actions { flex-wrap: wrap; }
+.link-command.is-primary { border-color: #315f4b; background: #315f4b; color: #fff; }
+.link-command.is-danger { border-color: #e3b7ac; color: #b3543f; }
+.link-command.is-danger:hover { background: #fdf1ee; }
+.detail-hero { display: flex; justify-content: space-between; gap: 16px; padding: 16px; margin-bottom: 14px; border: 1px solid #e6e1d2; border-radius: 12px; background: #faf7ef; }
+.detail-hero > div { display: flex; flex-direction: column; gap: 4px; }
+.detail-hero small { color: #817d70; }
+.status-pill { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: #315f4b; color: #fff; font-size: 12px; }
+.detail-order-no { font-size: 16px; }
+.detail-hero-amount { text-align: right; align-items: flex-end; }
+.detail-hero-amount strong { font-size: 24px; color: #294e43; }
+.detail-card { padding: 14px 16px; margin-bottom: 14px; border: 1px solid #ece7da; border-radius: 12px; background: #fff; }
+.detail-card h3 { margin: 0 0 10px; font-size: 14px; color: #294e43; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+.detail-grid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.detail-grid span { color: #817d70; font-size: 12px; }
+.detail-grid strong { overflow-wrap: anywhere; }
+.mono { font-family: ui-monospace, monospace; font-size: 13px; }
+.detail-empty { margin: 0; color: #817d70; }
+.refund-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eee9dd; }
+.refund-row:last-child { border-bottom: 0; }
+.refund-row > div { display: flex; flex-direction: column; gap: 2px; }
+.refund-row small { color: #817d70; overflow-wrap: anywhere; }
+.refund-status { font-size: 12px; color: #b3543f; }
+.detail-footer-actions { display: flex; justify-content: flex-end; gap: 10px; }
 </style>

@@ -12,6 +12,8 @@ import com.wedding.platform.shop.persistence.PointAccountRepository;
 import com.wedding.platform.shop.persistence.PointLedger;
 import com.wedding.platform.shop.persistence.PointLedgerRepository;
 import com.wedding.platform.shop.persistence.ShopOrder;
+import com.wedding.platform.shop.persistence.ShopOrderRefund;
+import com.wedding.platform.shop.persistence.ShopOrderRefundRepository;
 import com.wedding.platform.shop.persistence.ShopOrderRepository;
 import com.wedding.platform.shop.persistence.ShopProduct;
 import com.wedding.platform.shop.persistence.ShopProductRepository;
@@ -31,6 +33,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import tools.jackson.core.type.TypeReference;
@@ -62,6 +66,8 @@ public class ShopOrderService {
             DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm").withZone(ZoneId.of("Asia/Shanghai"));
 
     private final ShopOrderRepository orders;
+    private final ShopOrderRefundRepository refunds;
+    private final TransactionTemplate tx;
     private final ShopProductRepository products;
     private final ShopProductVariantRepository variants;
     private final SystemUserRepository users;
@@ -82,6 +88,8 @@ public class ShopOrderService {
      * 构造商城订单服务。
      *
      * @param orders 商城订单仓储
+     * @param refunds 退款记录仓储
+     * @param transactionManager 事务管理器（退款先落记录再调微信）
      * @param products 商品
      * @param variants 规格
      * @param users 系统用户仓储
@@ -98,7 +106,9 @@ public class ShopOrderService {
      * @param mapper 对象映射器
      * @param audit 审计日志服务
      */
-    public ShopOrderService(ShopOrderRepository orders, ShopProductRepository products,
+    public ShopOrderService(ShopOrderRepository orders, ShopOrderRefundRepository refunds,
+                            PlatformTransactionManager transactionManager,
+                            ShopProductRepository products,
                             ShopProductVariantRepository variants,
                             SystemUserRepository users, CustomerProfileRepository profiles,
                             WechatIdentityRepository identities, WechatNotifyConfigRepository notifyConfigs,
@@ -107,6 +117,8 @@ public class ShopOrderService {
                             PaymentGateway gateway, WechatProperties wechatProperties,
                             ShopPayConfigService payConfig, ObjectMapper mapper, AuditLogService audit) {
         this.orders = orders;
+        this.refunds = refunds;
+        this.tx = new TransactionTemplate(transactionManager);
         this.products = products;
         this.variants = variants;
         this.users = users;
@@ -372,14 +384,13 @@ public class ShopOrderService {
                 .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
                 .orElseThrow(() -> missing("ORDER_NOT_FOUND", "订单不存在"));
         ShopOrder.Status target = ShopOrder.Status.valueOf(status);
-        boolean allowed = (target == ShopOrder.Status.COMPLETED && order.getStatus() == ShopOrder.Status.PAID)
-                || (target == ShopOrder.Status.CANCELLED
-                    && (order.getStatus() == ShopOrder.Status.UNPAID || order.getStatus() == ShopOrder.Status.PAID));
+        // 状态机收紧：手动只能未支付→取消、已支付/部分退款→完成；已支付取消必须走退款，已核销/已退款/已取消为终态不可手动改。
+        boolean allowed = (target == ShopOrder.Status.COMPLETED
+                    && (order.getStatus() == ShopOrder.Status.PAID
+                        || order.getStatus() == ShopOrder.Status.PARTIALLY_REFUNDED))
+                || (target == ShopOrder.Status.CANCELLED && order.getStatus() == ShopOrder.Status.UNPAID);
         if (!allowed) {
-            throw invalid("ORDER_STATUS_INVALID", "当前状态不能这样修改");
-        }
-        if (target == ShopOrder.Status.CANCELLED && order.getStatus() == ShopOrder.Status.PAID) {
-            restoreStock(order);
+            throw invalid("ORDER_STATUS_INVALID", "当前状态不能这样修改，已支付订单请走退款");
         }
         order.setStatus(target);
         order.setUpdatedBy(operatorId);
@@ -406,7 +417,8 @@ public class ShopOrderService {
         if (order.getStatus() == ShopOrder.Status.REDEEMED) {
             throw conflict("VERIFY_CODE_USED", "该核销码已核销，不能重复核销");
         }
-        if (order.getStatus() != ShopOrder.Status.PAID) {
+        if (order.getStatus() != ShopOrder.Status.PAID
+                && order.getStatus() != ShopOrder.Status.PARTIALLY_REFUNDED) {
             throw invalid("VERIFY_ORDER_NOT_PAID", "这张订单当前状态不能核销");
         }
         order.setStatus(ShopOrder.Status.REDEEMED);
@@ -418,9 +430,239 @@ public class ShopOrderService {
         return present(order);
     }
 
+    /**
+     * 后台发起退款（支持部分/多次）：先在事务内锁订单校验剩余可退并落退款记录（退款中占用额度），
+     * 提交后再调微信退款，最后按微信返回更新记录与订单状态；同幂等键重试返回已有记录不重复退。
+     * 已核销订单可退（退货退款），全额退款后核销码失效；线下确认收款的订单不能走微信退款。
+     *
+     * @param operatorId 操作管理员ID
+     * @param id 订单ID
+     * @param request 退款请求（金额/原因/幂等键）
+     * @param ip 操作IP
+     * @return 更新后的订单（含退款记录）
+     */
+    public ShopOrderDtos.OrderResponse refund(long operatorId, long id, ShopOrderDtos.RefundRequest request, String ip) {
+        ShopOrderRefund created = tx.execute(status -> {
+            ShopOrder order = orders.lockById(id)
+                    .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                    .orElseThrow(() -> missing("ORDER_NOT_FOUND", "订单不存在"));
+            var existing = refunds.findByIdempotencyKey(request.idempotencyKey().trim());
+            if (existing.isPresent()) {
+                if (!existing.get().getOrderId().equals(order.getId())) {
+                    throw conflict("REFUND_IDEMPOTENCY_CONFLICT", "幂等键已被其他订单使用");
+                }
+                return existing.get();
+            }
+            if (!java.util.Set.of(ShopOrder.Status.PAID, ShopOrder.Status.PARTIALLY_REFUNDED,
+                    ShopOrder.Status.REDEEMED, ShopOrder.Status.COMPLETED).contains(order.getStatus())) {
+                throw invalid("ORDER_NOT_REFUNDABLE", "这张订单当前状态不能退款");
+            }
+            if (order.getTransactionId() == null || order.getTransactionId().startsWith("MANUAL-")) {
+                throw invalid("ORDER_NOT_REFUNDABLE", "线下确认收款的订单请线下退款");
+            }
+            if (!gateway.ready()) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_NOT_CONFIGURED", "支付未配置，无法退款");
+            }
+            BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
+            if (amount.compareTo(request.amount()) != 0 || amount.compareTo(BigDecimal.ZERO) <= 0) {
+                throw invalid("REFUND_AMOUNT_INVALID", "退款金额需大于 0 且最多两位小数");
+            }
+            BigDecimal refundable = refundableAmount(order);
+            if (amount.compareTo(refundable) > 0) {
+                throw invalid("REFUND_AMOUNT_EXCEEDS", "退款金额超过剩余可退 ¥" + refundable.toPlainString());
+            }
+            ShopOrderRefund refund = new ShopOrderRefund();
+            refund.setOrderId(order.getId());
+            refund.setRefundNo(refundNo());
+            refund.setIdempotencyKey(request.idempotencyKey().trim());
+            refund.setAmount(amount);
+            refund.setStatus(ShopOrderRefund.Status.PROCESSING);
+            refund.setReason(StringUtils.hasText(request.reason()) ? request.reason().trim() : null);
+            refund.setOperatorId(operatorId);
+            refund.setCreatedAt(Instant.now());
+            refund.setUpdatedAt(Instant.now());
+            refund = refunds.saveAndFlush(refund);
+            audit.record(operatorId, "ADMIN", "SHOP", "REFUND_ORDER", "SHOP_ORDER", order.getId(),
+                    refund.getRefundNo() + " ¥" + amount.toPlainString(), ip);
+            return refund;
+        });
+        if (created.getStatus() == ShopOrderRefund.Status.PROCESSING) {
+            ShopOrder orderSnapshot = orders.findById(id).orElseThrow();
+            try {
+                PaymentGateway.Refund result = gateway.refund(orderSnapshot.getOrderNo(), created.getRefundNo(),
+                        fen(created.getAmount()), amountFen(orderSnapshot),
+                        StringUtils.hasText(created.getReason()) ? created.getReason() : "糖诗甄选订单退款");
+                applyRefundResult(result);
+            } catch (RuntimeException e) {
+                // 微信侧结果未知时查单对账：查不到说明未受理，释放占用；查到按其状态更新。
+                try {
+                    PaymentGateway.Refund queried = gateway.queryRefund(created.getRefundNo());
+                    if ("NOT_FOUND".equals(queried.state())) {
+                        markRefundFailed(created.getRefundNo());
+                        throw e;
+                    }
+                    applyRefundResult(queried);
+                } catch (ApiException queryError) {
+                    if (queryError == e) throw e;
+                    log.warn("refund {} result unknown, keep processing for reconciliation", created.getRefundNo(), e);
+                }
+            }
+        }
+        return tx.execute(status -> present(orders.findById(id).orElseThrow()));
+    }
+
+    /**
+     * 后台对账一笔退款中记录：查微信退款状态并更新订单（回调丢失时兜底）。
+     *
+     * @param operatorId 操作管理员ID
+     * @param id 订单ID
+     * @param refundId 退款记录ID
+     * @return 更新后的订单（含退款记录）
+     */
+    public ShopOrderDtos.OrderResponse syncRefund(long operatorId, long id, long refundId) {
+        ShopOrderRefund refund = refunds.findById(refundId)
+                .filter(item -> item.getOrderId().equals(id))
+                .orElseThrow(() -> missing("REFUND_NOT_FOUND", "退款记录不存在"));
+        if (refund.getStatus() == ShopOrderRefund.Status.PROCESSING
+                || refund.getStatus() == ShopOrderRefund.Status.ABNORMAL) {
+            PaymentGateway.Refund queried = gateway.queryRefund(refund.getRefundNo());
+            if ("NOT_FOUND".equals(queried.state())) {
+                markRefundFailed(refund.getRefundNo());
+            } else {
+                applyRefundResult(queried);
+            }
+        }
+        return tx.execute(status -> present(orders.findById(id).orElseThrow()));
+    }
+
+    /** 微信退款回调：校验商户/金额后更新退款记录与订单，重复通知幂等。 */
+    public void receiveRefund(PaymentGateway.Refund result) {
+        applyRefundResult(result);
+    }
+
+    /** 按微信退款结果更新记录与订单：成功累计已退、按比例扣回积分、全额退款核销码失效并回补未核销库存。 */
+    private void applyRefundResult(PaymentGateway.Refund result) {
+        tx.executeWithoutResult(status -> {
+            ShopOrderRefund refund = refunds.lockByRefundNo(result.refundNo())
+                    .orElseThrow(() -> missing("REFUND_NOT_FOUND", "退款记录不存在"));
+            ShopOrder order = orders.lockById(refund.getOrderId())
+                    .orElseThrow(() -> missing("ORDER_NOT_FOUND", "订单不存在"));
+            if (!Objects.equals(order.getOrderNo(), result.orderNo())
+                    || fen(refund.getAmount()) != result.amountFen()
+                    || amountFen(order) != result.totalFen()
+                    || !"CNY".equals(result.currency())
+                    || !wechatProperties.getMerchantId().equals(result.merchantId())) {
+                throw invalid("REFUND_MISMATCH", "退款通知与订单不匹配");
+            }
+            if (refund.getStatus() == ShopOrderRefund.Status.SUCCESS) return;
+            refund.setUpdatedAt(Instant.now());
+            switch (result.state()) {
+                case "SUCCESS" -> {
+                    refund.setStatus(ShopOrderRefund.Status.SUCCESS);
+                    refund.setFinishedAt(Instant.now());
+                    refunds.saveAndFlush(refund);
+                    BigDecimal refunded = order.getRefundedAmount().add(refund.getAmount());
+                    order.setRefundedAmount(refunded);
+                    clawBackPoints(order, refunded);
+                    boolean full = refunded.compareTo(order.getTotalAmount()) >= 0;
+                    if (full) {
+                        boolean wasRedeemed = order.getStatus() == ShopOrder.Status.REDEEMED;
+                        order.setStatus(ShopOrder.Status.REFUNDED);
+                        if (!wasRedeemed) restoreStock(order);
+                    } else if (order.getStatus() == ShopOrder.Status.PAID) {
+                        order.setStatus(ShopOrder.Status.PARTIALLY_REFUNDED);
+                    }
+                    orders.saveAndFlush(order);
+                    audit.record(null, "SYSTEM", "SHOP", "REFUND_CONFIRMED", "SHOP_ORDER", order.getId(),
+                            refund.getRefundNo(), null);
+                }
+                case "ABNORMAL" -> {
+                    refund.setStatus(ShopOrderRefund.Status.ABNORMAL);
+                    refunds.saveAndFlush(refund);
+                }
+                case "CLOSED" -> {
+                    refund.setStatus(ShopOrderRefund.Status.CLOSED);
+                    refund.setFinishedAt(Instant.now());
+                    refunds.saveAndFlush(refund);
+                }
+                default -> refunds.saveAndFlush(refund);
+            }
+        });
+    }
+
+    /** 微信未受理的退款标记失败，释放可退额度占用。 */
+    private void markRefundFailed(String refundNo) {
+        tx.executeWithoutResult(status -> refunds.lockByRefundNo(refundNo).ifPresent(refund -> {
+            if (refund.getStatus() == ShopOrderRefund.Status.PROCESSING) {
+                refund.setStatus(ShopOrderRefund.Status.FAILED);
+                refund.setFinishedAt(Instant.now());
+                refund.setUpdatedAt(Instant.now());
+                refunds.saveAndFlush(refund);
+            }
+        }));
+    }
+
+    /** 剩余可退 = 实付 - 已成功退款 - 退款中/异常占用。 */
+    private BigDecimal refundableAmount(ShopOrder order) {
+        BigDecimal occupied = refunds.findAllByOrderIdOrderByCreatedAtDesc(order.getId()).stream()
+                .filter(item -> item.getStatus() == ShopOrderRefund.Status.PROCESSING
+                        || item.getStatus() == ShopOrderRefund.Status.ABNORMAL)
+                .map(ShopOrderRefund::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal left = order.getTotalAmount().subtract(order.getRefundedAmount()).subtract(occupied);
+        return left.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO.setScale(2) : left.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** 按累计退款比例扣回赠送积分（全额退扣全部），流水记录，余额可为负（欠积分）。 */
+    private void clawBackPoints(ShopOrder order, BigDecimal cumulativeRefunded) {
+        int awarded = order.getPointsAwarded() == null ? 0 : order.getPointsAwarded();
+        if (awarded <= 0) return;
+        int target = BigDecimal.valueOf(awarded).multiply(cumulativeRefunded)
+                .divide(order.getTotalAmount(), 0, RoundingMode.FLOOR).intValue();
+        int already = order.getPointsClawedBack() == null ? 0 : order.getPointsClawedBack();
+        int delta = Math.min(target, awarded) - already;
+        if (delta <= 0) return;
+        order.setPointsClawedBack(already + delta);
+        PointAccount account = accounts.lock(order.getUserId()).orElseGet(() -> {
+            PointAccount created = new PointAccount();
+            created.setUserId(order.getUserId());
+            created.setBalance(0);
+            created.setUpdatedAt(Instant.now());
+            return accounts.saveAndFlush(created);
+        });
+        int balanceAfter = account.getBalance() - delta;
+        account.setBalance(balanceAfter);
+        account.setUpdatedAt(Instant.now());
+        accounts.saveAndFlush(account);
+        PointLedger entry = new PointLedger();
+        entry.setUserId(order.getUserId());
+        entry.setDelta(-delta);
+        entry.setBalanceAfter(balanceAfter);
+        entry.setReason("订单 " + order.getOrderNo() + " 退款扣回积分");
+        entry.setOperatorId(order.getUserId());
+        entry.setCreatedAt(Instant.now());
+        ledger.save(entry);
+    }
+
+    /** 生成退款单号 SR + 时间戳 + 随机数，库内唯一。 */
+    private String refundNo() {
+        for (int attempt = 0; attempt < 8; attempt++) {
+            String candidate = "SR" + System.currentTimeMillis()
+                    + ThreadLocalRandom.current().nextInt(1000, 10000);
+            if (!refunds.existsByRefundNo(candidate)) return candidate;
+        }
+        throw conflict("CODE_EXHAUSTED", "暂时无法生成退款单号，请重试");
+    }
+
+    /** 元转分。 */
+    private int fen(BigDecimal amount) {
+        return amount.movePointRight(2).setScale(0, RoundingMode.HALF_UP).intValueExact();
+    }
+
     /** 已支付订单确保有核销码（支付确认时生成；历史已支付订单在读取时兜底补生成），幂等不重复生成。 */
     private void ensureVerifyCode(ShopOrder order) {
-        if (order.getStatus() == ShopOrder.Status.PAID && !StringUtils.hasText(order.getVerifyCode())) {
+        if ((order.getStatus() == ShopOrder.Status.PAID || order.getStatus() == ShopOrder.Status.PARTIALLY_REFUNDED)
+                && !StringUtils.hasText(order.getVerifyCode())) {
             order.setVerifyCode(generateVerifyCode());
         }
     }
@@ -629,7 +871,22 @@ public class ShopOrderService {
                 order.getStatus().name(), order.getTransactionId(), order.getPaidAt(),
                 order.getPointsAwarded() == null ? 0 : order.getPointsAwarded(),
                 order.getNotifyStatus().name(), order.getCreatedAt(),
-                order.getVerifyCode(), order.getRedeemedAt(), redeemedByName);
+                order.getVerifyCode(), order.getRedeemedAt(), redeemedByName,
+                order.getRefundedAmount() == null ? BigDecimal.ZERO : order.getRefundedAmount(),
+                refundableAmount(order),
+                order.getPointsClawedBack() == null ? 0 : order.getPointsClawedBack(),
+                refunds.findAllByOrderIdOrderByCreatedAtDesc(order.getId()).stream()
+                        .map(this::presentRefund).toList());
+    }
+
+    /** 退款记录转响应（操作人名称解析）。 */
+    private ShopOrderDtos.RefundResponse presentRefund(ShopOrderRefund refund) {
+        SystemUser operator = users.findById(refund.getOperatorId()).orElse(null);
+        String operatorName = operator == null ? "管理员"
+                : (StringUtils.hasText(operator.getDisplayName()) ? operator.getDisplayName().trim() : "管理员");
+        return new ShopOrderDtos.RefundResponse(refund.getId(), refund.getRefundNo(), refund.getAmount(),
+                refund.getStatus().name(), refund.getReason(), operatorName,
+                refund.getCreatedAt(), refund.getFinishedAt());
     }
 
     private String customerName(long userId, SystemUser user) {

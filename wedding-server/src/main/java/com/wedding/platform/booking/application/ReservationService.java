@@ -325,7 +325,7 @@ public class ReservationService {
             }
         } else if(Set.of("REFUNDING","REFUND_EXCEPTION").contains(o.getStatus()) && gateway.ready()) {
             var r=gateway.queryRefund(o.getRefundNo());
-            if("NOT_FOUND".equals(r.state())) r=gateway.refund(o.getOrderNo(),o.getRefundNo(),o.getAmountFen(),o.getRefundReviewNote());
+            if("NOT_FOUND".equals(r.state())) r=gateway.refund(o.getOrderNo(),o.getRefundNo(),o.getAmountFen(),o.getAmountFen(),o.getRefundReviewNote());
             applyRefund(o,r);
         }
         o.setUpdatedAt(Instant.now());orders.saveAndFlush(o);

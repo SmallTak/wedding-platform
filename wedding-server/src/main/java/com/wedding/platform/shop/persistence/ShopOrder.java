@@ -21,8 +21,8 @@ import java.time.Instant;
 @Table(name = "shop_order")
 public class ShopOrder extends BaseBusinessEntity {
 
-    /** 状态枚举：待支付 → 已支付（待核销）→ 已核销；COMPLETED 为历史已完成状态保留。 */
-    public enum Status { UNPAID, PAID, REDEEMED, COMPLETED, CANCELLED }
+    /** 状态枚举：待支付→已支付待核销→已核销；已支付→部分退款→已全额退款；已取消/已全额退款为终态；COMPLETED 为历史已完成状态保留。 */
+    public enum Status { UNPAID, PAID, PARTIALLY_REFUNDED, REDEEMED, COMPLETED, REFUNDED, CANCELLED }
 
     /** 通知状态枚举。 */
     public enum NotifyStatus { SKIPPED, SENT, FAILED }
@@ -76,4 +76,12 @@ public class ShopOrder extends BaseBusinessEntity {
     /** 核销管理员用户ID，未核销为 null。 */
     @Column(name = "redeemed_by")
     private Long redeemedBy;
+
+    /** 累计已成功退款金额（退款中金额由退款记录占用，不计入此字段）。 */
+    @Column(name = "refunded_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal refundedAmount = BigDecimal.ZERO;
+
+    /** 退款累计已扣回的赠送积分。 */
+    @Column(name = "points_clawed_back", nullable = false)
+    private Integer pointsClawedBack = 0;
 }

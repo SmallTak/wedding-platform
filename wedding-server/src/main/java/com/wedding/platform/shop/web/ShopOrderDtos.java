@@ -43,15 +43,51 @@ public final class ShopOrderDtos {
      * @param pointsAwarded 积分Awarded
      * @param notifyStatus 通知状态
      * @param createdAt 创建时间
-     * @param verifyCode 线下核销码（支付成功后生成，未支付为空）
+     * @param verifyCode 线下核销码（支付成功后生成，未支付为空；全额退款后失效）
      * @param redeemedAt 核销时间（未核销为空）
      * @param redeemedByName 核销管理员名称（未核销为空）
+     * @param refundedAmount 累计已成功退款金额
+     * @param refundableAmount 当前剩余可退金额（实付减已退减退款中占用）
+     * @param pointsClawedBack 退款累计已扣回积分
+     * @param refunds 退款记录列表（新到旧）
      */
     public record OrderResponse(
             Long id, String orderNo, Long userId, String customerName, String mobile, String contactPhone,
             List<ShopInquiryDtos.ItemSnapshot> items, BigDecimal totalAmount, int itemCount, String status,
             String transactionId, Instant paidAt, int pointsAwarded, String notifyStatus, Instant createdAt,
-            String verifyCode, Instant redeemedAt, String redeemedByName
+            String verifyCode, Instant redeemedAt, String redeemedByName,
+            BigDecimal refundedAmount, BigDecimal refundableAmount, int pointsClawedBack,
+            List<RefundResponse> refunds
+    ) {}
+
+    /**
+     * 退款记录响应。
+     *
+     * @param id ID
+     * @param refundNo 退款单号
+     * @param amount 退款金额
+     * @param status 状态 PROCESSING/SUCCESS/FAILED/ABNORMAL/CLOSED
+     * @param reason 退款原因
+     * @param operatorName 操作管理员名称
+     * @param createdAt 发起时间
+     * @param finishedAt 完成时间（未完成为空）
+     */
+    public record RefundResponse(
+            Long id, String refundNo, BigDecimal amount, String status, String reason,
+            String operatorName, Instant createdAt, Instant finishedAt
+    ) {}
+
+    /**
+     * 发起退款请求（支持部分/多次退款）。
+     *
+     * @param amount 本次退款金额（元，大于 0 且不超过剩余可退）
+     * @param reason 退款原因
+     * @param idempotencyKey 幂等键（同一次操作重试传同一值）
+     */
+    public record RefundRequest(
+            @NotNull @DecimalMin("0.01") BigDecimal amount,
+            @Size(max = 200) String reason,
+            @jakarta.validation.constraints.NotBlank @Size(max = 64) String idempotencyKey
     ) {}
 
     /**

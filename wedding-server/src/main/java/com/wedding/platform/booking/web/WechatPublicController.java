@@ -59,7 +59,10 @@ public class WechatPublicController {
      * @return Void响应
      */
     @PostMapping("/wechat/refund-notify") public ResponseEntity<Void> refund(@RequestHeader Map<String,String> headers,@RequestBody String body) {
-        reservations.receiveRefund(gateway.parseRefund(normalize(headers),body));return ResponseEntity.noContent().build();
+        var refund=gateway.parseRefund(normalize(headers),body);
+        if(refund.orderNo()!=null && refund.orderNo().startsWith("TS")) shopOrders.receiveRefund(refund);
+        else reservations.receiveRefund(refund);
+        return ResponseEntity.noContent().build();
     }
     private Map<String,String> normalize(Map<String,String> headers) {Map<String,String> h=new HashMap<>();headers.forEach((k,v)->h.put(k.toLowerCase(Locale.ROOT),v));return h;}
 }

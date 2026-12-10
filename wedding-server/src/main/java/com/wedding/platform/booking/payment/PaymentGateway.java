@@ -38,11 +38,12 @@ public interface PaymentGateway {
      *
      * @param orderNo 订单编号
      * @param refundNo 退款单号
-     * @param amountFen 金额（分）
+     * @param amountFen 本次退款金额（分）
+     * @param totalFen 订单实付总金额（分，部分退款时与退款金额不同）
      * @param reason 原因说明
      * @return 退款
      */
-    Refund refund(String orderNo, String refundNo, int amountFen, String reason);
+    Refund refund(String orderNo, String refundNo, int amountFen, int totalFen, String reason);
     /**
      * 查询退款。
      *

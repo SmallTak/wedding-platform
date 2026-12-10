@@ -127,12 +127,12 @@ public class WechatPaymentGateway implements PaymentGateway {
      * @param reason 原因说明
      * @return 退款
      */
-    public Refund refund(String no, String refundNo, int fen, String reason) {
+    public Refund refund(String no, String refundNo, int fen, int totalFen, String reason) {
         return call(() -> {
             var request = new CreateRequest(); request.setOutTradeNo(no); request.setOutRefundNo(refundNo);
             // Detailed review reasons stay in our audit trail; WeChat's reason field has a smaller limit.
-            request.setReason("客户预约退款"); request.setNotifyUrl(callback("refund"));
-            var amount = new AmountReq(); amount.setTotal((long) fen); amount.setRefund((long) fen); amount.setCurrency("CNY");
+            request.setReason(reason == null || reason.isBlank() ? "客户退款" : reason.trim().substring(0, Math.min(80, reason.trim().length()))); request.setNotifyUrl(callback("refund"));
+            var amount = new AmountReq(); amount.setTotal((long) totalFen); amount.setRefund((long) fen); amount.setCurrency("CNY");
             request.setAmount(amount); return refund(clients().refunds().create(request));
         });
     }

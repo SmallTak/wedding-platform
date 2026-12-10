@@ -131,7 +131,7 @@ class InquiryLifecycleTests {
    .andExpect(status().isOk()).andExpect(jsonPath("$.internalNote").doesNotExist()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("supplier margin"))));
   var after=request("AFTER_SALES",null);var resolved=resolve(after.requests().get(0).id(),"APPROVE");
   assertEquals("APPROVED",resolved.requests().get(0).status());assertEquals(0,resolved.financial().refundedFen());
-  verify(gateway,never()).refund(anyString(),anyString(),anyInt(),anyString());
+  verify(gateway,never()).refund(anyString(),anyString(),anyInt(),anyInt(),anyString());
  }
  @Test void reschedulePreservesQuoteAndInvalidatesSchedulePlanAndClosesPending() {
   ready(10000,0);execute("PLANNED");
@@ -154,7 +154,7 @@ class InquiryLifecycleTests {
   resolve(r.requests().get(0).id(),"REJECT");reservations.payment(customer,booking.orderNo());
   var second=request("CANCEL",null);var result=resolve(second.requests().get(0).id(),"APPROVE");
   assertEquals("CANCELLED",result.status());assertEquals(0,result.financial().outstandingFen());assertEquals("CLOSED",reservations.detail(customer,false,booking.orderNo()).status());
-  verify(gateway).close(booking.orderNo());verify(gateway,never()).refund(anyString(),anyString(),anyInt(),anyString());
+  verify(gateway).close(booking.orderNo());verify(gateway,never()).refund(anyString(),anyString(),anyInt(),anyInt(),anyString());
   assertCode("LIFECYCLE_STATE_INVALID",()->request("CANCEL",null));
  }
  @Test void revisionCannotHidePaidRaceAndCancelRetainsPaidLiability() {

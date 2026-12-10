@@ -2379,6 +2379,52 @@ textarea {
   color: var(--ink);
 }
 
+/* 固定操作列统一规范（甄选商品/分类/订单）：表头与行内操作列同底色、同分隔线，横滚时衔接自然 */
+.shop-management-table .management-row > :last-child,
+.category-management-table .management-row > :last-child,
+.order-management-table .management-row > :last-child {
+  position: sticky;
+  right: 0;
+  z-index: 6;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  margin-right: -12px;
+  padding-right: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  background: var(--surface, #fff);
+  box-shadow: -10px 0 10px -10px rgba(38, 34, 30, 0.16);
+}
+.shop-management-table .management-table-head > :last-child,
+.category-management-table .management-table-head > :last-child,
+.order-management-table .management-table-head > :last-child {
+  z-index: 30;
+  background: var(--surface, #fff);
+}
+.management-table .row-actions,
+.management-table .row-commands {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+@media (max-width: 1100px) {
+  .shop-management-table .management-row > :last-child,
+  .category-management-table .management-row > :last-child,
+  .order-management-table .management-row > :last-child {
+    position: static;
+    align-self: auto;
+    margin-right: 0;
+    padding-right: 0;
+    padding-left: 0;
+    border-left: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
 .management-pagination {
   margin-top: 22px;
   justify-content: flex-end;

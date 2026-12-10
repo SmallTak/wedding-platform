@@ -1,5 +1,7 @@
 package com.wedding.platform.shop.web;
 
+import com.wedding.platform.booking.payment.PaymentGateway;
+import com.wedding.platform.shop.persistence.ShopOrderRepository;
 import com.wedding.platform.shop.persistence.ShopProduct;
 import com.wedding.platform.shop.persistence.ShopProductRepository;
 import com.wedding.platform.system.account.persistence.entity.CustomerProfile;
@@ -15,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -26,10 +29,12 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:shop-flow;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:shop-flow;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", "app.wechat.app-id=wx-test", "app.wechat.merchant-id=merchant-test"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ShopFlowTests {
@@ -40,6 +45,8 @@ class ShopFlowTests {
     @Autowired SystemRoleRepository roles;
     @Autowired ShopProductRepository shopProducts;
     @Autowired PasswordEncoder passwords;
+    @Autowired ShopOrderRepository shopOrders;
+    @MockitoBean PaymentGateway gateway;
     String adminToken;
     String customerToken;
     long customerId;
@@ -357,6 +364,73 @@ class ShopFlowTests {
         mvc.perform(get("/api/customer/shop/orders/" + orderId).header("Authorization", buyerToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REDEEMED"))
                 .andExpect(jsonPath("$.verifyCode").value(code));
+    }
+
+
+    @Test void partialAndMultipleRefundsFollowStateMachine() throws Exception {
+        String buyerToken = "Bearer " + accountNode("13900000885", "CUSTOMER").path("accessToken").asText();
+        var product = createProduct("退款测试商品", 100, 3);
+        var order = mapper.readTree(mvc.perform(post("/api/customer/shop/orders").header("Authorization", buyerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("items", List.of(Map.of("productId", product.path("id").asLong(), "quantity", 1))))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long orderId = order.path("id").asLong();
+        String orderNo = order.path("orderNo").asText();
+        var paid = mapper.readTree(mvc.perform(post("/api/admin/shop/orders/" + orderId + "/mark-paid").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String code = paid.path("verifyCode").asText();
+        // 已支付不能手动取消，必须走退款
+        mvc.perform(put("/api/admin/shop/orders/" + orderId + "/status").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("status", "CANCELLED"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ORDER_STATUS_INVALID"));
+        // 线下收款订单不能走微信退款
+        mvc.perform(post("/api/admin/shop/orders/" + orderId + "/refunds").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("amount", 10, "reason", "退货", "idempotencyKey", "refund-manual-1"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ORDER_NOT_REFUNDABLE"));
+        // 模拟微信支付到账
+        var entity = shopOrders.findById(orderId).orElseThrow();
+        entity.setTransactionId("wx-tx-refund-test");
+        shopOrders.saveAndFlush(entity);
+        when(gateway.ready()).thenReturn(true);
+        when(gateway.refund(eq(orderNo), anyString(), anyInt(), eq(10000), anyString()))
+                .thenAnswer(invocation -> new PaymentGateway.Refund(orderNo, invocation.getArgument(1),
+                        "SUCCESS", invocation.getArgument(2), 10000, "CNY", "merchant-test"));
+        // 第一次部分退款 40
+        var partial = mapper.readTree(mvc.perform(post("/api/admin/shop/orders/" + orderId + "/refunds").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("amount", 40, "reason", "部分退货", "idempotencyKey", "refund-part-1"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("PARTIALLY_REFUNDED", partial.path("status").asText());
+        assertEquals(40, partial.path("refundedAmount").asInt());
+        assertEquals(60, partial.path("refundableAmount").asInt());
+        assertEquals(40, partial.path("pointsClawedBack").asInt());
+        assertEquals(1, partial.path("refunds").size());
+        // 同幂等键重试不重复退
+        var retry = mapper.readTree(mvc.perform(post("/api/admin/shop/orders/" + orderId + "/refunds").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("amount", 40, "reason", "部分退货", "idempotencyKey", "refund-part-1"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(40, retry.path("refundedAmount").asInt());
+        assertEquals(1, retry.path("refunds").size());
+        // 超过剩余可退被拦
+        mvc.perform(post("/api/admin/shop/orders/" + orderId + "/refunds").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("amount", 61, "reason", "超退", "idempotencyKey", "refund-part-2"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REFUND_AMOUNT_EXCEEDS"));
+        // 第二次退剩余 60，全额退款终态，核销码失效
+        var full = mapper.readTree(mvc.perform(post("/api/admin/shop/orders/" + orderId + "/refunds").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("amount", 60, "reason", "退剩余", "idempotencyKey", "refund-part-3"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("REFUNDED", full.path("status").asText());
+        assertEquals(100, full.path("refundedAmount").asInt());
+        assertEquals(0, full.path("refundableAmount").asInt());
+        assertEquals(100, full.path("pointsClawedBack").asInt());
+        assertEquals(2, full.path("refunds").size());
+        mvc.perform(post("/api/admin/shop/orders/verify").header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("code", code))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VERIFY_ORDER_NOT_PAID"));
     }
 
     @Test void birthdayBlessingNeedsTemplateAndWechatIdentity() throws Exception {

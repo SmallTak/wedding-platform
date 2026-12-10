@@ -120,14 +120,14 @@ class ReservationFlowTests {
         var o=create(request());var paid=payment(o);service.receivePayment(paid);
         var request=service.requestRefund(customer,o.orderNo(),"活动取消");
         var approved=service.reviewRefund(admin,o.orderNo(),new Review(request.version(),true,"同意全额退回"));
-        assertEquals("REFUNDING",approved.status());verify(gateway,never()).refund(anyString(),anyString(),anyInt(),anyString());
+        assertEquals("REFUNDING",approved.status());verify(gateway,never()).refund(anyString(),anyString(),anyInt(),anyInt(),anyString());
         String refundNo="R"+o.orderNo();
         when(gateway.queryRefund(refundNo)).thenReturn(new PaymentGateway.Refund(null,refundNo,"NOT_FOUND",0,0,"CNY","merchant-test"));
         var success=new PaymentGateway.Refund(o.orderNo(),refundNo,"SUCCESS",10000,10000,"CNY","merchant-test");
-        when(gateway.refund(eq(o.orderNo()),eq(refundNo),eq(10000),anyString())).thenReturn(success);
+        when(gateway.refund(eq(o.orderNo()),eq(refundNo),eq(10000),eq(10000),anyString())).thenReturn(success);
         service.reconcile(o.orderNo());service.receivePayment(paid);service.receiveRefund(success);
         assertEquals("REFUNDED",service.detail(customer,false,o.orderNo()).status());
-        verify(gateway,times(1)).refund(eq(o.orderNo()),eq(refundNo),eq(10000),anyString());
+        verify(gateway,times(1)).refund(eq(o.orderNo()),eq(refundNo),eq(10000),eq(10000),anyString());
     }
     @Test void refundMismatchNeverMarksRefundedAndReviewRejectNeedsReason() throws Exception {
         var o=create(request());service.receivePayment(payment(o));var requested=service.requestRefund(customer,o.orderNo(),"取消");
@@ -142,12 +142,12 @@ class ReservationFlowTests {
         var o=create(request());service.receivePayment(payment(o));var requested=service.requestRefund(customer,o.orderNo(),"取消");
         service.reviewRefund(admin,o.orderNo(),new Review(requested.version(),true,"同意"));String refundNo="R"+o.orderNo();
         when(gateway.queryRefund(refundNo)).thenReturn(new PaymentGateway.Refund(null,refundNo,"NOT_FOUND",0,0,"CNY","merchant-test"));
-        when(gateway.refund(eq(o.orderNo()),eq(refundNo),eq(10000),anyString())).thenThrow(new com.wedding.platform.platform.web.ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,"WECHAT_PAYMENT_ERROR","响应丢失"));
+        when(gateway.refund(eq(o.orderNo()),eq(refundNo),eq(10000),eq(10000),anyString())).thenThrow(new com.wedding.platform.platform.web.ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,"WECHAT_PAYMENT_ERROR","响应丢失"));
         assertThrows(com.wedding.platform.platform.web.ApiException.class,()->service.reconcile(o.orderNo()));
         assertEquals("REFUNDING",service.detail(customer,false,o.orderNo()).status());
         when(gateway.queryRefund(refundNo)).thenReturn(new PaymentGateway.Refund(o.orderNo(),refundNo,"SUCCESS",10000,10000,"CNY","merchant-test"));
         service.reconcile(o.orderNo());assertEquals("REFUNDED",service.detail(customer,false,o.orderNo()).status());
-        verify(gateway,times(1)).refund(eq(o.orderNo()),eq(refundNo),eq(10000),anyString());
+        verify(gateway,times(1)).refund(eq(o.orderNo()),eq(refundNo),eq(10000),eq(10000),anyString());
     }
     @Test void expiryClosesWechatOrderAndCancelPaymentRaceKeepsPaid() {
         var expired=create(request());var entity=orders.lockByOrderNo(expired.orderNo()).orElseThrow();entity.setExpiresAt(Instant.now().minusSeconds(1));orders.saveAndFlush(entity);

@@ -5,7 +5,7 @@ import { session, request, ensureLogin, notify } from '../../lib/api'
 import { money } from '../../lib/cart'
 
 const orders = ref([]), loading = ref(false), error = ref('')
-const labels = { UNPAID: '待支付', PAID: '已支付·待核销', REDEEMED: '已核销', COMPLETED: '已完成', CANCELLED: '已取消' }
+const labels = { UNPAID: '待支付', PAID: '已支付·待核销', PARTIALLY_REFUNDED: '部分退款', REDEEMED: '已核销', COMPLETED: '已完成', REFUNDED: '已全额退款', CANCELLED: '已取消' }
 
 /**
  * 加载我的甄选订单列表（/customer/shop/orders）；未登录时清空列表。
