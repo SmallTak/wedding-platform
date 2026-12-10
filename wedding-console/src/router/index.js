@@ -46,6 +46,12 @@ const router = createRouter({
           meta: { title: '客户账号', permission: '/accounts/customers' },
         },
         {
+          path: 'accounts',
+          name: 'admin-accounts',
+          component: () => import('../views/AdminAccountsView.vue'),
+          meta: { title: '账号管理', permission: '/accounts/admins' },
+        },
+        {
           path: 'collections',
           name: 'collections',
           component: () => import('../views/CollectionsView.vue'),

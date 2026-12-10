@@ -49,10 +49,11 @@ public class JwtService {
     public IssuedToken issue(SystemUser user, List<String> permissions) {
         Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plus(ttl);
-        List<String> roles = user.getRoles().stream()
-                .map(role -> role.getCode())
-                .sorted()
-                .toList();
+        java.util.TreeSet<String> roleSet = new java.util.TreeSet<>(
+                user.getRoles().stream().map(role -> role.getCode()).toList());
+        // 后台账号补 ADMIN 基础角色，满足各模块接口 hasRole('ADMIN')；权限仍只来自所绑角色。
+        if ("ADMIN".equals(user.getAccountType())) roleSet.add("ADMIN");
+        List<String> roles = List.copyOf(roleSet);
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
