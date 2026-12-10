@@ -6037,3 +6037,31 @@ html body .el-radio-button__original-radio:checked + .el-radio-button__inner {
   border-color: #b7cfc0;
   box-shadow: -1px 0 0 0 #b7cfc0;
 }
+
+
+/* 后台不要卡片式分组：管理页单纯列表，详情信息平铺 */
+.dashboard-section.management-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.management-panel .management-toolbar,
+.management-panel .management-table-head {
+  background: var(--canvas);
+}
+.review-metadata-band {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+}
+.review-metadata-band > div {
+  min-height: 0;
+  padding: 10px 16px 10px 0;
+  border-right: 0;
+}
+.review-metadata-band strong {
+  font-size: 16px;
+}

@@ -903,7 +903,7 @@ function photoActions(photo, index) {
 </template>
 
 <style scoped>
-.upload-queue { margin: 20px 0; padding: 20px; border: 1px solid var(--border-color, #dce3df); border-radius: 16px; background: #fff; }
+.upload-queue { margin: 20px 0; }
 .upload-queue-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 8px; }
 .upload-queue-heading span, .upload-queue-info > span { color: #66756d; font-size: 13px; }
 .upload-queue-item { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #edf0ed; }

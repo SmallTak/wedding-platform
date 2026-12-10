@@ -394,20 +394,20 @@ function replaceOrder(updated) {
 
     <el-drawer v-model="detailVisible" title="订单详情" size="min(680px, 96vw)" class="form-drawer order-detail-drawer">
       <template v-if="detail">
-        <section class="detail-hero">
+        <section class="detail-head">
           <div>
             <span class="status-pill">{{ statusLabels[detail.status] || detail.status }}</span>
             <strong class="detail-order-no">{{ detail.orderNo }}</strong>
             <small>{{ formatDateTime(detail.createdAt) }} 下单</small>
           </div>
-          <div class="detail-hero-amount">
+          <div class="detail-head-amount">
             <strong>¥{{ Number(detail.totalAmount || 0).toFixed(2) }}</strong>
             <small v-if="Number(detail.refundedAmount || 0) > 0">已退 ¥{{ Number(detail.refundedAmount).toFixed(2) }} · 剩余可退 ¥{{ Number(detail.refundableAmount || 0).toFixed(2) }}</small>
             <small v-else>共 {{ detail.itemCount }} 件</small>
           </div>
         </section>
 
-        <section class="detail-card">
+        <section class="detail-section">
           <h3>客户信息</h3>
           <div class="detail-grid">
             <div><span>客户</span><strong>{{ detail.customerName }}</strong></div>
@@ -415,7 +415,7 @@ function replaceOrder(updated) {
           </div>
         </section>
 
-        <section class="detail-card">
+        <section class="detail-section">
           <h3>支付与核销</h3>
           <div class="detail-grid">
             <div v-if="detail.paidAt"><span>支付时间</span><strong>{{ formatDateTime(detail.paidAt) }}</strong></div>
@@ -428,7 +428,7 @@ function replaceOrder(updated) {
           </div>
         </section>
 
-        <section class="detail-card">
+        <section class="detail-section">
           <h3>商品</h3>
           <div class="detail-items">
             <div v-for="entry in detail.items" :key="entry.productId" class="detail-item">
@@ -442,7 +442,7 @@ function replaceOrder(updated) {
           </div>
         </section>
 
-        <section class="detail-card">
+        <section class="detail-section">
           <h3>退款记录</h3>
           <div v-if="detail.refunds?.length" class="refund-list">
             <div v-for="refund in detail.refunds" :key="refund.id" class="refund-row">
@@ -577,18 +577,18 @@ function replaceOrder(updated) {
 .link-command.is-primary { border-color: #315f4b; background: #315f4b; color: #fff; }
 .link-command.is-danger { border-color: #e3b7ac; color: #b3543f; }
 .link-command.is-danger:hover { background: #fdf1ee; }
-.detail-hero { display: flex; justify-content: space-between; gap: 16px; padding: 16px; margin-bottom: 14px; border: 1px solid #e6e1d2; border-radius: 12px; background: #faf7ef; }
-.detail-hero > div { display: flex; flex-direction: column; gap: 4px; }
-.detail-hero small { color: #817d70; }
+.detail-head { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0 14px; border-bottom: 1px solid #ece7da; }
+.detail-head > div { display: flex; flex-direction: column; gap: 4px; }
+.detail-head small { color: #817d70; }
 .status-pill { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: #315f4b; color: #fff; font-size: 12px; }
 .detail-order-no { font-size: 16px; }
-.detail-hero-amount { text-align: right; align-items: flex-end; }
-.detail-hero-amount strong { font-size: 24px; color: #294e43; }
-.detail-card { padding: 14px 16px; margin-bottom: 14px; border: 1px solid #ece7da; border-radius: 12px; background: #fff; }
-.detail-card h3 { margin: 0 0 10px; font-size: 14px; color: #294e43; }
-.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
-.detail-grid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.detail-grid span { color: #817d70; font-size: 12px; }
+.detail-head-amount { text-align: right; align-items: flex-end; }
+.detail-head-amount strong { font-size: 20px; color: #294e43; }
+.detail-section { padding: 14px 0; border-bottom: 1px solid #ece7da; }
+.detail-section h3 { margin: 0 0 8px; font-size: 13px; color: #294e43; }
+.detail-grid { display: grid; gap: 8px; }
+.detail-grid > div { display: flex; gap: 16px; min-width: 0; }
+.detail-grid span { color: #817d70; width: 90px; flex-shrink: 0; }
 .detail-grid strong { overflow-wrap: anywhere; }
 .mono { font-family: ui-monospace, monospace; font-size: 13px; }
 .detail-empty { margin: 0; color: #817d70; }
