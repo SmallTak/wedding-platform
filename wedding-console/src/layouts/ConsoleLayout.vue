@@ -164,9 +164,9 @@ function logout() {
 
     <div class="console-main">
       <header class="console-header">
-        <div>
-          <p>{{ today }}</p>
+        <div class="console-title">
           <h1>{{ pageTitle }}</h1>
+          <p>{{ today }}</p>
         </div>
         <div class="console-actions">
           <span class="api-state" :class="{ online: serviceOnline }">

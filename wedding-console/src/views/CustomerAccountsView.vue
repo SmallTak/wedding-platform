@@ -407,10 +407,12 @@ function customerActions(customer) {
         <el-tab-pane label="客户账号" name="accounts">
           <div class="management-toolbar">
             <TableSearch v-model="query" placeholder="搜索昵称或手机号" aria-label="搜索客户账号" />
-            <button class="secondary-command compact-command" type="button" @click="openBirthdaySettings">生日祝福设置</button>
-            <button class="icon-command" type="button" aria-label="刷新客户账号" title="刷新" @click="refresh">
-              <RefreshCw :size="17" />
-            </button>
+            <div class="toolbar-commands">
+              <button class="secondary-command compact-command" type="button" @click="openBirthdaySettings">生日祝福设置</button>
+              <button class="icon-command" type="button" aria-label="刷新客户账号" title="刷新" @click="refresh">
+                <RefreshCw :size="17" />
+              </button>
+            </div>
           </div>
 
           <div v-loading="loadingAccounts" class="management-table customer-account-table" role="table" aria-label="客户账号">
@@ -461,9 +463,11 @@ function customerActions(customer) {
           <p class="ledger-note">现金订单赠送、后台下发、线下兑换扣减和取消退回都记在这里，最新的在前。线下兑换不建商品、不生成兑换单。</p>
           <div class="management-toolbar">
             <TableSearch v-model="ledgerQuery" placeholder="搜索客户、手机号或原因" aria-label="搜索积分记录" />
-            <button class="icon-command" type="button" aria-label="刷新积分记录" title="刷新" @click="loadLedger">
-              <RefreshCw :size="17" />
-            </button>
+            <div class="toolbar-commands">
+              <button class="icon-command" type="button" aria-label="刷新积分记录" title="刷新" @click="loadLedger">
+                <RefreshCw :size="17" />
+              </button>
+            </div>
           </div>
           <div v-loading="loadingLedger" class="management-table point-ledger-table" role="table" aria-label="积分记录">
             <div class="management-row management-table-head" role="row">

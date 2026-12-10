@@ -263,9 +263,11 @@ function creatorActions(creator) {
     <section class="dashboard-section account-section">
       <div class="management-toolbar">
         <TableSearch v-model="query" placeholder="搜索姓名、手机号或职业" aria-label="搜索创作者" />
-        <button class="primary-command compact-command" type="button" @click="openCreateDialog">
-          <UserPlus :size="17" />开通账号
-        </button>
+        <div class="toolbar-commands">
+          <button class="primary-command compact-command" type="button" @click="openCreateDialog">
+            <UserPlus :size="17" />开通账号
+          </button>
+        </div>
       </div>
 
       <div class="creator-table" role="table" aria-label="创作者账号">

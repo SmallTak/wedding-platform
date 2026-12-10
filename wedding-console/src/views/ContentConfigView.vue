@@ -4,7 +4,7 @@ import TableSearch from '../components/TableSearch.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Folder, Pencil, Plus, RefreshCw, Search, Trash2 } from '@lucide/vue'
+import { Pencil, Plus, RefreshCw, Search, Trash2 } from '@lucide/vue'
 import { contentConfigApi } from '../api/content'
 import { apiErrorMessage, formatDateTime, isVersionConflict, statusTone } from '../utils/content'
 
@@ -186,7 +186,6 @@ function categoryActions(item) {
 
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
-        <h2 class="category-heading"><Folder :size="18" />作品分类</h2>
         <TableSearch v-model="query" placeholder="搜索分类名称或说明" aria-label="搜索作品分类" @input="page = 1" @clear="page = 1" />
         <div class="toolbar-commands">
           <button class="icon-command" type="button" aria-label="刷新" title="刷新" @click="loadData">
@@ -272,5 +271,4 @@ function categoryActions(item) {
 </template>
 
 <style scoped>
-.category-heading { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; }
 </style>

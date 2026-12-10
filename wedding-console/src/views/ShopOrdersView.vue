@@ -325,7 +325,6 @@ function replaceOrder(updated) {
   <main class="dashboard-content management-content" v-loading="loading">
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
-        <h2 class="category-heading">甄选订单</h2>
         <TableSearch v-model="query" placeholder="搜索单号、客户、电话或商品" aria-label="搜索订单" />
         <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 152px" @change="onStatusChange">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />

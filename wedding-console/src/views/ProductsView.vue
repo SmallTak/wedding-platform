@@ -499,7 +499,6 @@ function productActions(product) {
   <main class="dashboard-content management-content" v-loading="loading">
     <section class="dashboard-section management-panel">
       <div class="management-toolbar">
-        <h2 class="category-heading">糖诗甄选</h2>
         <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索商品" />
         <template v-if="tab === 'products'">
           <el-select v-model="categoryFilter" class="filter-select" placeholder="全部分类" clearable @change="onProductFilterChange">
@@ -724,7 +723,6 @@ function productActions(product) {
 </template>
 
 <style scoped>
-.category-heading { margin: 0; font-size: 16px; }
 .shop-management-table .management-row {
   display: grid;
   grid-template-columns: minmax(180px, 1.5fr) minmax(80px, 0.6fr) 72px 90px 80px 150px;

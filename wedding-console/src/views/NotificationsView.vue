@@ -211,9 +211,8 @@ function notificationActions(item) {
     <p v-if="errorMessage" class="dashboard-error">{{ errorMessage }}<button class="dashboard-retry" type="button" @click="loadNotifications">重试</button></p>
 
     <section class="dashboard-section management-panel">
-      <div class="section-title-row notification-section-heading">
-        <div><p>Messages</p><h2>消息记录</h2></div>
-        <div class="notification-toolbar">
+      <div class="management-toolbar notification-toolbar">
+        <div class="toolbar-commands">
           <label>
             <input v-model="unreadOnly" type="checkbox" />
             <span>只看未读</span>

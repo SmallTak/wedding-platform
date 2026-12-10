@@ -6076,3 +6076,62 @@ html body .el-radio-button__original-radio:checked + .el-radio-button__inner {
 .review-metadata-band strong {
   font-size: 16px;
 }
+
+/* 全局页头统一：只保留布局层一处标题，日期同行，工具栏同高同间距 */
+.console-header {
+  min-height: 60px;
+  padding: 10px clamp(20px, 3vw, 40px);
+  background: var(--canvas);
+}
+.console-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.console-title p {
+  margin: 0;
+  white-space: nowrap;
+}
+.console-header h1 {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.dashboard-content {
+  padding-top: 18px;
+}
+.management-toolbar {
+  top: 60px;
+  margin-bottom: 14px;
+  padding: 8px 0;
+  gap: 10px;
+  background: var(--canvas);
+}
+.management-table {
+  scroll-margin-top: 118px;
+}
+@media (max-width: 1100px) {
+  .console-header {
+    min-height: 60px;
+  }
+  .management-toolbar {
+    top: 60px;
+  }
+}
+@media (max-width: 760px) {
+  .console-title p {
+    display: none;
+  }
+  .mobile-navigation {
+    top: 60px;
+  }
+}
+.photo-toolbar-band {
+  margin-top: 14px;
+  min-height: 0;
+  padding: 10px 0;
+  background: var(--canvas);
+}
+.photo-page-heading {
+  min-height: 0;
+}
