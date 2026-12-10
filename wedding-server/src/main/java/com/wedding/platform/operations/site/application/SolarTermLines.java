@@ -5,9 +5,9 @@ import java.time.ZoneId;
 import java.util.Set;
 
 /**
- * 首页一行小字。二十四节气按公历月日的常用交节日起算（上海时区），
- * 不追交节的具体时刻。七夕是农历七月初七，按下表覆盖当天的节气；
- * 表收到 2037 年，之后回到节气那一句。
+ * 首页一行小字。只在交节当天显示（上海时区），非节气日返回空行、前端不渲染。
+ * 二十四节气按公历月日的常用交节日，不追交节的具体时刻。七夕是农历七月初七，按下表在当天显示；
+ * 表收到 2037 年。
  */
 public final class SolarTermLines {
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
@@ -72,13 +72,11 @@ public final class SolarTermLines {
         if (QIXI.contains(date)) {
             return new Line("七夕", "把喜欢的那件收进灵感册");
         }
-        Term current = TERMS[TERMS.length - 1];
-        int monthDay = date.getMonthValue() * 100 + date.getDayOfMonth();
         for (Term term : TERMS) {
-            if (monthDay >= term.month * 100 + term.day) {
-                current = term;
+            if (date.getMonthValue() == term.month && date.getDayOfMonth() == term.day) {
+                return new Line(term.name, term.line);
             }
         }
-        return new Line(current.name, current.line);
+        return new Line(null, null);
     }
 }
