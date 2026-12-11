@@ -1,6 +1,6 @@
 <script setup>
-import { ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { request, ensureLogin, notify, media, payShopOrder } from '../../lib/api'
 import { money } from '../../lib/cart'
 
@@ -9,7 +9,51 @@ const loading = ref(false)
 const error = ref('')
 const busy = ref(false)
 let orderId = ''
+/** 待支付倒计时：下单后 10 分钟未支付，后端定时任务自动取消（与 ShopOrderService.UNPAID_CANCEL_MINUTES 一致）。 */
+const PAY_TIMEOUT_MS = 10 * 60 * 1000
+const remainSeconds = ref(0)
+let timer = null
+let reloadedAfterExpiry = false
+let unloaded = false
 const labels = { UNPAID: '待支付', PAID: '已支付·待核销', PARTIALLY_REFUNDED: '部分退款', REDEEMED: '已核销', COMPLETED: '已完成', REFUNDED: '已全额退款', CANCELLED: '已取消' }
+
+/** 剩余秒数格式化为 MM:SS。 */
+const countdownText = computed(() => {
+  const minutes = Math.floor(remainSeconds.value / 60)
+  const seconds = remainSeconds.value % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+})
+
+/** 停掉倒计时定时器。 */
+function stopCountdown() {
+  if (timer) { clearInterval(timer); timer = null }
+}
+
+/**
+ * 倒计时心跳：按订单创建时间 + 10 分钟算剩余秒数；归零后停表，3 秒后刷一次让页面及时翻成“已取消”（只刷一次）。
+ */
+function tick() {
+  if (!order.value || order.value.status !== 'UNPAID') { stopCountdown(); return }
+  const deadline = new Date(order.value.createdAt).getTime() + PAY_TIMEOUT_MS
+  const left = Math.ceil((deadline - Date.now()) / 1000)
+  if (left > 0) { remainSeconds.value = left; return }
+  remainSeconds.value = 0
+  stopCountdown()
+  if (!reloadedAfterExpiry) {
+    reloadedAfterExpiry = true
+    setTimeout(() => { if (!unloaded) load() }, 3000)
+  }
+}
+
+/**
+ * 启动倒计时：仅待支付订单走表；先算一次避免首帧闪 00:00，再每秒跳一次。
+ */
+function startCountdown() {
+  stopCountdown()
+  if (!order.value || order.value.status !== 'UNPAID') return
+  tick()
+  if (remainSeconds.value > 0) timer = setInterval(tick, 1000)
+}
 
 /**
  * 加载订单详情：确保登录后先调 sync 主动同步支付状态（支付回调未到的兜底），sync 失败再退回普通 GET 查询。
@@ -18,6 +62,7 @@ async function load() {
   if (!orderId) return
   loading.value = true
   error.value = ''
+  reloadedAfterExpiry = false
   try {
     await ensureLogin()
     // 打开详情时主动查一次支付状态（回调未到时的兜底）
@@ -27,6 +72,7 @@ async function load() {
       order.value = await request(`/customer/shop/orders/${orderId}`, 'GET', null, true)
     } catch (e2) { error.value = e2.message }
   } finally { loading.value = false }
+  startCountdown()
 }
 
 /**
@@ -97,6 +143,7 @@ function copyVerifyCode() {
 
 onLoad((query) => { orderId = query.id || '' })
 onShow(load)
+onUnload(() => { unloaded = true; stopCountdown() })
 </script>
 
 <template>
@@ -134,7 +181,9 @@ onShow(load)
       </view>
 
       <template v-if="order.status === 'UNPAID'">
-        <button class="primary pay-btn" :disabled="busy" :loading="busy" @tap="pay">立即支付 ¥{{ money(order.totalAmount) }}</button>
+        <text v-if="remainSeconds > 0" class="countdown">请在 {{ countdownText }} 内完成支付，超时订单将自动取消</text>
+        <text v-else class="countdown">支付已超时，订单即将自动取消</text>
+        <button class="primary pay-btn" :disabled="busy || remainSeconds <= 0" :loading="busy" @tap="pay">立即支付 ¥{{ money(order.totalAmount) }}</button>
         <button class="secondary cancel-btn" :disabled="busy" @tap="cancel">取消订单</button>
       </template>
       <view v-if="(order.status === 'PAID' || order.status === 'PARTIALLY_REFUNDED') && order.verifyCode" class="panel verify-panel">
@@ -164,6 +213,7 @@ onShow(load)
 .cart-name { margin-top: 0; }
 .variant-name { display: block; margin-top: 4rpx; }
 .phone { color: #26221E; }
+.countdown { display: block; margin-top: 24rpx; text-align: center; font-size: 26rpx; color: #8A7A52; }
 .pay-btn { margin-top: 32rpx; }
 .cancel-btn { margin-top: 16rpx; }
 .verify-panel { display: flex; flex-direction: column; align-items: center; gap: 12rpx; text-align: center; }

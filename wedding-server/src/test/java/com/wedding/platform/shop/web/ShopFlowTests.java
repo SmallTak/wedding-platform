@@ -1,6 +1,7 @@
 package com.wedding.platform.shop.web;
 
 import com.wedding.platform.booking.payment.PaymentGateway;
+import com.wedding.platform.shop.application.ShopOrderService;
 import com.wedding.platform.shop.persistence.ShopOrderRepository;
 import com.wedding.platform.shop.persistence.ShopProduct;
 import com.wedding.platform.shop.persistence.ShopProductRepository;
@@ -22,6 +23,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,6 +49,7 @@ class ShopFlowTests {
     @Autowired ShopProductRepository shopProducts;
     @Autowired PasswordEncoder passwords;
     @Autowired ShopOrderRepository shopOrders;
+    @Autowired ShopOrderService shopOrderService;
     @MockitoBean PaymentGateway gateway;
     String adminToken;
     String customerToken;
@@ -367,6 +371,34 @@ class ShopFlowTests {
     }
 
 
+    @Test void unpaidOrderAutoCancelsAfterTenMinutesAndCannotBePaid() throws Exception {
+        String buyerToken = "Bearer " + accountNode("13900000886", "CUSTOMER").path("accessToken").asText();
+        var product = createProduct("超时取消测试商品", 100, 5);
+        long productId = product.path("id").asLong();
+        var order = mapper.readTree(mvc.perform(post("/api/customer/shop/orders").header("Authorization", buyerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("items", List.of(Map.of("productId", productId, "quantity", 1))))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long orderId = order.path("id").asLong();
+        assertEquals("UNPAID", order.path("status").asText());
+
+        // 刚下单不足 10 分钟：定时任务不取消
+        shopOrderService.cancelExpiredUnpaidOrders();
+        assertEquals("UNPAID", orderDetail(buyerToken, orderId).path("status").asText());
+
+        // 把创建时间拨到 11 分钟前：定时任务置为已取消，库存不动（下单不扣库存）
+        var saved = shopOrders.findById(orderId).orElseThrow();
+        saved.setCreatedAt(Instant.now().minus(11, ChronoUnit.MINUTES));
+        shopOrders.saveAndFlush(saved);
+        shopOrderService.cancelExpiredUnpaidOrders();
+        assertEquals("CANCELLED", orderDetail(buyerToken, orderId).path("status").asText());
+        assertEquals(5, findProduct(productId).path("stock").asInt());
+
+        // 已取消订单再发起支付：明确报已取消
+        mvc.perform(post("/api/customer/shop/orders/" + orderId + "/pay").header("Authorization", buyerToken))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ORDER_CANCELLED"));
+    }
+
     @Test void partialAndMultipleRefundsFollowStateMachine() throws Exception {
         String buyerToken = "Bearer " + accountNode("13900000885", "CUSTOMER").path("accessToken").asText();
         var product = createProduct("退款测试商品", 100, 3);
@@ -582,6 +614,11 @@ class ShopFlowTests {
 
     private JsonNode points() throws Exception {
         return mapper.readTree(mvc.perform(get("/api/customer/points").header("Authorization", customerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    private JsonNode orderDetail(String token, long orderId) throws Exception {
+        return mapper.readTree(mvc.perform(get("/api/customer/shop/orders/" + orderId).header("Authorization", token))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 

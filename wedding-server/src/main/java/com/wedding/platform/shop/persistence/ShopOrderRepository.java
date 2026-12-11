@@ -1,11 +1,13 @@
 package com.wedding.platform.shop.persistence;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -88,4 +90,15 @@ public interface ShopOrderRepository extends JpaRepository<ShopOrder, Long> {
      * @return 商城订单列表
      */
     List<ShopOrder> findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(Long userId);
+
+    /**
+     * 查指定状态下创建时间早于 cutoff 的未删除订单（超时未支付自动取消用），按创建时间升序，分页取。
+     *
+     * @param status 订单状态
+     * @param before 创建时间上限（早于该时间即超时）
+     * @param pageable 分页（单次最多处理一页，剩下的下一分钟继续扫）
+     * @return 商城订单列表
+     */
+    List<ShopOrder> findAllByStatusAndDeletedFalseAndCreatedAtBeforeOrderByCreatedAtAsc(
+            ShopOrder.Status status, Instant before, Pageable pageable);
 }

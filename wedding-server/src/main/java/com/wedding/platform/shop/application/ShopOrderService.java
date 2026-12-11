@@ -31,6 +31,7 @@ import com.wedding.platform.system.account.persistence.repository.CustomerProfil
 import com.wedding.platform.system.account.persistence.repository.SystemUserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -63,6 +64,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public class ShopOrderService {
     private static final Logger log = LoggerFactory.getLogger(ShopOrderService.class);
     private static final long NOTIFY_CONFIG_ID = 1L;
+    /** 待支付订单超时自动取消的时限（分钟）：下单后超过该时间仍未支付，定时任务置为已取消。 */
+    private static final long UNPAID_CANCEL_MINUTES = 10;
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm").withZone(ZoneId.of("Asia/Shanghai"));
 
@@ -252,6 +255,9 @@ public class ShopOrderService {
     @Transactional
     public Map<String, String> pay(long userId, long id) {
         ShopOrder order = lockOwned(userId, id);
+        if (order.getStatus() == ShopOrder.Status.CANCELLED) {
+            throw invalid("ORDER_CANCELLED", "订单已取消，请重新下单");
+        }
         if (order.getStatus() != ShopOrder.Status.UNPAID) {
             throw invalid("ORDER_NOT_PAYABLE", "这张订单当前状态不能支付");
         }
@@ -562,6 +568,45 @@ public class ShopOrderService {
                 }
             } catch (RuntimeException e) {
                 log.warn("reconcile refund {} failed", refund.getRefundNo(), e);
+            }
+        }
+    }
+
+    /**
+     * 定时取消超时未支付订单：每分钟扫一次，创建超过 10 分钟仍待支付的订单置为已取消，并关闭微信预付单。
+     * 防撞车：每单先行锁再复核状态（与支付回调、手动取消共用同一把行锁），已不是待支付就跳过；
+     * 支付回调里已取消的订单同样会被拒（ORDER_CANCELLED），两边不会把一单同时写成已支付和已取消。
+     * 库存：下单时只校验不扣库存（扣库存发生在支付成功时），所以待支付订单取消本身无库存可释放；
+     * 这里仍调一次 restoreStock（stockDeductedAt 为空时直接返回），将来流程改成下单占库存也能正确释放。
+     * 单次最多处理 100 单，剩下的下一分钟继续扫；某一单失败只记日志，不阻塞其他单。
+     */
+    @Scheduled(fixedDelay = 60000, initialDelay = 30000)
+    public void cancelExpiredUnpaidOrders() {
+        Instant cutoff = Instant.now().minus(UNPAID_CANCEL_MINUTES, ChronoUnit.MINUTES);
+        List<ShopOrder> expired = orders.findAllByStatusAndDeletedFalseAndCreatedAtBeforeOrderByCreatedAtAsc(
+                ShopOrder.Status.UNPAID, cutoff, PageRequest.of(0, 100));
+        for (ShopOrder candidate : expired) {
+            try {
+                tx.executeWithoutResult(status -> {
+                    ShopOrder order = orders.lockById(candidate.getId())
+                            .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
+                            .orElse(null);
+                    if (order == null || order.getStatus() != ShopOrder.Status.UNPAID) return;
+                    order.setStatus(ShopOrder.Status.CANCELLED);
+                    restoreStock(order);
+                    orders.saveAndFlush(order);
+                    audit.record(null, "SYSTEM", "SHOP", "AUTO_CANCEL_UNPAID_ORDER", "SHOP_ORDER",
+                            order.getId(), order.getOrderNo(), null);
+                });
+                if (gateway.ready()) {
+                    try {
+                        gateway.close(candidate.getOrderNo());
+                    } catch (Exception e) {
+                        log.warn("close wechat order {} failed", candidate.getOrderNo(), e);
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.warn("auto cancel unpaid order {} failed", candidate.getOrderNo(), e);
             }
         }
     }
