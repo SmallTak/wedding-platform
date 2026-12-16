@@ -49,10 +49,10 @@ const TAGLINES = {
   '婚礼定制': '这一天，只属于你',
 }
 // 圆圈细线 icon 的单字标记（按项目名映射，未映射用「诗」）
-const ICON_MARKS = {
-  '主题妆造': '妆', '美妆私教': '教', '色彩分析': '色', '风格诊断': '风',
-  '服装搭配': '衣', '女子塑形': '形', '摄影摄像': '影', '空间收纳': '纳',
-  '美甲美睫': '甲', '婚礼定制': '婚', '女性成长主题沙龙': '沙', '化妆培训': '训',
+const ICON_FILES = {
+  '主题妆造': 'makeup', '美妆私教': 'lesson', '色彩分析': 'color', '风格诊断': 'style',
+  '服装搭配': 'styling', '女子塑形': 'shaping', '摄影摄像': 'photo', '空间收纳': 'tidying',
+  '美甲美睫': 'nails', '婚礼定制': 'wedding', '女性成长主题沙龙': 'lesson', '化妆培训': 'lesson',
 }
 /**
  * 按项目名称映射英文注脚（见 EN_NOTES，未映射返回空字符串不显示）。
@@ -67,11 +67,11 @@ function enNote(item) { return EN_NOTES[item?.name] || '' }
  */
 function tagline(item) { return TAGLINES[item?.name] || '' }
 /**
- * 按项目名称映射圆圈 icon 单字标记（见 ICON_MARKS，未映射用「诗」）。
+ * 按项目名称映射简笔画 icon 图片（见 ICON_FILES，未映射用口红图兜底）。
  * @param {object} item 项目对象
- * @returns {string} 单字标记
+ * @returns {string} icon 图片路径
  */
-function iconMark(item) { return ICON_MARKS[item?.name] || '诗' }
+function iconSrc(item) { return '/static/brand/icons/' + (ICON_FILES[item?.name] || 'makeup') + '.png' }
 /**
  * 项目序号补零（01、02…）。
  * @param {number} i 下标
@@ -166,9 +166,9 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 <template>
   <view class="home-root">
   <view class="home-page">
-    <!-- 开头大图：生成图占位，以后有真图替换 /static/brand/home-hero.webp -->
+    <!-- 开头大图：生成图占位，以后有真图替换 /static/brand/home-hero.jpg -->
     <view class="hero">
-      <image class="hero-img" src="/static/brand/home-hero.webp" mode="aspectFill" aria-label="糖诗·美学" />
+      <image class="hero-img" src="/static/brand/home-hero.jpg" mode="aspectFill" aria-label="糖诗·美学" />
       <view class="hero-veil"></view>
       <view class="hero-body">
         <view class="brandbar">
@@ -197,7 +197,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       </view>
     </view>
 
-    <!-- 美学服务：项目走 offerings 接口，圆圈细线 icon 左右错落，不用表格 -->
+    <!-- 美学服务：项目走 offerings 接口，圆圈简笔画 icon 规整网格，无表格线 -->
     <view class="section">
       <view class="sec-head">
         <view>
@@ -210,23 +210,18 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       <view v-if="loading && !home" class="grid-state">正在准备美好…</view>
       <view v-else-if="error && !home" class="grid-state">{{ error }}<button class="secondary" @tap="load">重新加载</button></view>
       <view v-else-if="!offerings.length" class="grid-state">项目正在整理中</view>
-      <view v-else>
+      <view v-else class="svc-grid">
         <view
           v-for="(item, i) in offerings"
           :key="item.id"
           class="svc"
-          :class="[i % 2 ? 'svc-reverse' : '', i % 4 === 1 ? 'svc-offset' : '', i % 4 === 3 ? 'svc-offset-r' : '']"
           hover-class="svc-hover"
           :hover-stay-time="120"
           @tap="openOffering(item)"
         >
-          <view class="ico"><text class="ico-mark">{{ iconMark(item) }}</text></view>
-          <view class="svc-text">
-            <text class="svc-num">{{ num(i) }}</text>
-            <text class="svc-name">{{ item.name }}</text>
-            <text v-if="enNote(item)" class="svc-en">{{ enNote(item) }}</text>
-            <text v-if="tagline(item)" class="svc-tag">{{ tagline(item) }}</text>
-          </view>
+          <view class="ico"><image class="ico-img" :src="iconSrc(item)" mode="aspectFit" /></view>
+          <text class="svc-name">{{ item.name }}</text>
+          <text v-if="enNote(item)" class="svc-en">{{ enNote(item) }}</text>
         </view>
       </view>
     </view>
@@ -275,10 +270,10 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 </template>
 
 <style scoped>
-.home-root{min-height:100vh;background:#F6F1EA}
-.home-page{background:#F6F1EA;min-height:100vh;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#2B211B}
+.home-root{min-height:100vh;background:#F6F1EA;width:100%;max-width:100vw;overflow-x:hidden;box-sizing:border-box}
+.home-page{background:#F6F1EA;min-height:100vh;width:100%;max-width:100vw;overflow-x:hidden;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#2B211B}
 /* hero */
-.hero{position:relative;height:1280rpx;overflow:hidden}
+.hero{position:relative;height:1280rpx;overflow:hidden;width:100%;max-width:100vw;box-sizing:border-box}
 .hero-img{position:absolute;left:0;top:0;width:100%;height:100%}
 .hero-veil{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(90deg,rgba(246,241,234,.55) 0%,rgba(246,241,234,.12) 52%,rgba(246,241,234,0) 75%),linear-gradient(0deg,#F6F1EA 0%,rgba(246,241,234,0) 18%)}
 .hero-body{position:relative;height:100%;display:flex;flex-direction:column;padding:calc(24rpx + env(safe-area-inset-top)) 56rpx 80rpx;box-sizing:border-box}
@@ -298,30 +293,24 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .hero-foot-slogan{display:block;margin-top:20rpx;font-size:28rpx;letter-spacing:10rpx}
 .hero-scroll{font-size:32rpx;color:#8A6A55}
 /* services */
-.section{padding:104rpx 56rpx 16rpx}
+.section{padding:104rpx 36rpx 16rpx;box-sizing:border-box;width:100%;max-width:100vw;overflow-x:hidden}
 .sec-head{display:flex;justify-content:space-between;align-items:flex-end}
 .sec-en{display:block;font-size:18rpx;letter-spacing:6rpx;color:#8A6A55}
 .sec-title{display:block;font-size:54rpx;font-weight:600;letter-spacing:6rpx;margin-top:16rpx}
 .sec-note{font-size:22rpx;color:#8A6A55;letter-spacing:3rpx;text-align:right;line-height:1.9;white-space:pre-line}
 .rule{height:1rpx;background:#DDD0C2;margin:44rpx 0 12rpx;position:relative}
 .rule-bar{position:absolute;left:0;top:-2rpx;width:88rpx;height:5rpx;background:#B08D63}
-.svc{display:flex;align-items:center;gap:36rpx;padding:42rpx 0;border-bottom:1rpx solid #E7DCCF}
-.svc-reverse{flex-direction:row-reverse}
-.svc-reverse .svc-text{align-items:flex-end;text-align:right}
-.svc-offset{margin-left:68rpx}
-.svc-offset-r{margin-right:68rpx}
+.svc-grid{display:flex;flex-wrap:wrap;width:100%;box-sizing:border-box}
+.svc{width:20%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;padding:36rpx 4rpx 28rpx}
 .svc-hover{opacity:.75}
-.ico{flex:none;width:124rpx;height:124rpx;border:1rpx solid #B08D63;border-radius:50%;background:#FBF8F3;display:flex;align-items:center;justify-content:center}
-.ico-mark{font-size:44rpx;color:#3A2A22}
-.svc-text{display:flex;flex-direction:column}
-.svc-num{font-size:24rpx;color:#B08D63;letter-spacing:3rpx}
-.svc-name{font-size:38rpx;font-weight:600;letter-spacing:6rpx;margin-top:6rpx}
-.svc-en{font-size:18rpx;letter-spacing:6rpx;color:#8A6A55;margin-top:8rpx}
-.svc-tag{font-size:23rpx;color:#8B7663;margin-top:10rpx;letter-spacing:1rpx}
+.ico{flex:none;width:108rpx;height:108rpx;border:1rpx solid #C9AE8E;border-radius:50%;background:#FBF8F3;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.ico-img{width:68rpx;height:68rpx}
+.svc-name{font-size:27rpx;font-weight:600;letter-spacing:1rpx;margin-top:18rpx;text-align:center;line-height:1.4}
+.svc-en{font-size:15rpx;letter-spacing:2rpx;color:#8A6A55;margin-top:8rpx;text-align:center}
 .grid-state{padding:64rpx 24rpx;text-align:center;color:#817D70;font-size:28rpx}
 .grid-state .secondary{margin-top:24rpx}
 /* about */
-.about{background:#3A2A22;color:#F3E9DC;margin-top:112rpx;padding:112rpx 56rpx 104rpx}
+.about{box-sizing:border-box;width:100%;max-width:100vw;overflow-x:hidden;background:#3A2A22;color:#F3E9DC;margin-top:112rpx;padding:112rpx 56rpx 104rpx}
 .about-en{display:block;font-size:18rpx;letter-spacing:6rpx;color:#CBB59D}
 .about-big{display:block;font-size:68rpx;letter-spacing:8rpx;margin-top:20rpx}
 .about-title{display:block;font-size:40rpx;letter-spacing:12rpx;font-weight:600;margin-top:8rpx}
@@ -337,7 +326,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .quote-p{display:block;font-size:38rpx;line-height:1.9;letter-spacing:4rpx;margin-top:28rpx;white-space:pre-line}
 .quote-by{display:block;margin-top:36rpx;font-size:22rpx;letter-spacing:10rpx;color:#CBB59D}
 /* footer */
-.footer{padding:88rpx 56rpx 160rpx;text-align:center;display:flex;flex-direction:column;align-items:center}
+.footer{box-sizing:border-box;width:100%;max-width:100vw;overflow-x:hidden;padding:88rpx 56rpx 160rpx;text-align:center;display:flex;flex-direction:column;align-items:center}
 .footer-brand{font-size:30rpx;letter-spacing:14rpx}
 .footer-slogan{font-size:22rpx;color:#8A6A55;letter-spacing:8rpx;margin-top:24rpx}
 .footer-en{font-size:18rpx;letter-spacing:6rpx;color:#8A6A55;margin-top:32rpx}
