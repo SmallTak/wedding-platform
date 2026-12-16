@@ -71,7 +71,7 @@ public class ServiceCatalogService {
     @Transactional(readOnly = true)
     public List<ServiceCatalogDtos.Group> publicGroups() {
         Set<Long> activeCategories = categoryRepository
-                .findActiveHierarchy()
+                .findHomeHierarchy()
                 .stream().map(category -> category.getId()).collect(Collectors.toSet());
         return resolvedGroups(catalog()).stream().filter(ServiceCatalogDtos.Group::visible)
                 .map(group -> new ServiceCatalogDtos.Group(group.id(), group.label(), group.english(),

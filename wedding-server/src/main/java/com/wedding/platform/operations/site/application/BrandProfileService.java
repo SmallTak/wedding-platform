@@ -130,7 +130,7 @@ public class BrandProfileService {
     }
 
     private List<HomepageDtos.Offering> offerings() {
-        return categoryRepository.findActiveHierarchy().stream()
+        return categoryRepository.findHomeHierarchy().stream()
                 .map(category -> new HomepageDtos.Offering(category.getId(), category.getName()))
                 .toList();
     }

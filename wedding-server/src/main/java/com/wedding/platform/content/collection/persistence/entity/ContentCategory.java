@@ -31,6 +31,10 @@ public class ContentCategory extends BaseBusinessEntity {
     @Column(nullable = false, length = 32)
     private String status;
 
+    /** 是否在首页项目中展示；沙龙等只后台可选的分类为 false。 */
+    @Column(name = "show_on_home", nullable = false)
+    private Boolean showOnHome = true;
+
     /** 这个分类的作品没写自己的一句时，妆后用这句。 */
     @Column(name = "after_line", length = 40)
     private String afterLine;

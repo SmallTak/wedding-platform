@@ -66,6 +66,17 @@ public interface ContentCategoryRepository extends JpaRepository<ContentCategory
     }
 
     /**
+     * 查询首页展示的分类层级：ACTIVE 且 show_on_home。
+     *
+     * @return 内容分类列表
+     */
+    default List<ContentCategory> findHomeHierarchy() {
+        return findActiveHierarchy().stream()
+                .filter(c -> !Boolean.FALSE.equals(c.getShowOnHome()))
+                .toList();
+    }
+
+    /**
      * 按名称（忽略大小写）和未删除判断是否存在内容分类。
      *
      * @param name 名称
