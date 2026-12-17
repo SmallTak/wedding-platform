@@ -13,6 +13,7 @@ import {
   UserRound,
   X,
 } from '@lucide/vue'
+import galleryCover from '../assets/gallery-cover.jpg'
 import localHeroImage from '../assets/wedding-hero-opt.jpg'
 import { publicApi } from '../api/public'
 import brandMark from '../assets/brand/mark-dark.svg'
@@ -55,7 +56,7 @@ const isFilteringWorks = computed(() =>
 const resultTitle = computed(() => {
   if (appliedKeyword.value) return `“${appliedKeyword.value}”的作品`
   const category = categories.value.find((item) => item.id === selectedCategoryId.value)
-  return category?.name || '近作选章'
+  return category?.name || '作品集'
 })
 
 onMounted(async () => {
@@ -357,8 +358,8 @@ function formatDate(value) {
       </RouterLink>
 
       <nav id="site-navigation" :class="['site-nav', { 'is-open': menuOpen }]" aria-label="主导航">
-        <a href="#works" @click="menuOpen = false">作品案例</a>
-        <a href="#story" @click="menuOpen = false">关于我们</a>
+        <a href="#works" @click="menuOpen = false">作品集</a>
+        <a href="#story" @click="menuOpen = false">关于糖诗</a>
         <RouterLink :to="{ name: 'reviews' }" @click="menuOpen = false">客户评价</RouterLink>
       </nav>
 
@@ -419,28 +420,28 @@ function formatDate(value) {
           <div
             v-if="!workSlides.length"
             class="hero-slide active"
-            :style="{ backgroundImage: `url(${heroImage})` }"
+            style="background-position: 50% 20%"
+            :style="{ backgroundImage: `url(${galleryCover})` }"
           ></div>
           <div
             v-for="(slide, index) in workSlides"
             :key="slide.photoId"
             :class="['hero-slide', { active: index === currentWorkIndex }]"
             :style="{
-              backgroundImage: `url(${slide.previewUrl || slide.thumbnailUrl || slide.originalUrl || heroImage})`,
+              backgroundImage: `url(${slide.previewUrl || slide.thumbnailUrl || slide.originalUrl || galleryCover})`,
               backgroundPosition: `${Number(slide.focalX ?? 50)}% ${Number(slide.focalY ?? 50)}%`,
             }"
           ></div>
         </div>
-        <div class="hero-overlay"></div>
-
-        <div class="hero-content">
-          <p class="eyebrow">糖诗美学</p>
+        <div class="gallery-intro">
+          <p class="gallery-label">Tangshi · Est. 2015</p>
           <h1>重要场合，<br />找糖诗。</h1>
-          <p v-if="solarTerm?.line" class="hero-solar">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
-          <p class="hero-copy">婚礼、仪式，以及值得认真相待的聚会。把心意做成可以记住的现场。</p>
-          <div class="hero-actions">
-            <a class="hero-primary-link" href="#works">浏览作品案例 <ArrowDown :size="17" /></a>
-          </div>
+          <p>糖诗一站式变美空间</p>
+          <a class="gallery-link" href="#works">探索项目 <ArrowDown :size="16" /></a>
+        </div>
+
+        <div class="gallery-note">
+          <p class="gallery-label">Fig. {{ String(currentWorkIndex + 1).padStart(2, '0') }}</p>
           <RouterLink
             v-if="activeSlide"
             class="hero-caption"
@@ -450,29 +451,26 @@ function formatDate(value) {
             <span>{{ activeSlide.collectionTitle }} <ArrowUpRight :size="14" /></span>
             <span>{{ [activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ') }}</span>
           </RouterLink>
-        </div>
+          <span v-else>糖诗美学 · 周口</span>
+          <p v-if="solarTerm?.line" class="gallery-season">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
 
-        <div v-if="workSlides.length > 1" class="hero-controls" aria-label="首屏轮播控制">
-          <span>{{ String(currentWorkIndex + 1).padStart(2, '0') }}</span>
-          <div class="hero-progress" aria-hidden="true">
-            <i :style="{ width: `${((currentWorkIndex + 1) / workSlides.length) * 100}%` }"></i>
+          <div v-if="workSlides.length > 1" class="hero-controls" aria-label="首屏轮播控制">
+            <button type="button" aria-label="上一张" title="上一张" @click="showWorkSlide(currentWorkIndex - 1)">
+              <ChevronLeft :size="19" />
+            </button>
+            <button
+              type="button"
+              :aria-label="workPaused ? '继续轮播' : '暂停轮播'"
+              :title="workPaused ? '继续轮播' : '暂停轮播'"
+              @click="toggleWorkRotation"
+            >
+              <Play v-if="workPaused" :size="16" />
+              <Pause v-else :size="16" />
+            </button>
+            <button type="button" aria-label="下一张" title="下一张" @click="showWorkSlide(currentWorkIndex + 1)">
+              <ChevronRight :size="19" />
+            </button>
           </div>
-          <span>{{ String(workSlides.length).padStart(2, '0') }}</span>
-          <button type="button" aria-label="上一张" title="上一张" @click="showWorkSlide(currentWorkIndex - 1)">
-            <ChevronLeft :size="19" />
-          </button>
-          <button
-            type="button"
-            :aria-label="workPaused ? '继续轮播' : '暂停轮播'"
-            :title="workPaused ? '继续轮播' : '暂停轮播'"
-            @click="toggleWorkRotation"
-          >
-            <Play v-if="workPaused" :size="16" />
-            <Pause v-else :size="16" />
-          </button>
-          <button type="button" aria-label="下一张" title="下一张" @click="showWorkSlide(currentWorkIndex + 1)">
-            <ChevronRight :size="19" />
-          </button>
         </div>
 
       </section>
@@ -480,17 +478,17 @@ function formatDate(value) {
       <section id="works" class="content-section featured-section">
         <div class="section-heading">
           <div>
-            <p class="section-kicker">Selected stories</p>
+            <p class="section-kicker">Portfolio</p>
             <h2 id="works-title" tabindex="-1">{{ resultTitle }}</h2>
           </div>
           <div v-if="isFilteringWorks" class="works-filter-state">
             <span v-if="!loading" class="works-result-count">共 {{ collections.length }} 件作品</span>
             <button class="text-button" type="button" :disabled="loading" @click="clearFilters">回到近作</button>
           </div>
-          <p v-else>从现场的细节，读懂每一份心意。<br />这里收录已发布的作品与案例。</p>
+          <p v-else-if="categories.length">选择项目，浏览对应作品。</p>
         </div>
 
-        <div v-if="categories.length > 1" id="categories" class="work-filters" role="group" aria-label="作品分类">
+        <div v-if="categories.length" id="categories" class="work-filters" role="group" aria-label="作品分类">
           <button type="button" :aria-pressed="!isFilteringWorks" :disabled="loading" @click="clearFilters">
             精选作品
           </button>
@@ -534,7 +532,7 @@ function formatDate(value) {
             </div>
             <div class="work-meta">
               <div>
-                <p>{{ work.category?.name || '作品案例' }}</p>
+                <p>{{ work.category?.name || '作品集' }}</p>
                 <h3>{{ work.title }}</h3>
               </div>
               <span>{{ work.locationText || work.creators.map((creator) => creator.displayName).join('、') }}</span>
@@ -551,7 +549,7 @@ function formatDate(value) {
         <div class="section-heading">
           <div>
             <p class="section-kicker">客户评价</p>
-            <h2 id="voices-heading">相聚之后，<br />听听他们的心声。</h2>
+            <h2 id="voices-heading">她们的来信</h2>
           </div>
           <RouterLink v-if="feedback.length" class="text-link" :to="{ name: 'reviews' }">
             读更多来信
@@ -581,9 +579,9 @@ function formatDate(value) {
         <div class="brand-story-heading">
           <div class="brand-story-label">
             <img class="brand-story-mark" :src="brandMark" alt="" />
-            <p class="section-kicker">关于我们</p>
+            <p class="section-kicker">关于糖诗</p>
           </div>
-          <h2 id="story-heading">不追逐喧哗，<br />只让真情自然发生。</h2>
+          <h2 id="story-heading">从周口出发，<br />陪你探索形象、生活与成长。</h2>
         </div>
         <div class="brand-story-copy">
           <p v-if="about.summary">{{ about.summary }}</p>
@@ -601,8 +599,8 @@ function formatDate(value) {
       <BrandLogo />
       <p>重要场合 找糖诗</p>
       <nav class="site-footer-nav" aria-label="页脚导航">
-        <a href="#works">作品案例</a>
-        <a href="#story">关于我们</a>
+        <a href="#works">作品集</a>
+        <a href="#story">关于糖诗</a>
         <RouterLink :to="{ name: 'reviews' }">客户评价</RouterLink>
         <RouterLink :to="{ name: 'customer-feedback' }">客户中心</RouterLink>
       </nav>
@@ -617,68 +615,207 @@ function formatDate(value) {
 </template>
 
 <style scoped>
-.inquiry-source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 24px;
-  padding: 16px;
-  border: 1px solid rgb(255 255 255 / 20%);
-  border-radius: 8px;
-  background: rgb(255 255 255 / 6%);
+.home-page {
+  --paper: #fff;
+  --white: #fff;
+  --paper-deep: #f5f5f4;
+  --ink: #191919;
+  --ink-soft: #515151;
+  --muted: #676767;
+  --line: #dedede;
+  --pine: #242424;
+  --pine-deep: #171717;
+  --cinnabar: #303030;
+  background: var(--paper);
+  color: var(--ink);
 }
 
-.inquiry-source-content {
+.site-header {
+  background: var(--paper);
+}
+
+.header-actions .icon-button {
+  border: none;
+}
+
+.hero-section {
   display: grid;
-  flex: 1 1 220px;
-  gap: 7px;
+  grid-template-columns: 1fr min(43vw, 68svh) 1fr;
+  align-items: center;
+  min-height: max(550px, calc(100svh - 78px));
+  padding: 5svh 5vw;
+  gap: 4vw;
+  border-bottom: 1px solid var(--line);
+}
+
+.hero-media {
+  position: relative;
+  grid-area: 1 / 2;
+  height: clamp(440px, 76svh, 60vw);
+  overflow: hidden;
+  filter: grayscale(1);
+  background: var(--paper-deep);
+}
+
+.gallery-intro {
+  grid-area: 1 / 1;
+  font-size: 14px;
+  letter-spacing: .16em;
+}
+
+.gallery-label, .section-kicker {
+  font: 12px/1.6 Georgia, serif;
+  text-transform: uppercase;
+  letter-spacing: .2em;
+  margin: 0 0 22px;
+}
+
+.gallery-intro h1 {
+  font: 400 clamp(30px, 3.45vw, 74px)/1.38 var(--serif);
+  margin: 0 0 18px;
+  letter-spacing: .06em;
+}
+
+.gallery-link, .hero-caption span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gallery-link {
+  margin-top: 38px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid;
+  font-size: 13px;
+}
+
+.gallery-note {
   min-width: 0;
-  font-size: 13px;
-  line-height: 1.6;
   overflow-wrap: anywhere;
-}
-
-.inquiry-source-label {
-  opacity: .75;
-}
-
-.inquiry-source-content strong {
-  font-size: 16px;
-}
-
-.inquiry-source-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-
-.inquiry-source-actions button {
-  min-height: 44px;
-  padding: 4px 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
   font-size: 13px;
+  line-height: 1.8;
+  letter-spacing: .06em;
+}
+
+.gallery-note .gallery-label {
+  margin-bottom: 12px;
+}
+
+.hero-caption span:first-child {
+  font: 400 20px/1.6 var(--serif);
+}
+
+.hero-caption:hover span:first-child {
   text-decoration: underline;
-  text-underline-offset: 4px;
+  text-underline-offset: 5px;
+}
+
+.hero-caption span:last-child, .gallery-season {
+  display: block;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hero-controls {
+  margin: 26px 0 0 -12px;
+  display: flex;
+}
+
+.hero-controls button {
+  background: transparent;
+  border: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
   cursor: pointer;
 }
 
-.inquiry-source-actions button:disabled {
-  opacity: .5;
-  cursor: wait;
+.hero-controls button:hover {
+  background: var(--paper-deep);
 }
 
-.inquiry-source-actions button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 4px;
+.work-filters {
+  gap: 4px 24px;
 }
 
-.inquiry-source-error {
-  margin: 0;
-  color: #f5c5bd;
+.work-filters button {
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  padding-inline: 0;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.work-filters button:is(:hover, [aria-pressed="true"]) {
+  color: var(--ink);
+  border-color: currentColor;
+}
+
+@media (max-width: 760px) {
+  .header-text-button { padding: 0; }
+  .header-text-button span { display: none; }
+  .brand { max-width: 100%; }
+
+  .hero-section {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    padding: 20px 6vw 40px;
+    gap: 20px;
+  }
+
+  .hero-media {
+    grid-area: auto;
+    height: min(58svh, 110vw);
+  }
+
+  .gallery-intro {
+    grid-area: 3 / 1;
+  }
+
+  .gallery-intro h1 {
+    font-size: clamp(27px, 7.5vw, 40px);
+    margin-bottom: 8px;
+  }
+
+  .gallery-intro br, .gallery-intro .gallery-label {
+    display: none;
+  }
+
+  .gallery-link {
+    margin-top: 10px;
+  }
+
+  .gallery-note {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .gallery-note > * {
+    grid-column: 1;
+  }
+
+  .gallery-note .gallery-label, .hero-controls {
+    margin: 0;
+  }
+
+  .hero-caption span:first-child {
+    font-size: 16px;
+  }
+
+  .gallery-note .hero-controls {
+    grid-area: 1 / 2 / 4 / 3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide {
+    transition: none;
+  }
 }
 </style>

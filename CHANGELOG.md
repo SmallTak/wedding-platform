@@ -5,6 +5,8 @@
 
 ## 2026-12-17
 
+- 官网首页采用 B 版黑白画廊布局，调整项目筛选和移动导航。wedding-web 执行 npm run build、git diff --check 通过。Playwright 模拟接口验证 320、390、800、1440px 轮播和分类筛选，检查空轮播回退。未部署。
+
 - 后台主题与交互调整。wedding-console 执行 npm run build 和 git diff --check 通过。Playwright 模拟接口在 320、390、820、1101、1440px 检查九个页面的搜索和布局，验证作品集、审核、评价的回车查询、清空后焦点、跨月筛选、商品抽屉和更多菜单。未部署。
 
 - 统一小程序页面背景、导航、文字、按钮和卡片颜色。wedding-miniapp 执行 npm test（18 项）、npm run build、npm run build:h5 通过。H5 390×844 对比四栏及商品和作品详情，核对微信构建的全局样式。未上传或部署。
