@@ -433,15 +433,16 @@ function formatDate(value) {
             }"
           ></div>
         </div>
-        <div class="gallery-intro">
-          <p class="gallery-label">Tangshi · Est. 2015</p>
+        <div class="cover-intro">
+          <div class="masthead" aria-hidden="true">Tangshi</div>
+          <p class="gallery-label">Sugar Aesthetics &nbsp; / &nbsp; Est. 2015</p>
           <h1>重要场合，<br />找糖诗。</h1>
           <p>糖诗一站式变美空间</p>
           <a class="gallery-link" href="#works">探索项目 <ArrowDown :size="16" /></a>
         </div>
 
         <div class="gallery-note">
-          <p class="gallery-label">Fig. {{ String(currentWorkIndex + 1).padStart(2, '0') }}</p>
+          <p class="gallery-label">No. {{ String(currentWorkIndex + 1).padStart(2, '0') }}</p>
           <RouterLink
             v-if="activeSlide"
             class="hero-caption"
@@ -616,16 +617,16 @@ function formatDate(value) {
 
 <style scoped>
 .home-page {
-  --paper: #fff;
+  --paper: #fffbf8;
   --white: #fff;
-  --paper-deep: #f5f5f4;
-  --ink: #191919;
-  --ink-soft: #515151;
-  --muted: #676767;
-  --line: #dedede;
-  --pine: #242424;
-  --pine-deep: #171717;
-  --cinnabar: #303030;
+  --paper-deep: #fce8e5;
+  --ink: #422029;
+  --ink-soft: #65454b;
+  --muted: #79585b;
+  --line: #e7cecb;
+  --pine: #91213e;
+  --pine-deep: #66152c;
+  --cinnabar: #921b3a;
   background: var(--paper);
   color: var(--ink);
 }
@@ -640,40 +641,60 @@ function formatDate(value) {
 
 .hero-section {
   display: grid;
-  grid-template-columns: 1fr min(43vw, 68svh) 1fr;
-  align-items: center;
-  min-height: max(550px, calc(100svh - 78px));
-  padding: 5svh 5vw;
-  gap: 4vw;
-  border-bottom: 1px solid var(--line);
+  grid-template-columns: 46% 54%;
+  grid-template-rows: 1fr auto;
+  min-height: clamp(620px, calc(100svh - 78px), 75vw);
+  color: var(--pine-deep);
+  background: var(--paper-deep);
 }
 
 .hero-media {
   position: relative;
-  grid-area: 1 / 2;
-  height: clamp(440px, 76svh, 60vw);
+  grid-area: 1 / 2 / 3 / 3;
   overflow: hidden;
-  filter: grayscale(1);
-  background: var(--paper-deep);
 }
 
-.gallery-intro {
-  grid-area: 1 / 1;
-  font-size: 14px;
-  letter-spacing: .16em;
+.cover-intro {
+  align-self: center;
+  padding: min(4vw, 4svh) 0 min(3vw, 3svh) 6vw;
+  font-size: 15px;
+  letter-spacing: .18em;
+}
+
+.masthead {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  color: var(--cinnabar);
+  font: italic min(16vw, 28svh)/.98 "Times New Roman", serif;
+  font-synthesis: style;
+  letter-spacing: -.075em;
+  margin-left: -.06em;
 }
 
 .gallery-label, .section-kicker {
   font: 12px/1.6 Georgia, serif;
   text-transform: uppercase;
   letter-spacing: .2em;
-  margin: 0 0 22px;
+  margin: 0;
 }
 
-.gallery-intro h1 {
-  font: 400 clamp(30px, 3.45vw, 74px)/1.38 var(--serif);
-  margin: 0 0 18px;
-  letter-spacing: .06em;
+.cover-intro .gallery-label {
+  margin-top: 1.4vw;
+}
+
+.cover-intro h1 {
+  font: 400 clamp(35px, 3.8vw, 84px)/1.34 var(--serif);
+  margin: clamp(26px, 5svh, 76px) 0 12px;
+  letter-spacing: .07em;
+}
+
+.section-heading h2, .brand-story-heading h2 {
+  color: var(--pine-deep);
+}
+
+.section-kicker {
+  margin-bottom: 14px;
 }
 
 .gallery-link, .hero-caption span:first-child {
@@ -683,26 +704,36 @@ function formatDate(value) {
 }
 
 .gallery-link {
-  margin-top: 38px;
-  padding-bottom: 9px;
-  border-bottom: 1px solid;
-  font-size: 13px;
+  margin-top: 20px;
+  padding: 14px 24px;
+  background: var(--cinnabar);
+  color: white;
+  font-size: 14px;
+}
+
+.gallery-link:hover {
+  background: var(--pine-deep);
 }
 
 .gallery-note {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  margin: 0 4vw 0 6vw;
+  padding: 20px 0;
+  border-top: 1px solid #dcb9b7;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   font-size: 13px;
   line-height: 1.8;
   letter-spacing: .06em;
+  overflow-wrap: anywhere;
 }
 
-.gallery-note .gallery-label {
-  margin-bottom: 12px;
+.gallery-note > * {
+  grid-column: 1;
 }
 
 .hero-caption span:first-child {
-  font: 400 20px/1.6 var(--serif);
+  font: 400 18px/1.5 var(--serif);
 }
 
 .hero-caption:hover span:first-child {
@@ -718,7 +749,7 @@ function formatDate(value) {
 }
 
 .hero-controls {
-  margin: 26px 0 0 -12px;
+  grid-area: 1 / 2 / 4 / 3;
   display: flex;
 }
 
@@ -733,7 +764,7 @@ function formatDate(value) {
 }
 
 .hero-controls button:hover {
-  background: var(--paper-deep);
+  background: var(--paper);
 }
 
 .work-filters {
@@ -760,56 +791,52 @@ function formatDate(value) {
   .brand { max-width: 100%; }
 
   .hero-section {
-    grid-template-columns: 1fr;
+    grid-template-columns: 100%;
+    grid-template-rows: auto;
     min-height: auto;
-    padding: 20px 6vw 40px;
-    gap: 20px;
   }
 
   .hero-media {
-    grid-area: auto;
-    height: min(58svh, 110vw);
+    grid-area: 1 / 1;
+    height: min(108vw, 49svh);
   }
 
-  .gallery-intro {
-    grid-area: 3 / 1;
+  .cover-intro {
+    padding: 0 6vw 24px;
+    font-size: 14px;
   }
 
-  .gallery-intro h1 {
-    font-size: clamp(27px, 7.5vw, 40px);
-    margin-bottom: 8px;
+  .masthead {
+    margin-top: 16px;
+    font-size: 24vw;
   }
 
-  .gallery-intro br, .gallery-intro .gallery-label {
+  .cover-intro .gallery-label {
+    margin-top: 12px;
+    font-size: 10px;
+  }
+
+  .cover-intro h1 {
+    font-size: clamp(26px, 7.3vw, 40px);
+    margin: 22px 0 8px;
+  }
+
+  .cover-intro br {
     display: none;
   }
 
   .gallery-link {
-    margin-top: 10px;
+    margin-top: 8px;
+    padding: 12px 18px;
   }
 
   .gallery-note {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .gallery-note > * {
-    grid-column: 1;
-  }
-
-  .gallery-note .gallery-label, .hero-controls {
-    margin: 0;
+    margin-inline: 6vw;
+    padding: 16px 0;
   }
 
   .hero-caption span:first-child {
     font-size: 16px;
-  }
-
-  .gallery-note .hero-controls {
-    grid-area: 1 / 2 / 4 / 3;
   }
 }
 

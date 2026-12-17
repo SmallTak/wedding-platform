@@ -5,6 +5,10 @@
 
 ## 2026-12-17
 
+- 官网首页改为 A 版时尚杂志风，移除灰度滤镜，更新默认封面。wedding-web 执行 npm run build 和 git diff --check 通过。Playwright 模拟接口检查 320、390、800、1101、1440px 原色轮播、长标题和项目筛选，验证空轮播回退。未部署。
+
+- 工作台登录页改为黑白画廊布局，修正窄屏输入框溢出。wedding-console 执行 npm run build、git diff --check 通过，Playwright 检查 320、390、761、1440px 布局、密码显隐、回车提交与模拟 401 提示。未部署。
+
 - 官网首页采用 B 版黑白画廊布局，调整项目筛选和移动导航。wedding-web 执行 npm run build、git diff --check 通过。Playwright 模拟接口验证 320、390、800、1440px 轮播和分类筛选，检查空轮播回退。未部署。
 
 - 后台主题与交互调整。wedding-console 执行 npm run build 和 git diff --check 通过。Playwright 模拟接口在 320、390、820、1101、1440px 检查九个页面的搜索和布局，验证作品集、审核、评价的回车查询、清空后焦点、跨月筛选、商品抽屉和更多菜单。未部署。

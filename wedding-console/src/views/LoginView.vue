@@ -11,10 +11,9 @@ import {
 } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
 import BrandLogo from '../components/BrandLogo.vue'
-import localLoginImage from '../assets/login-wedding-opt.jpg'
+import loginImage from '../assets/login-gallery.jpg'
 
 const auth = useAuthStore()
-const loginImage = localLoginImage
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
@@ -58,23 +57,17 @@ async function submit() {
 
 <template>
   <main class="login-page">
-    <section
-      class="login-visual"
-      :style="{ backgroundImage: `url(${loginImage})` }"
-      aria-label="糖诗美学"
-    >
-      <div class="login-visual-brand">
-        <BrandLogo light />
-      </div>
-      <div class="login-visual-caption">
-        <span>运营工作台</span>
-        <strong>作品、评价和糖诗甄选，都在这里打理。</strong>
-      </div>
-    </section>
+    <figure class="login-visual">
+      <img :src="loginImage" alt="" />
+      <figcaption>
+        <span>TANGSHI · EST. 2015</span>
+        <span>重要场合，找糖诗。</span>
+      </figcaption>
+    </figure>
     <section class="login-panel" aria-labelledby="login-title">
       <div class="login-panel-brand"><BrandLogo /></div>
       <div class="login-heading">
-        <p>运营工作台</p>
+        <p>Studio access</p>
         <h1 id="login-title">登录工作台</h1>
       </div>
       <form class="login-form" @submit.prevent="submit">

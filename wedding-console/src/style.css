@@ -1379,80 +1379,82 @@ textarea {
 }
 
 .login-page {
+  --accent: #222;
+  --ink: #191919;
+  --muted: #606060;
+  --line: #c9c9c9;
+  --soft: #f5f5f5;
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(430px, 0.65fr);
-  background: var(--rail);
+  grid-template-columns: minmax(0, 560px) minmax(320px, 370px);
+  justify-content: center;
+  align-items: center;
+  gap: clamp(60px, 10vw, 180px);
+  padding: 6vh 7vw;
+  background: #fff;
 }
 
 .login-visual {
-  position: relative;
-  min-width: 0;
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: 38px clamp(32px, 5vw, 72px) 46px;
+  margin: 0;
+  width: 100%;
+  max-width: 64svh;
+  justify-self: end;
+}
+
+.login-visual img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 20%;
+  filter: grayscale(1);
+}
+
+.login-visual figcaption {
   display: flex;
   justify-content: space-between;
-  flex-direction: column;
-  overflow: hidden;
-  background-color: var(--rail);
-  background-position: center 44%;
-  background-size: cover;
-  color: #fff;
-}
-
-.login-visual::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(24 22 20 / 36%), rgb(24 22 20 / 12%) 45%, rgb(24 22 20 / 55%));
-}
-
-.login-visual-brand,
-.login-visual-caption {
-  position: relative;
-  z-index: 1;
-}
-
-.login-visual .brand-wordmark { width: 210px; }
-
-.login-panel-brand .brand-wordmark { width: 184px; }
-
-.login-visual-brand .tangshi-logo-img { height: 54px; }
-
-.login-panel-brand .tangshi-logo-img { height: 48px; }
-
-.login-visual-caption {
-  max-width: 540px;
-  display: grid;
-  gap: 10px;
-}
-
-.login-visual-caption span {
-  font-size: 12px;
-}
-
-.login-visual-caption strong {
-  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
-  font-size: 29px;
-  line-height: 1.5;
-  font-weight: 600;
+  margin-top: 16px;
+  font: 12px/1.6 Georgia, "Songti SC", serif;
+  letter-spacing: .12em;
 }
 
 .login-panel {
-  width: min(100%, 520px);
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: clamp(40px, 6vw, 84px);
-  display: flex;
-  justify-content: center;
-  flex-direction: column;
-  background: var(--surface);
+  width: 100%;
+  max-width: 370px;
+  margin: auto;
 }
 
 .login-panel-brand {
-  align-self: flex-start;
+  margin-bottom: clamp(40px, 7vh, 80px);
+  filter: grayscale(1);
+}
+
+.login-panel .login-heading p {
+  font: 11px/1.6 Georgia, serif;
+  color: var(--muted);
+  letter-spacing: .22em;
+}
+
+.login-panel .login-heading h1 {
+  font: 400 32px/1.5 "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  letter-spacing: .1em;
+}
+
+.login-form .input-with-icon {
+  padding-inline: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.login-form .input-with-icon:focus-within {
+  box-shadow: 0 1px var(--ink);
+}
+
+.login-form .password-toggle {
+  width: 44px;
+  height: 44px;
+  margin-right: 0;
 }
 
 .login-heading,
@@ -1477,6 +1479,7 @@ textarea {
 }
 
 .login-form {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 10px;
 }
@@ -1535,6 +1538,11 @@ textarea {
 }
 
 .login-form .primary-command {
+  min-height: 48px;
+  border-radius: 2px;
+  letter-spacing: .15em;
+  background: var(--ink);
+  color: #fff;
   width: 100%;
   margin-top: 20px;
 }
@@ -2093,22 +2101,12 @@ textarea {
   }
 
   .login-page {
-    display: block;
-    background: var(--canvas);
+    grid-template-columns: minmax(0, 1fr);
+    padding: 36px 7vw;
   }
 
   .login-visual {
     display: none;
-  }
-
-  .login-panel {
-    width: 100%;
-    max-width: none;
-    padding: 28px 24px;
-  }
-
-  .login-heading {
-    margin: 42px 0 24px;
   }
 
   .setup-content {
