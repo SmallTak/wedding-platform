@@ -20,4 +20,24 @@ input{min-height:46px}textarea{min-height:120px;line-height:1.7}
 .notice>button{margin-top:12px}.notice>.muted{margin-top:12px}
 .primary[disabled],.secondary[disabled]{opacity:1;background:#E4DDCE;color:#A39A8C}
 .form-disabled input,.form-disabled textarea{background:#eeede6;color:#626b5d}
+
+/* 首页项目进入的作品列表和详情共用首页色板。 */
+.portfolio {
+  --paper:#fafaf8;
+  --card-surface:#fff;
+  --ink:#252525;
+  --subtle:#66645f;
+  --accent:#76654e;
+  --surface:#f2f1ed;
+  --rule:#eae9e6;
+  --photo-label:rgba(37,37,37,.84);
+  min-height:100vh;
+  background:var(--paper);
+  color:var(--ink);
+}
+.portfolio .eyebrow,.portfolio .link { color:var(--accent); }
+.portfolio .muted,.portfolio .empty { color:var(--subtle); }
+.portfolio .chip,.portfolio .secondary { background:var(--surface); color:var(--ink); }
+.portfolio .chip.active { background:var(--ink); color:var(--paper); }
+.portfolio .gallery-image { background:var(--rule); }
 </style>

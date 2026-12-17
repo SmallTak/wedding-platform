@@ -99,7 +99,7 @@ onShow(() => refreshFavorites().catch(() => {}))
 onReachBottom(() => { if (page.value < pages.value) load() })
 onShareAppMessage(() => ({ title: '糖诗美学｜糖诗妆造', path: '/pages/works/index' }))
 </script>
-<template><view class="page"><text class="eyebrow">TANGSHI LOOKS</text><text class="title">{{ resultTitle }}</text><text class="muted">糖诗妆造，看我们的作品。</text>
+<template><view class="portfolio"><view class="page"><text class="eyebrow">TANGSHI LOOKS</text><text class="title">{{ resultTitle }}</text><text class="muted">糖诗妆造，看我们的作品。</text>
   <view v-if="selections.filter" class="row spread"><text class="muted">已按服务筛选案例</text><button class="link" @tap="clear">查看全部分类</button></view>
   <view class="search-field">
     <input v-model="keyword" class="search-input" placeholder="搜索妆造" aria-label="搜索妆造" confirm-type="search" @confirm="confirmSearch"/>
@@ -111,13 +111,13 @@ onShareAppMessage(() => ({ title: '糖诗美学｜糖诗妆造', path: '/pages/w
   <view v-if="error" class="empty">{{ error }}<button class="secondary" @tap="retry">重试</button></view>
   <view v-else-if="loading" class="empty">正在加载作品…</view><view v-else-if="!works.length" class="empty">{{ appliedKeyword ? '没有找到相关作品，试试其他关键词。' : (selected || selections.filter) ? '这类作品正在整理' : '暂时没有符合条件的作品' }}<button v-if="appliedKeyword" class="secondary" @tap="clearSearch">清除搜索条件</button></view>
   <button v-else-if="page < pages" class="secondary" @tap="load()">加载更多作品</button>
-</view></template>
+</view></view></template>
 <style scoped>
-.search-field{display:flex;align-items:stretch;min-height:48px;margin:24rpx 0;border:1px solid #dcded2;border-radius:8px;background:#fffef9;overflow:hidden}
-.search-field:focus-within{border-color:#637e6e}
-.search-input{flex:1;width:0;min-width:0;height:48px;padding:0 12px;border:0;border-radius:0;background:transparent}
-.search-clear{display:flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;padding:0;min-height:48px;border-radius:0;background:transparent;color:#817d70;font-size:22px;font-weight:400}
-.search-submit{display:flex;align-items:center;justify-content:center;flex:0 0 64px;width:64px;padding:0 10px;min-height:48px;border-radius:0 8px 8px 0;background:#26221E;color:#FAF7F2;font-size:14px;white-space:nowrap}
+.search-field{display:flex;align-items:stretch;min-height:48px;margin:24rpx 0;border:1px solid #d9d8d4;border-radius:8px;background:#fff;overflow:hidden}
+.search-field:focus-within{border-color:var(--accent)}
+.search-input{flex:1;width:0;min-width:0;height:48px;padding:0 12px;border:0;border-radius:0;background:transparent;color:var(--ink)}
+.search-clear{display:flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;padding:0;min-height:48px;border-radius:0;background:transparent;color:var(--subtle);font-size:22px;font-weight:400}
+.search-submit{display:flex;align-items:center;justify-content:center;flex:0 0 64px;width:64px;padding:0 10px;min-height:48px;border-radius:0 8px 8px 0;background:var(--ink);color:var(--paper);font-size:14px;white-space:nowrap}
 .chips{margin-top:0}
-.search-submit[disabled]{opacity:1;background:#dfe5dc;color:#58644f}
+.search-submit[disabled]{opacity:1;background:var(--rule);color:var(--subtle)}
 </style>

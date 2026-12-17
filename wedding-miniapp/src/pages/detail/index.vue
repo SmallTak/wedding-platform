@@ -49,7 +49,7 @@ onLoad(options => { id = options.id; load() })
 onShow(() => refreshFavorites().catch(() => {}))
 onShareAppMessage(() => ({ title: detail.value?.collection.title || '糖诗美学作品集', path: `/pages/detail/index?id=${id}`, imageUrl: media(detail.value?.collection.coverPreviewUrl) }))
 </script>
-<template><view class="page"><view v-if="error" class="empty">{{ error }}<button class="secondary" @tap="load">重新加载</button></view><view v-else-if="loading" class="empty">正在展开这份故事…</view>
+<template><view class="portfolio"><view class="page"><view v-if="error" class="empty">{{ error }}<button class="secondary" @tap="load">重新加载</button></view><view v-else-if="loading" class="empty">正在展开这份故事…</view>
   <template v-if="detail"><text class="eyebrow">{{ detail.collection.category?.name || 'SELECTED STORY' }}</text><text class="title">{{ detail.collection.title }}</text><text class="muted">{{ detail.collection.locationText }} {{ detail.collection.eventDate }}</text><text class="terms section">{{ detail.collection.description }}</text>
     <text v-if="detail.collection.creators?.length" class="muted">作者：{{ detail.collection.creators.map(c => c.displayName).join(' / ') }}</text>
     <template v-if="comparePairs.length">
@@ -70,9 +70,9 @@ onShareAppMessage(() => ({ title: detail.value?.collection.title || '糖诗美�
       <button class="link" open-type="share">分享这份作品</button>
     </view>
   </template>
-</view></template>
+</view></view></template>
 
 <style scoped>
-.detail-utility{display:flex;justify-content:flex-end;gap:12px;margin-top:12px}.detail-utility button{min-height:44px;padding:8px 4px;font-size:14px;line-height:1.5}.detail-actions{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding-bottom:env(safe-area-inset-bottom)}.detail-actions button{width:100%;min-height:44px;margin:0}.compare-heading{display:block;margin:24rpx 0 12rpx;font-size:30rpx;font-weight:600;color:#1c211d}.compare-block{margin-bottom:20rpx}
-.feedback-section{margin-top:32rpx}.feedback-item{padding:20rpx 0;border-top:1px solid #e4e1d6}.feedback-head{display:flex;align-items:center;gap:16rpx}.feedback-stars{color:#b8862f;font-size:26rpx;letter-spacing:2rpx}.feedback-name{color:#817d70;font-size:24rpx}.feedback-content{display:block;margin-top:10rpx;color:#302f29;font-size:28rpx;line-height:1.7}.feedback-reply{margin-top:14rpx;padding:16rpx 20rpx;background:#f3f1e8;border-radius:12rpx}.feedback-reply-label{display:block;color:#8A7A52;font-size:22rpx;font-weight:600}.feedback-reply-content{display:block;margin-top:6rpx;color:#5d5a52;font-size:26rpx;line-height:1.6}
+.detail-utility{display:flex;justify-content:flex-end;gap:12px;margin-top:12px}.detail-utility button{min-height:44px;padding:8px 4px;font-size:14px;line-height:1.5}.detail-actions{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding-bottom:env(safe-area-inset-bottom)}.detail-actions button{width:100%;min-height:44px;margin:0}.compare-heading{display:block;margin:24rpx 0 12rpx;font-size:30rpx;font-weight:600;color:var(--ink)}.compare-block{margin-bottom:20rpx}
+.feedback-section{margin-top:32rpx}.feedback-item{padding:20rpx 0;border-top:1px solid var(--rule)}.feedback-head{display:flex;align-items:center;gap:16rpx}.feedback-stars{color:var(--accent);font-size:26rpx;letter-spacing:2rpx}.feedback-name{color:var(--subtle);font-size:24rpx}.feedback-content{display:block;margin-top:10rpx;color:var(--ink);font-size:28rpx;line-height:1.7}.feedback-reply{margin-top:14rpx;padding:16rpx 20rpx;background:var(--surface);border-radius:12rpx}.feedback-reply-label{display:block;color:var(--accent);font-size:22rpx;font-weight:600}.feedback-reply-content{display:block;margin-top:6rpx;color:var(--subtle);font-size:26rpx;line-height:1.6}
 </style>

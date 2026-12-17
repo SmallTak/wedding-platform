@@ -145,14 +145,14 @@ onUnmounted(stopWiggle)
 </template>
 
 <style scoped>
-.compare-slider{position:relative;width:100%;aspect-ratio:4/5;overflow:hidden;border-radius:16rpx;background:#e8e3d7}
+.compare-slider{position:relative;width:100%;aspect-ratio:4/5;overflow:hidden;border-radius:16rpx;background:var(--rule)}
 .compare-img{position:absolute;left:0;top:0;width:100%;height:100%}
 .compare-before-layer{position:absolute;left:0;top:0;bottom:0;overflow:hidden}
 .compare-before-img{position:absolute;left:0;top:0;height:100%}
-.compare-tag{position:absolute;top:20rpx;z-index:3;padding:6rpx 18rpx;border-radius:999rpx;background:rgba(28,33,29,.55);color:#fffdf8;font-size:22rpx;pointer-events:none}
+.compare-tag{position:absolute;top:20rpx;z-index:3;padding:6rpx 18rpx;border-radius:999rpx;background:var(--photo-label);color:var(--paper);font-size:22rpx;pointer-events:none}
 .compare-tag-before{left:20rpx}
 .compare-tag-after{right:20rpx}
-.compare-handle{position:absolute;top:0;bottom:0;width:4rpx;margin-left:-2rpx;background:rgba(255,253,248,.95);z-index:4;pointer-events:none}
-.compare-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:76rpx;height:76rpx;border-radius:50%;background:#fffdf8;color:#254b39;display:flex;align-items:center;justify-content:center;font-size:28rpx;box-shadow:0 4rpx 16rpx rgba(28,33,29,.25)}
-.compare-line{position:absolute;left:50%;bottom:28rpx;transform:translateX(-50%);z-index:6;max-width:78%;padding:12rpx 22rpx;border-radius:999rpx;background:rgba(251,246,233,.92);color:#2E4A3E;font-size:24rpx;letter-spacing:2rpx;text-align:center;line-height:1.6;pointer-events:none}
+.compare-handle{position:absolute;top:0;bottom:0;width:4rpx;margin-left:-2rpx;background:rgba(250,250,248,.95);z-index:4;pointer-events:none}
+.compare-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:76rpx;height:76rpx;border-radius:50%;background:var(--paper);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:28rpx;box-shadow:0 4rpx 16rpx rgba(37,37,37,.25)}
+.compare-line{position:absolute;left:50%;bottom:28rpx;transform:translateX(-50%);z-index:6;max-width:78%;padding:12rpx 22rpx;border-radius:999rpx;background:rgba(250,250,248,.92);color:var(--ink);font-size:24rpx;letter-spacing:2rpx;text-align:center;line-height:1.6;pointer-events:none}
 </style>
