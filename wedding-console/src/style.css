@@ -2,7 +2,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 20px;
 }
 
 .homepage-skeleton {
@@ -1834,6 +1833,8 @@ textarea {
 
 .table-search input {
   height: 100%;
+  padding: 0;
+  line-height: 1.5;
   font-size: 14px;
   min-width: 0;
   flex: 1;
@@ -3781,7 +3782,17 @@ textarea {
 
 .homepage-carousel-panel {
   display: grid;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.homepage-carousel-panel .homepage-inline-help {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.homepage-carousel-panel .homepage-toolbar {
+  margin-bottom: 0;
+  padding-bottom: 0;
 }
 
 .homepage-guidance {
@@ -3971,12 +3982,14 @@ textarea {
 }
 
 .carousel-selection-copy strong {
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .carousel-selection-copy span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .carousel-selection-copy .carousel-description {
@@ -6146,8 +6159,14 @@ html body .el-radio-button__original-radio:checked + .el-radio-button__inner {
 /* 全局页头统一：只保留布局层一处标题，日期同行，工具栏同高同间距 */
 .console-header {
   min-height: 60px;
-  padding: 10px clamp(20px, 3vw, 40px);
+  padding: 10px max(clamp(20px, 3vw, 40px), calc((100% - 1440px) / 2 + 40px));
   background: var(--canvas);
+}
+@media (max-width: 1320px) {
+  .console-header, .dashboard-content { padding-inline: 20px; }
+}
+@media (max-width: 480px) {
+  .console-header, .dashboard-content { padding-inline: 14px; }
 }
 .console-title {
   display: flex;

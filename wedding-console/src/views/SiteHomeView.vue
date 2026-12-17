@@ -758,13 +758,16 @@ function carouselActions(item) {
 <style scoped>
 .channel-switch {
   display: inline-flex;
+  justify-self: start;
   padding: 4px;
   gap: 4px;
   background: var(--soft);
   border-radius: 6px;
 }
 .channel-switch button {
-  padding: 10px 20px;
+  font-size: 14px;
+  line-height: 20px;
+  padding: 10px 18px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -774,5 +777,11 @@ function carouselActions(item) {
 .channel-switch button[aria-pressed="true"] {
   background: var(--ink);
   color: white;
+}
+@media (max-width: 760px) {
+  .channel-switch { display: grid; grid-template-columns: 1fr 1fr; justify-self: stretch; }
+  .channel-switch button { padding-inline: 4px; min-height: 44px; }
+  .homepage-toolbar { align-items: stretch; }
+  .homepage-panel-title { justify-content: space-between; }
 }
 </style>

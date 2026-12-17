@@ -67,12 +67,13 @@ onLoad(() => { if (!loaded.value) load() })
   </view>
 </template>
 <style scoped>
-.category-bar { margin: 24rpx -36rpx 4rpx; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-.category-track { display: flex; gap: 8rpx; padding: 0 28rpx; white-space: nowrap; }
-.category-item { display: inline-block; padding: 20rpx 16rpx; font-size: 14px; color: var(--subtle); border-bottom: 3rpx solid transparent; }
+.category-bar { width: calc(100% + 72rpx); margin: 16px -36rpx 4px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.category-track { display: inline-flex; gap: 22px; padding: 0 36rpx; white-space: nowrap; }
+.category-item { flex: none; white-space: nowrap; overflow-wrap: normal; line-height: 22px; padding: 11px 0; font-size: 14px; color: var(--subtle); border-bottom: 3rpx solid transparent; }
 .category-item.active { color: var(--ink); border-bottom-color: var(--ink); }
-.product-card { padding-bottom: 24rpx; }
-.product-image { width: 100%; height: 420rpx; border-radius: 12rpx; margin-bottom: 16rpx; background: var(--rule); }
+.product-card { margin-top: 16px; padding: 14px; }
+.product-card .subtitle { line-height: 1.5; margin-bottom: 6px; }
+.product-image { display: block; width: 100%; height: 420rpx; border-radius: 12rpx; margin-bottom: 16rpx; background: var(--rule); }
 .product-intro { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .product-meta { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 12rpx; color: var(--subtle); font-size: 14px; }
 .variant-count { color: var(--accent); }

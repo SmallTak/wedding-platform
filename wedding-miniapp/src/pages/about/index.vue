@@ -31,16 +31,16 @@ const history = [
 </template>
 <style scoped>
 .about { background:var(--paper); }
-.letter { padding:36px 6.4%; background:linear-gradient(135deg,var(--surface),var(--paper)); }
+.letter { padding:28px 6.4%; background:linear-gradient(135deg,var(--surface),var(--paper)); }
 .tagline { color:var(--accent); font-size:14px; letter-spacing:0; }
-.letter .intro { margin-top:28px; font-weight:500; }
-.paragraph { margin-top:14px; }
-.heading { text-align:center; margin:24px 0 28px; font-size:22px; }
-.heading .eyebrow { margin-top:6px; }
-.timeline { margin:0 6.4% 36px 8%; border-left:1px solid var(--gold); }
-.event { position:relative; padding:0 0 26px 20px; }
+.letter .intro { margin-top:24px; font-weight:500; }
+.paragraph { margin-top:12px; }
+.heading { text-align:center; margin:24px 0; font-size:22px; }
+.heading .eyebrow { margin:6px 0 0; }
+.timeline { margin:0 6.4% 32px; border-left:1px solid var(--gold); }
+.event { position:relative; padding:0 0 24px 16px; }
 .event:last-child { padding-bottom:0; }
-.event::before { content:""; position:absolute; left:-5px; top:10px; width:9px; height:9px; border-radius:50%; background:var(--gold); }
+.event::before { content:""; position:absolute; left:-5px; top:11px; width:9px; height:9px; border-radius:50%; background:var(--gold); }
 .year { font:22px/1.35 Georgia,serif; margin-bottom:6px; color:var(--accent); }
 .note { background:var(--surface); padding:32px 6.4% calc(32px + env(safe-area-inset-bottom)); }
 </style>

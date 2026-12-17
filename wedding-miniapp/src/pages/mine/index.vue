@@ -252,7 +252,7 @@ onShow(refresh)
 </template>
 
 <style scoped>
-.profile { display: flex; align-items: center; gap: 32rpx; padding: 20rpx 4rpx 12rpx; }
+.profile { display: flex; align-items: center; gap: 32rpx; padding: 20rpx 0 12rpx; }
 .avatar-wrap { position: relative; flex-shrink: 0; }
 .avatar { width: 124rpx; height: 124rpx; border-radius: 50%; overflow: hidden; background: var(--ink); color: var(--paper); display: flex; align-items: center; justify-content: center; font-family: "Songti SC", "STSong", "SimSun", serif; font-size: 26px; box-shadow: 0 0 0 1px var(--border); }
 .avatar image { width: 100%; height: 100%; }
@@ -262,8 +262,8 @@ onShow(refresh)
 .meta { display: block; margin-top: 10rpx; color: var(--subtle); font-size: 13px; line-height: 1.5; letter-spacing: 1rpx; }
 .login-button { margin-top: 32rpx; background: var(--ink); color: var(--paper); }
 .list { margin-top: 28rpx; background: var(--card-surface); border-radius: 18rpx; overflow: hidden; }
-.list-label { padding: 22rpx 28rpx 0; color: var(--accent); font-size: 12px; letter-spacing: 2rpx; }
-.row { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; border-bottom: 1px solid var(--rule); }
+.list-label { padding: 14px 16px 0; color: var(--accent); font-size: 12px; letter-spacing: 2rpx; }
+.row { display: flex; align-items: center; gap: 20rpx; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
 .row:last-child { border-bottom: 0; }
 .row-copy { flex: 1; min-width: 0; }
 .row-title { display: block; font-size: 16px; line-height: 1.45; color: var(--ink); }

@@ -593,7 +593,7 @@ function formatDate(value) {
             <img class="brand-story-mark" :src="brandMark" alt="" />
             <p class="section-kicker">关于糖诗</p>
           </div>
-          <h2 id="story-heading">从周口出发，<br />陪你探索形象、生活与成长。</h2>
+          <h2 id="story-heading">从周口出发，<br />陪你探索形象、<wbr />生活与成长。</h2>
         </div>
         <div class="brand-story-copy">
           <p v-if="about.summary">{{ about.summary }}</p>
@@ -870,8 +870,17 @@ function formatDate(value) {
 }
 
 .section-kicker {
-  letter-spacing: .2em;
+  letter-spacing: .15em;
+  font-size: 12px;
 }
+.section-heading h2, .brand-story-heading h2 {
+  margin-top: 8px;
+  line-height: 1.35;
+}
+.brand-story-copy p { white-space: pre-line; overflow-wrap: anywhere; }
+.work-meta > div { min-width: 0; }
+.work-meta p, .work-meta span { font-size: 12px; overflow-wrap: anywhere; }
+.work-meta h3 { margin-top: 5px; }
 
 @media (min-width: 761px) and (min-aspect-ratio: 1/1) {
   [data-portrait] img {
@@ -927,6 +936,26 @@ function formatDate(value) {
 }
 
 @media (max-width: 760px) {
+  .home-page { --mobile-gutter: clamp(16px, 5vw, 28px); }
+  .home-page :is(.content-section, .homepage-feedback-section, .brand-story-section, .site-footer) {
+    padding-inline: var(--mobile-gutter);
+  }
+  .home-page .brand-story-section { padding-block: 36px; gap: 20px; }
+  .brand-story-heading h2 { font-size: clamp(22px, 6vw, 28px); text-wrap: balance; }
+  .home-page .section-heading { gap: 6px; margin-bottom: 14px; }
+  .section-heading > p { margin: 0; line-height: 1.6; }
+  .section-heading h2 { font-size: 30px; }
+  .home-page .work-filters {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 0 12px;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+  }
+  .work-filters button { justify-self: start; text-align: left; text-wrap: balance; line-height: 1.5; }
+  .home-page .works-filter-state { margin-left: 0; }
+  .site-footer-nav { grid-column: 1 / -1; gap: 12px 20px; }
+  .site-footer { gap: 14px; }
   .cover-intro {
     grid-template-columns: 1fr;
     justify-items: start;
@@ -954,7 +983,7 @@ function formatDate(value) {
 
   .site-header {
     height: 68px;
-    padding-inline: 5vw;
+    padding-inline: var(--mobile-gutter);
   }
 
   .brand {
@@ -985,6 +1014,7 @@ function formatDate(value) {
   border-bottom: 1px solid transparent;
   border-radius: 0;
   padding-inline: 0;
+  font-size: 14px;
   background: transparent;
   color: var(--ink-soft);
 }
@@ -994,6 +1024,9 @@ function formatDate(value) {
   border-color: currentColor;
 }
 
+@media (max-width: 360px) {
+  .work-filters button { font-size: 13px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .hero-slide {
     transition: none;

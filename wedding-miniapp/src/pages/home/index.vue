@@ -169,23 +169,23 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
-.projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 34rpx 36rpx; text-align:center; }
-.heading { font-size:42rpx; letter-spacing:7rpx; }
+.projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 6.4% 32px; text-align:center; }
+.heading { font-size:22px; line-height:1.4; letter-spacing:.12em; padding-left:.12em; }
 .english { color:var(--accent); font:11px Georgia,serif; letter-spacing:6rpx; }
 .english { display:flex; align-items:center; justify-content:center; margin:10rpx 0 35rpx; }
 .english::before,.english::after { content:""; width:66rpx; margin:0 22rpx; height:1px; background:var(--gold); }
 .grid { display:grid; grid-template-columns:repeat(2,1fr); }
-.cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:174rpx; line-height:1.45; font-size:max(14px,30rpx); letter-spacing:2rpx; }
-.cell text { margin-top:10rpx; }
+.cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(84px,174rpx,100px); padding:10px 4px; line-height:1.5; font-size:clamp(14px,30rpx,16px); letter-spacing:.04em; }
+.cell text { margin-top:6px; padding-left:.04em; }
 .cell:last-child:nth-child(odd) { grid-column:1 / -1; }
 .cell:nth-child(n+3) { border-top:1px solid var(--rule); }
 .cell:nth-child(even)::before { content:""; position:absolute; left:0; top:12%; height:76%; width:1px; background:var(--rule); }
-.cell image { width:88rpx; height:80rpx; }
+.cell image { width:44px; height:40px; }
 .pressed { background:var(--rule); }
 .story { padding:36px 6.4%; background:var(--surface); }
 .story-pressed { background:#edece7; }
-.summary { margin-bottom:24px; white-space:pre-line; text-wrap:balance; }
-.read { display:inline-block; margin-top:22px; border-bottom:1px solid var(--gold); padding-bottom:4px; font-size:15px; letter-spacing:.05em; }
+.summary { margin-bottom:20px; white-space:pre-line; }
+.read { display:inline-block; margin-top:20px; border-bottom:1px solid var(--gold); padding-bottom:4px; font-size:15px; letter-spacing:.05em; }
 .solar { font-size:13px; margin-top:40rpx; color:var(--subtle); }
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,250,248,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
