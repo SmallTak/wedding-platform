@@ -1,6 +1,7 @@
 <script setup>
 import { computed, getCurrentInstance, nextTick, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
+import HomeCover from '../../components/HomeCover.vue'
 import { request, session, ensureLogin } from '../../lib/api'
 import { openCategory } from '../../lib/references'
 import { refreshFavorites } from '../../lib/favorites'
@@ -15,67 +16,38 @@ let greetTimer = 0
 let greetHideTimer = 0
 let playStartedAt = 0
 const pageProxy = getCurrentInstance()?.proxy
-/**
- * 首页项目列表（后台「关于糖诗」配置的 offerings），无数据时为空数组。
- */
-const offerings = computed(() => home.value?.about?.offerings || [])
-const FALLBACK_ABOUT = '以东方美学为底，为重要场合而作。'
-/**
- * 首页关于文案摘要：取 summary（或兜底文案）按句号切分，拼前两句且总长不超过 56 字，保证首页只展示短摘要。
- */
-const aboutSummary = computed(() => {
-  const text = (home.value?.about?.summary || FALLBACK_ABOUT).trim()
-  const sentences = text.split('。').map(s => s.trim()).filter(Boolean)
-  const picked = []
-  for (const s of sentences) {
-    if (picked.length >= 2 || picked.join('').length + s.length > 56) break
-    picked.push(s)
-  }
-  return (picked.length ? picked : sentences.slice(0, 1)).join('。') + '。'
+const projectIcons = {
+  主题妆造: 'eye', 美妆私教: 'brush', 色彩分析: 'color', 风格诊断: 'face',
+  服装搭配: 'hanger', 女子瑜伽: 'yoga', 摄影摄像: 'camera', 空间收纳: 'box',
+  美甲美睫: 'nails', 女性成长主题沙龙: 'salon', 婚礼定制: 'rings',
+}
+const aliases = { 女子塑形: '女子瑜伽', 女子塑性: '女子瑜伽', 化妆培训: '美妆私教' }
+const categories = ref([])
+const projects = computed(() => {
+  const items = [...(home.value?.about?.offerings || [])]
+  // V47 hides the salon on the website. Only link it when publicly active.
+  const salon = categories.value.find(item => item.name === '女性成长主题沙龙')
+  if (salon && !items.some(item => item.id === salon.id)) items.push(salon)
+  return items.map(item => {
+    const name = aliases[item.name] || item.name
+    return { id: item.id, name, icon: projectIcons[name] || 'eye' }
+  })
 })
+const services = computed(() => projects.value.filter(item => item.icon !== 'rings'))
+const wedding = computed(() => projects.value.find(item => item.icon === 'rings'))
 
-// 项目英文注脚（接口无英文字段，按名称映射，未映射的不显示）
-const EN_NOTES = {
-  '主题妆造': 'MAKEUP',
-  '美妆私教': 'LESSON',
-  '色彩分析': 'COLOR',
-  '风格诊断': 'STYLE',
-  '服装搭配': 'STYLING',
-  '化妆培训': 'TRAINING',
-  '女子塑形': 'SHAPING',
-  '空间收纳': 'TIDYING',
-  '摄影摄像': 'PHOTO',
-  '美甲美睫': 'NAILS',
-  '女性成长主题沙龙': 'SALON',
-  '沙龙': 'SALON',
-  '婚礼定制': 'WEDDING',
-}
-/**
- * 按项目名称映射英文注脚（见 EN_NOTES，未映射返回空字符串不显示）。
- * @param {object} item 项目对象
- * @returns {string} 英文注脚或空字符串
- */
-function enNote(item) { return EN_NOTES[item?.name] || '' }
+function explore() { uni.pageScrollTo({ selector: '#projects', duration: 400 }) }
+function about() { uni.switchTab({ url: '/pages/about/index' }) }
 
-/**
- * 把导航栏刷成首页底色 #FAF7F2（黑字），失败静默忽略。
- */
-function paintBar() {
-  uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#FAF7F2', fail() {} })
-}
-/**
- * 点击首页项目：带分类跳到作品列表页（经 references.openCategory 传参）。
- * @param {object} item 项目对象
- */
-function openOffering(item) { if (item?.id) openCategory(item.id) }
-/**
- * 加载首页公开数据（/public/home：关于文案、项目列表等），失败存 error 供页面重试。
- */
 async function load() {
   loading.value = true
   error.value = ''
-  try { home.value = await request('/public/home') }
-  catch (e) { error.value = e.message }
+  try {
+    home.value = await request('/public/home')
+    if (!home.value.about?.offerings?.some(item => item.name === '女性成长主题沙龙')) {
+      request('/public/content/categories').then(active => { categories.value = active }).catch(() => {})
+    }
+  } catch (e) { error.value = e.message }
   finally { loading.value = false }
 }
 function findConfetti() {
@@ -136,74 +108,46 @@ async function loadSolar() {
   try { solar.value = await request('/public/home/solar-term') }
   catch { solar.value = null }
 }
-onLoad(() => { load(); loadSolar() })
-onShow(() => { refreshFavorites().catch(() => {}); paintBar(); claimBirthday(); loadSolar() })
+onLoad(() => { load() })
+onShow(() => { refreshFavorites().catch(() => {}); claimBirthday(); loadSolar() })
 onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path: '/pages/home/index' }))
 </script>
 
 <template>
   <view class="home-root">
-  <view class="home-page">
-    <!-- 左上 logo -->
-    <view class="brandbar">
-      <image class="brand-logo" src="/static/brand/tangshi-lockup-2026-light.png" mode="aspectFit" aria-label="糖诗·美学" />
-      <view class="brand-est">
-        <text>SUGAR</text>
-        <text>AESTHETICS</text>
-      </view>
-    </view>
-
-    <!-- 寄语 -->
-    <view class="letter">
-      <view class="letter-main">
-        <text class="letter-title">取糖之甜</text>
-        <text class="letter-title">诗之意</text>
-        <text class="letter-sub">{{ aboutSummary }}</text>
-      </view>
-      <view class="letter-vertical">
-        <text>糖</text>
-        <text>诗</text>
-        <text>寄</text>
-        <text>语</text>
-        <view class="letter-vline"></view>
-      </view>
-    </view>
-
-    <!-- 口号和节气落在文案与项目格之间，空白由这一组占住 -->
-    <view class="between">
-      <view class="slogan-zone">
-        <view class="slogan">
-          <view class="slogan-rule"></view>
-          <text class="slogan-text">重要场合，找糖诗</text>
-          <view class="slogan-rule"></view>
-        </view>
-        <text v-if="solar?.line" class="solar-line">{{ solar.name }} · {{ solar.line }}</text>
-      </view>
-    </view>
-
-    <!-- 项目网格 -->
-    <view class="bottom-block">
-      <view v-if="loading && !home" class="grid-state">正在准备美好…</view>
-      <view v-else-if="error && !home" class="grid-state">{{ error }}<button class="secondary" @tap="load">重新加载</button></view>
-      <view v-else-if="!offerings.length" class="grid-state">项目正在整理中</view>
+    <HomeCover :photos="home?.carousel" @explore="explore" />
+    <view id="projects" class="projects">
+      <view class="heading">探索项目</view>
+      <view class="english">SERVICES</view>
+      <view v-if="loading" class="empty">正在加载项目…</view>
+      <view v-else-if="error" class="empty">{{ error }}<button class="link" @tap="load">重新加载</button></view>
+      <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
       <view v-else class="grid">
-        <view
-          v-for="item in offerings"
-          :key="item.id"
-          class="cell"
-          hover-class="cell-hover"
-          :hover-stay-time="120"
-          @tap="openOffering(item)"
-        >
-          <text class="cell-name">{{ item.name }}</text>
-          <text v-if="enNote(item)" class="cell-en">{{ enNote(item) }}</text>
+        <view v-for="item in services" :key="item.id" class="cell" role="button"
+          hover-class="pressed" @tap="openCategory(item.id)">
+          <image :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
+          <text>{{ item.name }}</text>
         </view>
       </view>
+      <view v-if="wedding" class="wedding" role="button" hover-class="pressed" @tap="openCategory(wedding.id)">
+        <image src="/static/services/rings.png" mode="aspectFit" />
+        <text>婚礼定制</text> →
+      </view>
     </view>
-  </view>
+    <view class="story" @tap="about" role="button">
+      <view class="since">SINCE 2015</view>
+      <view class="heading">关于糖诗</view>
+      <view>{{ home?.about?.summary || '从周口出发，陪你探索形象、生活与成长。' }}</view>
+      <view class="quote">“我做的不是生意，而是让更多的女性去看见自己。”</view>
+      <view class="signature">—— 主理人 东艳</view>
+      <text class="read">读糖诗的故事 →</text>
+      <view v-if="solar?.line" class="solar">{{ solar.name }} · {{ solar.line }}</view>
+    </view>
 
   <view v-if="greetOpen" class="greet-veil"></view>
+  <!-- #ifdef MP-WEIXIN -->
   <confetti id="fx" />
+  <!-- #endif -->
   <view v-if="greetOpen" class="greet">
     <view class="greet-card">
       <view class="greet-rule"></view>
@@ -215,12 +159,26 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 </template>
 
 <style scoped>
-.home-root{min-height:100vh}
-.home-page{background:#FAF7F2;min-height:100vh;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;color:#26221E}
-.brandbar{padding:calc(8rpx + env(safe-area-inset-top)) 40rpx 0 56rpx;display:flex;align-items:flex-start;justify-content:space-between}
-.brand-logo{width:224rpx;height:61rpx;display:block}
-.brand-est{display:flex;flex-direction:column;align-items:flex-end;padding-top:12rpx;font-size:16rpx;letter-spacing:4rpx;color:#A39A8C;line-height:1.9}
-.solar-line{padding:0 56rpx;text-align:center;font-size:24rpx;letter-spacing:4rpx;color:#8A7A52;line-height:1.7}
+.home-root { background:#fafaf8; color:#252525; font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
+.projects { padding:54rpx 34rpx 60rpx; text-align:center; }
+.heading { font-size:42rpx; letter-spacing:7rpx; }
+.english,.since { font:21rpx Georgia,serif; letter-spacing:6rpx; }
+.english { display:flex; align-items:center; justify-content:center; margin:10rpx 0 35rpx; }
+.english::before,.english::after { content:""; width:66rpx; margin:0 22rpx; height:1px; background:#b5a184; }
+.grid { display:grid; grid-template-columns:repeat(2,1fr); }
+.cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:168rpx; font-size:30rpx; letter-spacing:2rpx; }
+.cell:nth-child(n+3) { border-top:1px solid #eae9e6; }
+.cell:nth-child(even)::before { content:""; position:absolute; left:0; top:12%; height:76%; width:1px; background:#eae9e6; }
+.cell image,.wedding image { width:88rpx; height:80rpx; }
+.wedding { display:flex; align-items:center; border-radius:14rpx; padding:12rpx 36rpx 12rpx 70rpx; background:#f0ede6; margin-top:26rpx; font-size:34rpx; }
+.wedding text { margin:0 auto 0 50rpx; border-left:1px solid #b5a184; padding-left:42rpx; letter-spacing:6rpx; }
+.pressed { background:#eae9e6; }
+.story { padding:64rpx 48rpx; background:#f2f1ed; font-size:27rpx; letter-spacing:1rpx; line-height:1.9; }
+.story .heading { margin:8rpx 0; }
+.quote { margin-top:28rpx; }
+.signature { text-align:right; margin:8rpx 0 24rpx; }
+.read { border-bottom:1px solid #b5a184; padding-bottom:6rpx; }
+.solar { font-size:23rpx; margin-top:32rpx; color:#716b60; }
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,247,242,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
 .greet-card{width:640rpx;max-width:100%;padding:52rpx 40rpx 44rpx;display:flex;flex-direction:column;align-items:center;gap:20rpx;background:#FFFEF9;border:1rpx solid #E4DDCE;box-shadow:0 24rpx 70rpx rgba(38,34,30,.12);animation:greet-in .45s ease-out}
@@ -228,24 +186,4 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .greet-word{color:#26221E;font-size:46rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 .greet-gift{color:#8A7A52;font-size:28rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 @keyframes greet-in{0%{transform:scale(.3)}100%{transform:scale(1)}}
-.letter{margin-top:120rpx;padding:0 72rpx 0 56rpx;display:flex;gap:28rpx}
-.letter-main{flex:1}
-.letter-title{display:block;font-weight:400;font-size:76rpx;line-height:1.28;letter-spacing:10rpx}
-.letter-sub{display:block;margin-top:48rpx;font-size:28rpx;line-height:1.8;letter-spacing:2rpx;color:#5C554A}
-.letter-vertical{display:flex;flex-direction:column;align-items:center;padding-top:8rpx}
-.letter-vertical text{font-size:22rpx;color:#2E4A3E;line-height:1.75}
-.letter-vline{width:1rpx;height:120rpx;background:#BFA05A;margin-top:16rpx}
-.slogan-zone{width:100%;display:flex;flex-direction:column;align-items:center;gap:16rpx}
-.slogan{flex:none;width:100%;box-sizing:border-box;padding:0 56rpx;display:flex;align-items:center;gap:24rpx}
-.slogan-rule{flex:1;height:1rpx;background:#BFA05A;opacity:.75}
-.slogan-text{font-size:28rpx;letter-spacing:10rpx;white-space:nowrap}
-.between{flex:1;margin:0;display:flex;align-items:center;justify-content:center}
-.bottom-block{padding-bottom:88rpx}
-.grid{margin:0 56rpx;display:flex;flex-wrap:wrap;border-top:1rpx solid #E4DDCE;border-left:1rpx solid #E4DDCE}
-.cell{width:20%;box-sizing:border-box;border-right:1rpx solid #E4DDCE;border-bottom:1rpx solid #E4DDCE;padding:40rpx 6rpx 34rpx;text-align:center;display:flex;flex-direction:column;justify-content:center}
-.cell-hover{background:#F3EEE3}
-.cell-name{display:block;font-size:28rpx;letter-spacing:1rpx;line-height:1.5;word-break:break-all}
-.cell-en{display:block;margin-top:8rpx;font-size:13rpx;letter-spacing:2rpx;color:#A39A8C;white-space:nowrap}
-.grid-state{margin:0 56rpx;padding:64rpx 24rpx;text-align:center;color:#817d70;font-size:28rpx;border:1rpx solid #E4DDCE}
-.grid-state .secondary{margin-top:24rpx}
 </style>

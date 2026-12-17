@@ -88,6 +88,13 @@
       "style": {
         "navigationBarTitleText": "订单通知订阅"
       }
+    },
+    {
+      "path": "pages/about/index",
+      "style": {
+        "navigationBarTitleText": "关于糖诗",
+        "navigationBarBackgroundColor": "#FAFAF8"
+      }
     }
   ],
   "globalStyle": {
@@ -96,22 +103,34 @@
     "backgroundColor": "#FAF7F2"
   },
   "tabBar": {
-    "color": "#A39A8C",
-    "selectedColor": "#26221E",
-    "backgroundColor": "#FAF7F2",
+    "color": "#787773",
+    "selectedColor": "#252525",
+    "backgroundColor": "#FAFAF8",
     "borderStyle": "white",
     "list": [
       {
         "pagePath": "pages/home/index",
-        "text": "首页"
+        "text": "首页",
+        "iconPath": "static/nav/home.png",
+        "selectedIconPath": "static/nav/home-active.png"
       },
       {
         "pagePath": "pages/shop/index",
-        "text": "糖诗甄选"
+        "text": "甄选",
+        "iconPath": "static/nav/shop.png",
+        "selectedIconPath": "static/nav/shop-active.png"
+      },
+      {
+        "pagePath": "pages/about/index",
+        "text": "关于糖诗",
+        "iconPath": "static/nav/about.png",
+        "selectedIconPath": "static/nav/about-active.png"
       },
       {
         "pagePath": "pages/mine/index",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "static/nav/mine.png",
+        "selectedIconPath": "static/nav/mine-active.png"
       }
     ]
   }
