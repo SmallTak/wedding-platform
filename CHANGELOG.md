@@ -5,6 +5,9 @@
 
 ## 2026-12-17
 
+- 修复小程序返回首页后沿用旧轮播焦点的问题，支持下拉刷新，工作台补充发布和取景说明。
+- wedding-miniapp 的 npm test（18 项）、npm run build、npm run build:h5 和 wedding-console 的 npm run build 均通过。H5 模拟同一图片的水平焦点从 0% 更新到 100%，返回首页后已生效。本次修复未上传或部署。
+
 - 小程序首页改为全屏轮播、双列项目目录与品牌简介，新增关于糖诗页和四栏导航。保留生日祝福与节气文案。
 - 在 wedding-miniapp 执行 npm test（18 项通过）、npm run build、npm run build:h5 均通过。H5 模拟接口验证轮播切换与跳转、失效回退、项目滚动、沙龙筛选和品牌页跳转。未上传或部署。
 

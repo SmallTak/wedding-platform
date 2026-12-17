@@ -502,7 +502,7 @@ function carouselActions(item) {
         <strong>填写说明</strong>
         <span>只能选择已审核、已发布、公开且图片通过审核的作品照片。</span>
         <span>地点、日期和摘要来自作品集；需要修改时请回到作品集编辑页。</span>
-        <span>焦点会同时作用于桌面和手机预览，发布后立即影响官网作品轮播。</span>
+        <span>点击「发布轮播」后，官网和小程序首页共用此设置。只有超出画框的方向能移动，实际取景随屏幕比例变化。</span>
       </div>
 
       <div v-if="orderedCarouselItems.length" class="carousel-selection-list">

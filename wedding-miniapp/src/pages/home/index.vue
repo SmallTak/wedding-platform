@@ -1,6 +1,6 @@
 <script setup>
 import { computed, getCurrentInstance, nextTick, ref } from 'vue'
-import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
+import { onPullDownRefresh, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import HomeCover from '../../components/HomeCover.vue'
 import { request, session, ensureLogin } from '../../lib/api'
 import { openCategory } from '../../lib/references'
@@ -39,16 +39,23 @@ const wedding = computed(() => projects.value.find(item => item.icon === 'rings'
 function explore() { uni.pageScrollTo({ selector: '#projects', duration: 400 }) }
 function about() { uni.switchTab({ url: '/pages/about/index' }) }
 
+let loadVersion = 0
 async function load() {
+  const version = ++loadVersion
   loading.value = true
   error.value = ''
   try {
-    home.value = await request('/public/home')
+    const data = await request('/public/home')
+    if (version !== loadVersion) return
+    home.value = data
+    categories.value = []
     if (!home.value.about?.offerings?.some(item => item.name === '女性成长主题沙龙')) {
-      request('/public/content/categories').then(active => { categories.value = active }).catch(() => {})
+      request('/public/content/categories').then(active => {
+        if (version === loadVersion) categories.value = active
+      }).catch(() => {})
     }
-  } catch (e) { error.value = e.message }
-  finally { loading.value = false }
+  } catch (e) { if (version === loadVersion) error.value = e.message }
+  finally { if (version === loadVersion) loading.value = false }
 }
 function findConfetti() {
   const page = getCurrentPages().slice(-1)[0]
@@ -108,8 +115,15 @@ async function loadSolar() {
   try { solar.value = await request('/public/home/solar-term') }
   catch { solar.value = null }
 }
-onLoad(() => { load() })
-onShow(() => { refreshFavorites().catch(() => {}); claimBirthday(); loadSolar() })
+onPullDownRefresh(async () => {
+  try {
+    await load()
+    if (error.value) uni.showToast({ title: '刷新失败，请重试', icon: 'none' })
+  } finally {
+    uni.stopPullDownRefresh()
+  }
+})
+onShow(() => { load(); refreshFavorites().catch(() => {}); claimBirthday(); loadSolar() })
 onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path: '/pages/home/index' }))
 </script>
 
@@ -119,8 +133,8 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
     <view id="projects" class="projects">
       <view class="heading">探索项目</view>
       <view class="english">SERVICES</view>
-      <view v-if="loading" class="empty">正在加载项目…</view>
-      <view v-else-if="error" class="empty">{{ error }}<button class="link" @tap="load">重新加载</button></view>
+      <view v-if="loading && !home" class="empty">正在加载项目…</view>
+      <view v-else-if="error && !home" class="empty">{{ error }}<button class="link" @tap="load">重新加载</button></view>
       <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
       <view v-else class="grid">
         <view v-for="item in services" :key="item.id" class="cell" role="button"

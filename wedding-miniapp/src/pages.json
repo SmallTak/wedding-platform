@@ -4,6 +4,7 @@
       "path": "pages/home/index",
       "style": {
         "navigationStyle": "custom",
+        "enablePullDownRefresh": true,
         "navigationBarTitleText": "",
         "navigationBarTextStyle": "white",
         "usingComponents": {

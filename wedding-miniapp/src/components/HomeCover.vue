@@ -15,7 +15,12 @@ top = uni.getMenuButtonBoundingClientRect().top
 // #endif
 onShow(() => { visible.value = true })
 onHide(() => { visible.value = false })
-watch(() => props.photos, () => { current.value = 0; failed.value = [] })
+watch(() => props.photos, (photos, previous) => {
+  if (failed.value.length || photos?.[current.value]?.photoId !== previous?.[current.value]?.photoId) {
+    current.value = 0
+  }
+  failed.value = []
+})
 
 const slides = computed(() => (props.photos || []).slice(0, 5).map(photo => ({
   id: photo.photoId,
