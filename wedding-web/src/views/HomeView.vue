@@ -3,14 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowDown,
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
+  ArrowRight,
+  ChevronsDown,
   Menu,
   Pause,
   Play,
   Search,
   Star,
-  UserRound,
   X,
 } from '@lucide/vue'
 import galleryCover from '../assets/gallery-cover.jpg'
@@ -41,7 +40,38 @@ const currentWorkIndex = ref(0)
 const keyword = ref('')
 const appliedKeyword = ref('')
 const selectedCategoryId = ref(null)
-const heroSection = ref(null)
+const fallbackSlide = { previewUrl: galleryCover, focalX: 79, focalY: 22 }
+const numberLabel = (value) => String(value).padStart(2, '0')
+
+// Sample only a tiny thumbnail. Cross-origin media may disallow canvas reads.
+function measureCover(event) {
+  const image = event.currentTarget
+  const slide = image.parentElement
+  slide.style.setProperty('--backdrop', `url(${JSON.stringify(image.src)})`)
+  slide.toggleAttribute('data-portrait', image.naturalWidth < image.naturalHeight * 1.12)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 8
+  try {
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(image, 0, 0, 8, 8)
+    const pixels = ctx.getImageData(0, 0, 5, 8).data
+    let brightness = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      brightness += (pixels[i] * .21 + pixels[i + 1] * .72 + pixels[i + 2] * .07) / 40
+    }
+    slide.style.setProperty('--shade', Math.min(.75, .16 + brightness / 330))
+  } catch {
+    slide.style.removeProperty('--shade')
+  }
+}
+
+function useFallback(event) {
+  const image = event.currentTarget
+  if (image.getAttribute('src') !== galleryCover) {
+    image.src = galleryCover
+    image.style.objectPosition = '79% 22%'
+  }
+}
 
 let workTimer = null
 let touchStartX = 0
@@ -49,6 +79,7 @@ let touchStartY = 0
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const workPaused = ref(Boolean(reduceMotion))
 const workSlides = computed(() => carousel.value.slice(0, 5))
+const coverSlides = computed(() => workSlides.value.length ? workSlides.value : [fallbackSlide])
 const activeSlide = computed(() => workSlides.value[currentWorkIndex.value] || null)
 const isFilteringWorks = computed(() =>
   Boolean(appliedKeyword.value) || selectedCategoryId.value !== null,
@@ -179,12 +210,11 @@ async function loadHomepage() {
 }
 
 /**
- * 启动首页作品轮播定时器（7.6 秒一张）：暂停态、悬停/聚焦中或不足两张时不启动。
+ * 启动首页作品轮播定时器（7.6 秒一张）：暂停或不足两张时不启动。
  */
 function startWorkRotation() {
   stopWorkRotation()
-  const hero = heroSection.value
-  if (workPaused.value || hero?.matches(':hover') || hero?.contains(document.activeElement) || workSlides.value.length < 2) return
+  if (workPaused.value || workSlides.value.length < 2) return
   workTimer = window.setInterval(() => {
     currentWorkIndex.value = (currentWorkIndex.value + 1) % workSlides.value.length
   }, 7600)
@@ -198,20 +228,6 @@ function stopWorkRotation() {
     window.clearInterval(workTimer)
     workTimer = null
   }
-}
-
-/**
- * 暂停作品轮播（悬停/聚焦时调用）。
- */
-function pauseWorkRotation() {
-  stopWorkRotation()
-}
-
-/**
- * 恢复作品轮播（下一帧重新按条件启动）。
- */
-function resumeWorkRotation() {
-  nextTick(startWorkRotation)
 }
 
 /**
@@ -354,19 +370,19 @@ function formatDate(value) {
   <div class="site-shell home-page" :aria-busy="loading">
     <header class="site-header">
       <RouterLink class="brand" to="/" aria-label="糖诗美学首页">
-        <BrandLogo />
+        <span>糖诗美学</span><small>TANGSHI</small>
       </RouterLink>
 
       <nav id="site-navigation" :class="['site-nav', { 'is-open': menuOpen }]" aria-label="主导航">
-        <a href="#works" @click="menuOpen = false">作品集</a>
+        <a href="#works" @click="menuOpen = false">项目</a>
+        <a href="#portfolio" @click="menuOpen = false">作品</a>
         <a href="#story" @click="menuOpen = false">关于糖诗</a>
         <RouterLink :to="{ name: 'reviews' }" @click="menuOpen = false">客户评价</RouterLink>
       </nav>
 
       <div class="header-actions">
-        <RouterLink class="icon-button header-text-button" :to="{ name: 'customer-feedback' }" aria-label="客户中心" title="客户中心">
-          <UserRound :size="18" />
-          <span>客户中心</span>
+        <RouterLink class="customer-link" :to="{ name: 'customer-feedback' }">
+          客户中心 <ArrowRight :size="22" :stroke-width="1" />
         </RouterLink>
         <button
           ref="searchTrigger"
@@ -406,74 +422,70 @@ function formatDate(value) {
 
     <main>
       <section
-        ref="heroSection"
         class="hero-section"
         aria-label="精选作品"
-        @mouseenter="pauseWorkRotation"
-        @mouseleave="resumeWorkRotation"
-        @focusin="pauseWorkRotation"
-        @focusout="resumeWorkRotation"
         @touchstart.passive="handleTouchStart"
         @touchend.passive="handleTouchEnd"
       >
         <div class="hero-media" aria-hidden="true">
           <div
-            v-if="!workSlides.length"
-            class="hero-slide active"
-            style="background-position: 50% 20%"
-            :style="{ backgroundImage: `url(${galleryCover})` }"
-          ></div>
-          <div
-            v-for="(slide, index) in workSlides"
-            :key="slide.photoId"
+            v-for="(slide, index) in coverSlides"
+            :key="slide.photoId ?? index"
             :class="['hero-slide', { active: index === currentWorkIndex }]"
-            :style="{
-              backgroundImage: `url(${slide.previewUrl || slide.thumbnailUrl || slide.originalUrl || galleryCover})`,
-              backgroundPosition: `${Number(slide.focalX ?? 50)}% ${Number(slide.focalY ?? 50)}%`,
-            }"
-          ></div>
+          >
+            <img
+              :src="slide.previewUrl || slide.thumbnailUrl || slide.originalUrl || galleryCover"
+              :style="{ objectPosition: `${slide.focalX ?? 50}% ${slide.focalY ?? 50}%` }"
+              alt=""
+              @load="measureCover"
+              @error="useFallback"
+            />
+          </div>
         </div>
         <div class="cover-intro">
-          <div class="masthead" aria-hidden="true">Tangshi</div>
-          <p class="gallery-label">Sugar Aesthetics &nbsp; / &nbsp; Est. 2015</p>
-          <h1>重要场合，<br />找糖诗。</h1>
+          <h1>重要场合，<span>找糖诗</span></h1>
           <p>糖诗一站式变美空间</p>
-          <a class="gallery-link" href="#works">探索项目 <ArrowDown :size="16" /></a>
+          <a class="explore" href="#works">
+            <span><ArrowDown :stroke-width="1" /></span>
+            探索项目<sup v-if="categories.length">{{ categories.length }}</sup>
+            <ArrowRight :stroke-width="1" />
+          </a>
         </div>
-
-        <div class="gallery-note">
-          <p class="gallery-label">No. {{ String(currentWorkIndex + 1).padStart(2, '0') }}</p>
+        <div v-if="workSlides.length > 1" class="slide-picker">
+          <span>{{ numberLabel(currentWorkIndex + 1) }}</span>
+          <button
+            v-for="(slide, index) in workSlides"
+            :key="slide.photoId ?? index"
+            type="button"
+            :aria-label="`第 ${index + 1} 张 · ${slide.collectionTitle}`"
+            :aria-pressed="index === currentWorkIndex"
+            @click="showWorkSlide(index)"
+          ></button>
+        </div>
+        <div class="hero-controls">
+          <span>{{ numberLabel(currentWorkIndex + 1) }} / {{ numberLabel(coverSlides.length) }}</span>
+          <div class="progress-track" aria-hidden="true">
+            <div :style="{ width: (currentWorkIndex + 1) / coverSlides.length * 100 + '%' }"></div>
+          </div>
           <RouterLink
             v-if="activeSlide"
             class="hero-caption"
             :to="{ name: 'collection-detail', params: { collectionId: activeSlide.collectionId } }"
-            :aria-label="`查看此卷作品：${activeSlide.collectionTitle}`"
+            :title="[activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ')"
           >
-            <span>{{ activeSlide.collectionTitle }} <ArrowUpRight :size="14" /></span>
-            <span>{{ [activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ') }}</span>
+            <span>{{ activeSlide.collectionTitle }}</span><ArrowUpRight :size="16" />
           </RouterLink>
-          <span v-else>糖诗美学 · 周口</span>
-          <p v-if="solarTerm?.line" class="gallery-season">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
-
-          <div v-if="workSlides.length > 1" class="hero-controls" aria-label="首屏轮播控制">
-            <button type="button" aria-label="上一张" title="上一张" @click="showWorkSlide(currentWorkIndex - 1)">
-              <ChevronLeft :size="19" />
-            </button>
-            <button
-              type="button"
-              :aria-label="workPaused ? '继续轮播' : '暂停轮播'"
-              :title="workPaused ? '继续轮播' : '暂停轮播'"
-              @click="toggleWorkRotation"
-            >
-              <Play v-if="workPaused" :size="16" />
-              <Pause v-else :size="16" />
-            </button>
-            <button type="button" aria-label="下一张" title="下一张" @click="showWorkSlide(currentWorkIndex + 1)">
-              <ChevronRight :size="19" />
-            </button>
-          </div>
+          <button
+            v-if="workSlides.length > 1"
+            type="button"
+            :aria-label="workPaused ? '继续轮播' : '暂停轮播'"
+            @click="toggleWorkRotation"
+          >
+            <Play v-if="workPaused" :size="18" fill="currentColor" />
+            <Pause v-else :size="18" fill="currentColor" />
+          </button>
+          <a class="scroll-link" href="#works" aria-label="下滑探索项目">SCROLL <ChevronsDown :size="18" /></a>
         </div>
-
       </section>
 
       <section id="works" class="content-section featured-section">
@@ -486,6 +498,7 @@ function formatDate(value) {
             <span v-if="!loading" class="works-result-count">共 {{ collections.length }} 件作品</span>
             <button class="text-button" type="button" :disabled="loading" @click="clearFilters">回到近作</button>
           </div>
+          <p v-else-if="solarTerm?.line">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
           <p v-else-if="categories.length">选择项目，浏览对应作品。</p>
         </div>
 
@@ -503,46 +516,48 @@ function formatDate(value) {
           >{{ category.name }}</button>
         </div>
 
-        <div v-if="loading" class="work-grid work-skeleton-grid" role="status" aria-label="正在加载作品">
-          <div v-for="index in 6" :key="index" class="work-skeleton">
-            <div class="work-skeleton-image"></div>
-            <div class="work-skeleton-line short"></div>
-            <div class="work-skeleton-line"></div>
+        <div id="portfolio" aria-labelledby="works-title" role="region">
+          <div v-if="loading" class="work-grid work-skeleton-grid" role="status" aria-label="正在加载作品">
+            <div v-for="index in 6" :key="index" class="work-skeleton">
+              <div class="work-skeleton-image"></div>
+              <div class="work-skeleton-line short"></div>
+              <div class="work-skeleton-line"></div>
+            </div>
           </div>
-        </div>
-        <div v-else-if="loadError" class="public-error" role="alert">
-          <p>{{ loadError }}</p>
-          <button class="text-button" type="button" @click="isFilteringWorks ? loadCollections() : loadHomepage()">重新加载作品</button>
-        </div>
-        <div v-else-if="collections.length" :class="['work-grid', { 'is-single': collections.length === 1, 'is-pair': collections.length === 2 }]">
-          <RouterLink
-            v-for="(work, index) in collections"
-            :key="work.id"
-            :to="{ name: 'collection-detail', params: { collectionId: work.id } }"
-            class="work-item"
-          >
-            <div class="work-number">{{ String(index + 1).padStart(2, '0') }}</div>
-            <div class="work-image-wrap">
-              <img
-                :src="work.coverPreviewUrl || work.coverThumbnailUrl || work.coverOriginalUrl || heroImage"
-                :alt="work.title"
-                loading="lazy"
-              />
-              <span v-if="work.hasCompare" class="compare-tag">妆前妆后对比</span>
-              <FavoriteButton :collection-id="work.id" variant="overlay" />
-            </div>
-            <div class="work-meta">
-              <div>
-                <p>{{ work.category?.name || '作品集' }}</p>
-                <h3>{{ work.title }}</h3>
+          <div v-else-if="loadError" class="public-error" role="alert">
+            <p>{{ loadError }}</p>
+            <button class="text-button" type="button" @click="isFilteringWorks ? loadCollections() : loadHomepage()">重新加载作品</button>
+          </div>
+          <div v-else-if="collections.length" :class="['work-grid', { 'is-single': collections.length === 1, 'is-pair': collections.length === 2 }]">
+            <RouterLink
+              v-for="(work, index) in collections"
+              :key="work.id"
+              :to="{ name: 'collection-detail', params: { collectionId: work.id } }"
+              class="work-item"
+            >
+              <div class="work-number">{{ String(index + 1).padStart(2, '0') }}</div>
+              <div class="work-image-wrap">
+                <img
+                  :src="work.coverPreviewUrl || work.coverThumbnailUrl || work.coverOriginalUrl || heroImage"
+                  :alt="work.title"
+                  loading="lazy"
+                />
+                <span v-if="work.hasCompare" class="compare-tag">妆前妆后对比</span>
+                <FavoriteButton :collection-id="work.id" variant="overlay" />
               </div>
-              <span>{{ work.locationText || work.creators.map((creator) => creator.displayName).join('、') }}</span>
-            </div>
-          </RouterLink>
-        </div>
-        <div v-else class="public-empty" role="status">
-          <h3>{{ isFilteringWorks ? '暂未找到相关案例' : '暂无已发布作品' }}</h3>
-          <p>作品还在整理。</p>
+              <div class="work-meta">
+                <div>
+                  <p>{{ work.category?.name || '作品集' }}</p>
+                  <h3>{{ work.title }}</h3>
+                </div>
+                <span>{{ work.locationText || work.creators.map((creator) => creator.displayName).join('、') }}</span>
+              </div>
+            </RouterLink>
+          </div>
+          <div v-else class="public-empty" role="status">
+            <h3>{{ isFilteringWorks ? '暂未找到相关案例' : '暂无已发布作品' }}</h3>
+            <p>作品还在整理。</p>
+          </div>
         </div>
       </section>
 
@@ -617,154 +632,373 @@ function formatDate(value) {
 
 <style scoped>
 .home-page {
-  --paper: #fffbf8;
+  --paper: #fff;
   --white: #fff;
-  --paper-deep: #fce8e5;
-  --ink: #422029;
-  --ink-soft: #65454b;
-  --muted: #79585b;
-  --line: #e7cecb;
-  --pine: #91213e;
-  --pine-deep: #66152c;
-  --cinnabar: #921b3a;
+  --paper-deep: #f4f5f6;
+  --ink: #202631;
+  --ink-soft: #454d59;
+  --muted: #646c76;
+  --line: #dadde0;
+  --pine: #2c4055;
+  --pine-deep: #172332;
+  --cinnabar: #384f64;
   background: var(--paper);
   color: var(--ink);
 }
 
 .site-header {
-  background: var(--paper);
-}
-
-.header-actions .icon-button {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 3.5vw;
+  height: clamp(78px, 7vw, 118px);
+  background: transparent;
   border: none;
+  font: clamp(16px, 1.35vw, 24px) var(--serif);
+  letter-spacing: .13em;
 }
 
-.hero-section {
+.site-header, .hero-section {
+  color: white;
+  text-shadow: 0 1px 8px #0006;
+}
+
+.brand {
   display: grid;
-  grid-template-columns: 46% 54%;
-  grid-template-rows: 1fr auto;
-  min-height: clamp(620px, calc(100svh - 78px), 75vw);
-  color: var(--pine-deep);
-  background: var(--paper-deep);
+  font: clamp(24px, 2.35vw, 44px)/1.3 var(--serif);
+  letter-spacing: .27em;
 }
 
-.hero-media {
-  position: relative;
-  grid-area: 1 / 2 / 3 / 3;
-  overflow: hidden;
+.brand small {
+  font: .38em/1.6 Georgia, serif;
+  letter-spacing: 1.26em;
 }
 
-.cover-intro {
-  align-self: center;
-  padding: min(4vw, 4svh) 0 min(3vw, 3svh) 6vw;
-  font-size: 15px;
-  letter-spacing: .18em;
+.header-actions, .site-nav {
+  font: inherit;
+  gap: 3vw;
 }
 
-.masthead {
-  position: relative;
-  z-index: 1;
-  width: fit-content;
-  color: var(--cinnabar);
-  font: italic min(16vw, 28svh)/.98 "Times New Roman", serif;
-  font-synthesis: style;
-  letter-spacing: -.075em;
-  margin-left: -.06em;
+.site-nav {
+  margin-left: auto;
+  margin-right: 3vw;
 }
 
-.gallery-label, .section-kicker {
-  font: 12px/1.6 Georgia, serif;
-  text-transform: uppercase;
-  letter-spacing: .2em;
-  margin: 0;
+.site-nav a::after {
+  background: currentColor;
 }
 
-.cover-intro .gallery-label {
-  margin-top: 1.4vw;
-}
-
-.cover-intro h1 {
-  font: 400 clamp(35px, 3.8vw, 84px)/1.34 var(--serif);
-  margin: clamp(26px, 5svh, 76px) 0 12px;
-  letter-spacing: .07em;
-}
-
-.section-heading h2, .brand-story-heading h2 {
-  color: var(--pine-deep);
-}
-
-.section-kicker {
-  margin-bottom: 14px;
-}
-
-.gallery-link, .hero-caption span:first-child {
+.customer-link, .scroll-link, .hero-caption, .explore {
   display: inline-flex;
   align-items: center;
   gap: 12px;
 }
 
-.gallery-link {
-  margin-top: 20px;
-  padding: 14px 24px;
-  background: var(--cinnabar);
+.header-actions .icon-button {
   color: white;
-  font-size: 14px;
+  border: none;
+  background: transparent;
 }
 
-.gallery-link:hover {
-  background: var(--pine-deep);
+.header-actions .icon-button:hover, .hero-section button:hover {
+  background: #ffffff25;
 }
 
-.gallery-note {
-  margin: 0 4vw 0 6vw;
-  padding: 20px 0;
-  border-top: 1px solid #dcb9b7;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  font-size: 13px;
-  line-height: 1.8;
-  letter-spacing: .06em;
-  overflow-wrap: anywhere;
+.search-bar {
+  top: clamp(78px, 7vw, 118px);
 }
 
-.gallery-note > * {
-  grid-column: 1;
+.hero-section {
+  position: relative;
+  isolation: isolate;
+  height: 100vh;
+  height: 100svh;
+  min-height: 510px;
+  background: #182331;
+  overflow: hidden;
+  font-family: var(--serif);
 }
 
-.hero-caption span:first-child {
-  font: 400 18px/1.5 var(--serif);
+.hero-media {
+  z-index: -1;
 }
 
-.hero-caption:hover span:first-child {
-  text-decoration: underline;
-  text-underline-offset: 5px;
+.hero-slide {
+  --shade: .64;
+  overflow: hidden;
 }
 
-.hero-caption span:last-child, .gallery-season {
+.hero-slide img {
   display: block;
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 12px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-slide::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #0009, transparent 20%, transparent 77%, #0009),
+    linear-gradient(90deg, rgb(0 0 0 / var(--shade)), rgb(0 0 0 / calc(var(--shade) * .76)) 38%, transparent 70%, transparent 90%, #0005);
+}
+
+.cover-intro {
+  position: absolute;
+  top: 46%;
+  left: 5%;
+  transform: translateY(-50%);
+}
+
+.cover-intro h1 {
+  font: 400 min(6.15vw, 11svh)/1.3 var(--serif);
+  letter-spacing: .08em;
+  margin: 0;
+}
+
+.cover-intro p {
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+  font-size: 1.85vw;
+  letter-spacing: .52em;
+  margin: 4.6svh 0 11svh;
+}
+
+.cover-intro p::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, white, transparent);
+}
+
+.explore {
+  font-size: clamp(18px, 1.85vw, 36px);
+  letter-spacing: .14em;
+  min-height: 48px;
+}
+
+.explore span {
+  border: 1px solid;
+  border-radius: 50%;
+  width: 1.8em;
+  height: 1.8em;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  margin-right: .55em;
+}
+
+.explore:hover span {
+  background: #fff;
+  color: var(--ink);
+}
+
+.explore sup {
+  font: .62em Georgia, serif;
+  align-self: flex-start;
+  margin-left: -10px;
+}
+
+.slide-picker {
+  position: absolute;
+  right: 2.5%;
+  top: 40%;
+  transform: translateY(-50%);
+  display: grid;
+  justify-items: center;
+  font: 22px Georgia, serif;
+}
+
+.slide-picker span {
+  margin-bottom: 10px;
+}
+
+.hero-section button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.slide-picker button {
+  height: clamp(30px, 3.4svh, 44px);
+}
+
+.slide-picker button::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid;
+  box-shadow: 0 0 4px #0004;
+}
+
+.slide-picker button[aria-pressed=true]::before {
+  background: currentColor;
 }
 
 .hero-controls {
-  grid-area: 1 / 2 / 4 / 3;
+  position: absolute;
+  inset: auto 3.5% 4.5%;
   display: flex;
+  align-items: center;
+  gap: 2.4vw;
+  font: clamp(16px, 1.3vw, 24px) Georgia, serif;
 }
 
-.hero-controls button {
-  background: transparent;
-  border: none;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
+.progress-track {
+  height: 1px;
+  flex: 1;
+  background: #fffb;
 }
 
-.hero-controls button:hover {
-  background: var(--paper);
+.progress-track div {
+  height: 4px;
+  transform: translateY(-1.5px);
+  background: white;
+}
+
+.scroll-link {
+  font: 13px sans-serif;
+  letter-spacing: .26em;
+  border-left: 1px solid;
+  padding-left: 2.4vw;
+}
+
+.hero-caption {
+  font: 15px var(--serif);
+  max-width: 24vw;
+}
+
+.hero-caption span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hero-caption svg {
+  flex: none;
+}
+
+.hero-caption:hover, .customer-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.section-kicker {
+  letter-spacing: .2em;
+}
+
+@media (min-width: 761px) and (min-aspect-ratio: 1/1) {
+  [data-portrait] img {
+    margin-left: auto;
+    width: min(55%, 90svh);
+    mask-image: linear-gradient(to right, transparent, black 30%);
+  }
+
+  [data-portrait]::before {
+    content: "";
+    position: absolute;
+    inset: -10%;
+    background: var(--backdrop) center / cover;
+    filter: blur(36px);
+  }
+}
+
+@media (max-width: 1100px) {
+  .site-nav {
+    top: 100%;
+    margin: 0;
+    color: var(--ink);
+    text-shadow: none;
+    gap: 0;
+  }
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 760px) {
+  .hero-slide::after {
+    background: linear-gradient(90deg, transparent 85%, #0004),
+      linear-gradient(#000a, transparent 24%, transparent 37%, rgb(0 0 0 / var(--shade)) 72%, #000a);
+  }
+
+  .cover-intro {
+    top: auto;
+    bottom: 18%;
+    transform: none;
+    left: 6vw;
+  }
+
+  .cover-intro h1 {
+    font-size: min(10vw, 7svh);
+  }
+
+  .cover-intro h1 span {
+    display: block;
+  }
+
+  .cover-intro p {
+    margin: 2svh 0 4svh;
+    font-size: clamp(14px, 3.6vw, 24px);
+    letter-spacing: .24em;
+  }
+
+  .slide-picker {
+    top: 48%;
+    right: 1%;
+    font-size: 16px;
+  }
+
+  .slide-picker button {
+    height: 38px;
+  }
+
+  .hero-controls {
+    inset: auto 5% max(3%, env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+
+  .hero-caption {
+    max-width: 34vw;
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .scroll-link {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .site-header {
+    height: 68px;
+    padding-inline: 5vw;
+  }
+
+  .brand {
+    font-size: 20px;
+  }
+
+  .header-actions {
+    gap: 2px;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+
+  .customer-link svg {
+    display: none;
+  }
+
+  .search-bar {
+    top: 68px;
+  }
 }
 
 .work-filters {
@@ -783,61 +1017,6 @@ function formatDate(value) {
 .work-filters button:is(:hover, [aria-pressed="true"]) {
   color: var(--ink);
   border-color: currentColor;
-}
-
-@media (max-width: 760px) {
-  .header-text-button { padding: 0; }
-  .header-text-button span { display: none; }
-  .brand { max-width: 100%; }
-
-  .hero-section {
-    grid-template-columns: 100%;
-    grid-template-rows: auto;
-    min-height: auto;
-  }
-
-  .hero-media {
-    grid-area: 1 / 1;
-    height: min(108vw, 49svh);
-  }
-
-  .cover-intro {
-    padding: 0 6vw 24px;
-    font-size: 14px;
-  }
-
-  .masthead {
-    margin-top: 16px;
-    font-size: 24vw;
-  }
-
-  .cover-intro .gallery-label {
-    margin-top: 12px;
-    font-size: 10px;
-  }
-
-  .cover-intro h1 {
-    font-size: clamp(26px, 7.3vw, 40px);
-    margin: 22px 0 8px;
-  }
-
-  .cover-intro br {
-    display: none;
-  }
-
-  .gallery-link {
-    margin-top: 8px;
-    padding: 12px 18px;
-  }
-
-  .gallery-note {
-    margin-inline: 6vw;
-    padding: 16px 0;
-  }
-
-  .hero-caption span:first-child {
-    font-size: 16px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

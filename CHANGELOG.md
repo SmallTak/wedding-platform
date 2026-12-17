@@ -5,6 +5,8 @@
 
 ## 2026-12-17
 
+- 官网首页采用沉浸式全屏轮播，加入自适应遮罩、竖图延展和蓝裙默认图。wedding-web 执行 npm run build、git diff --check 通过。Playwright 模拟公开接口检查 320、390、800、1536、1728px 的轮播、暂停、搜索、项目筛选及窄屏菜单和空轮播回退。未部署。
+
 - 官网首页改为 A 版时尚杂志风，移除灰度滤镜，更新默认封面。wedding-web 执行 npm run build 和 git diff --check 通过。Playwright 模拟接口检查 320、390、800、1101、1440px 原色轮播、长标题和项目筛选，验证空轮播回退。未部署。
 
 - 工作台登录页改为黑白画廊布局，修正窄屏输入框溢出。wedding-console 执行 npm run build、git diff --check 通过，Playwright 检查 320、390、761、1440px 布局、密码显隐、回车提交与模拟 401 提示。未部署。
