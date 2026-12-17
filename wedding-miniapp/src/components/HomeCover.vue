@@ -53,11 +53,11 @@ function open(id) {
     <view class="shade" />
     <view class="wordmark" :style="{ top: top + 'px' }">糖诗美学<text>TANGSHI</text></view>
     <view class="caption">重要场合<view>找糖诗</view><text>糖诗一站式变美空间</text></view>
-    <view class="guide" @tap="$emit('explore')" role="button">
-      <view v-if="slides.length > 1" class="dots">
-        <view v-for="(slide, i) in slides" :key="slide.id" class="dot" :class="{ active: i === current }" />
-      </view>
-      探索项目 <view class="down" />
+    <view v-if="slides.length > 1" class="dots">
+      <view v-for="(slide, i) in slides" :key="slide.id" class="dot" :class="{ active: i === current }" />
+    </view>
+    <view class="guide" @tap="$emit('explore')" role="button" hover-class="guide-pressed">
+      探索项目<view class="down" />
     </view>
   </view>
 </template>
@@ -70,15 +70,21 @@ function open(id) {
 .slides,.photo { width:100%; height:100%; background-size:cover; }
 
 .probe { width:1px; height:1px; opacity:0; }
-.shade,.wordmark,.caption { position:absolute; pointer-events:none; text-shadow:0 1px 8px #0005; }
-.shade { inset:0; background:linear-gradient(#0008,transparent 23%,transparent 47%,#0005 70%,#0009),linear-gradient(50deg,#0006,transparent 48%); }
-.wordmark { left:6%; font-size:38rpx; letter-spacing:6rpx; }
-.wordmark text { display:block; font:19rpx Georgia,serif; letter-spacing:9rpx; margin-top:5rpx; }
-.caption { left:6%; bottom:17%; font-size:min(64rpx,8vh); letter-spacing:7rpx; }
-.caption text { display:block; font-size:26rpx; letter-spacing:4rpx; margin-top:20rpx; }
-.guide { position:absolute; bottom:1%; left:20%; width:60%; text-align:center; font-size:25rpx; letter-spacing:4rpx; padding:20px 0; }
-.down { display:inline-block; width:9px; height:9px; border:solid white; border-width:0 1px 1px 0; transform:translateY(-3px) rotate(45deg); }
-.dots { display:flex; justify-content:center; margin-bottom:16px; }
-.dot { background:#ffffff65; height:3px; width:16px; margin:0 3px; border-radius:3px; }
-.active { width:26px; background:white; }
+.shade,.wordmark,.caption,.dots { position:absolute; pointer-events:none; }
+.shade {
+  top:0; right:0; bottom:0; left:0;
+  background:linear-gradient(to bottom,rgba(0,0,0,.56),transparent 24%,transparent 47%,rgba(0,0,0,.62)),
+    radial-gradient(ellipse at left 78%,rgba(0,0,0,.45),transparent 52%);
+}
+.wordmark,.caption,.guide { text-shadow:0 1px 6px rgba(0,0,0,.38); }
+.wordmark { left:6.4%; font-size:38rpx; letter-spacing:6rpx; }
+.wordmark text { display:block; font:20rpx Georgia,serif; letter-spacing:10rpx; margin-top:5rpx; }
+.caption { left:6.4%; bottom:18%; font-size:min(68rpx,7vh); line-height:1.24; letter-spacing:7rpx; }
+.caption text { display:block; font-size:14px; letter-spacing:4rpx; margin-top:22rpx; }
+.dots { display:flex; left:6.4%; bottom:13%; }
+.dot { background:rgba(255,255,255,.48); height:2px; width:16px; margin-right:6px; transition:width .28s,background-color .28s; }
+.active { width:32px; background:white; }
+.guide { position:absolute; bottom:1%; left:25%; width:50%; display:flex; align-items:center; justify-content:center; font-size:14px; letter-spacing:4rpx; padding:16px 0; }
+.guide-pressed { opacity:.7; }
+.down { width:8px; height:8px; margin-left:7px; border:solid white; border-width:0 1px 1px 0; transform:translateY(-2px) rotate(45deg); }
 </style>

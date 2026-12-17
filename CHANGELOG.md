@@ -5,6 +5,8 @@
 
 ## 2026-12-17
 
+- 统一首页婚礼定制与其他入口，优化首屏引导、项目间距与品牌介绍。wedding-miniapp 执行 npm test（18 项）、npm run build、npm run build:h5 通过。H5 模拟 320×568、390×844、430×932 检查 11 个入口，点击婚礼定制后作品请求携带对应分类 ID。未上传或部署。
+
 - 修复小程序返回首页后沿用旧轮播焦点的问题，支持下拉刷新，工作台补充发布和取景说明。
 - wedding-miniapp 的 npm test（18 项）、npm run build、npm run build:h5 和 wedding-console 的 npm run build 均通过。H5 模拟同一图片的水平焦点从 0% 更新到 100%，返回首页后已生效。本次修复未上传或部署。
 

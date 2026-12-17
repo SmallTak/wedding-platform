@@ -31,10 +31,8 @@ const projects = computed(() => {
   return items.map(item => {
     const name = aliases[item.name] || item.name
     return { id: item.id, name, icon: projectIcons[name] || 'eye' }
-  })
+  }).sort((a, b) => Number(a.icon === 'rings') - Number(b.icon === 'rings'))
 })
-const services = computed(() => projects.value.filter(item => item.icon !== 'rings'))
-const wedding = computed(() => projects.value.find(item => item.icon === 'rings'))
 
 function explore() { uni.pageScrollTo({ selector: '#projects', duration: 400 }) }
 function about() { uni.switchTab({ url: '/pages/about/index' }) }
@@ -48,11 +46,12 @@ async function load() {
     const data = await request('/public/home')
     if (version !== loadVersion) return
     home.value = data
-    categories.value = []
     if (!home.value.about?.offerings?.some(item => item.name === '女性成长主题沙龙')) {
       request('/public/content/categories').then(active => {
         if (version === loadVersion) categories.value = active
       }).catch(() => {})
+    } else {
+      categories.value = []
     }
   } catch (e) { if (version === loadVersion) error.value = e.message }
   finally { if (version === loadVersion) loading.value = false }
@@ -137,23 +136,19 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       <view v-else-if="error && !home" class="empty">{{ error }}<button class="link" @tap="load">重新加载</button></view>
       <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
       <view v-else class="grid">
-        <view v-for="item in services" :key="item.id" class="cell" role="button"
+        <view v-for="item in projects" :key="item.id" class="cell" role="button"
           hover-class="pressed" @tap="openCategory(item.id)">
           <image :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
           <text>{{ item.name }}</text>
         </view>
       </view>
-      <view v-if="wedding" class="wedding" role="button" hover-class="pressed" @tap="openCategory(wedding.id)">
-        <image src="/static/services/rings.png" mode="aspectFit" />
-        <text>婚礼定制</text> →
-      </view>
     </view>
-    <view class="story" @tap="about" role="button">
+    <view class="story" hover-class="story-pressed" @tap="about" role="button">
       <view class="since">SINCE 2015</view>
       <view class="heading">关于糖诗</view>
       <view>{{ home?.about?.summary || '从周口出发，陪你探索形象、生活与成长。' }}</view>
-      <view class="quote">“我做的不是生意，而是让更多的女性去看见自己。”</view>
-      <view class="signature">—— 主理人 东艳</view>
+      <view class="quote">“我做的不是生意，<view>而是让更多的女性去看见自己。”</view></view>
+      <view class="signature">主理人　东艳</view>
       <text class="read">读糖诗的故事 →</text>
       <view v-if="solar?.line" class="solar">{{ solar.name }} · {{ solar.line }}</view>
     </view>
@@ -174,25 +169,27 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root { background:#fafaf8; color:#252525; font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
-.projects { padding:54rpx 34rpx 60rpx; text-align:center; }
+.projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 34rpx 36rpx; text-align:center; }
 .heading { font-size:42rpx; letter-spacing:7rpx; }
-.english,.since { font:21rpx Georgia,serif; letter-spacing:6rpx; }
+.english,.since { color:#76654e; font:11px Georgia,serif; letter-spacing:6rpx; }
 .english { display:flex; align-items:center; justify-content:center; margin:10rpx 0 35rpx; }
 .english::before,.english::after { content:""; width:66rpx; margin:0 22rpx; height:1px; background:#b5a184; }
 .grid { display:grid; grid-template-columns:repeat(2,1fr); }
-.cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:168rpx; font-size:30rpx; letter-spacing:2rpx; }
+.cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:174rpx; line-height:1.45; font-size:max(14px,30rpx); letter-spacing:2rpx; }
+.cell text { margin-top:10rpx; }
+.cell:last-child:nth-child(odd) { grid-column:1 / -1; }
 .cell:nth-child(n+3) { border-top:1px solid #eae9e6; }
 .cell:nth-child(even)::before { content:""; position:absolute; left:0; top:12%; height:76%; width:1px; background:#eae9e6; }
-.cell image,.wedding image { width:88rpx; height:80rpx; }
-.wedding { display:flex; align-items:center; border-radius:14rpx; padding:12rpx 36rpx 12rpx 70rpx; background:#f0ede6; margin-top:26rpx; font-size:34rpx; }
-.wedding text { margin:0 auto 0 50rpx; border-left:1px solid #b5a184; padding-left:42rpx; letter-spacing:6rpx; }
+.cell image { width:88rpx; height:80rpx; }
 .pressed { background:#eae9e6; }
-.story { padding:64rpx 48rpx; background:#f2f1ed; font-size:27rpx; letter-spacing:1rpx; line-height:1.9; }
-.story .heading { margin:8rpx 0; }
-.quote { margin-top:28rpx; }
-.signature { text-align:right; margin:8rpx 0 24rpx; }
-.read { border-bottom:1px solid #b5a184; padding-bottom:6rpx; }
-.solar { font-size:23rpx; margin-top:32rpx; color:#716b60; }
+.story { padding:64rpx 48rpx; background:#f2f1ed; font-size:14px; letter-spacing:1rpx; line-height:1.9; }
+.story-pressed { background:#edece7; }
+.story .heading { margin:20rpx 0; line-height:1.35; font-size:48rpx; }
+.quote { margin-top:42rpx; padding-left:24rpx; border-left:1px solid #b5a184; font-size:30rpx; }
+.signature { display:flex; align-items:center; justify-content:flex-end; font-size:13px; color:#635b50; margin:18rpx 0 36rpx; }
+.signature::before { content:""; width:52rpx; height:1px; background:#b5a184; margin-right:16rpx; }
+.read { border-bottom:1px solid #b5a184; padding-bottom:8rpx; letter-spacing:2rpx; }
+.solar { font-size:13px; margin-top:40rpx; color:#716b60; }
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,247,242,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
 .greet-card{width:640rpx;max-width:100%;padding:52rpx 40rpx 44rpx;display:flex;flex-direction:column;align-items:center;gap:20rpx;background:#FFFEF9;border:1rpx solid #E4DDCE;box-shadow:0 24rpx 70rpx rgba(38,34,30,.12);animation:greet-in .45s ease-out}
