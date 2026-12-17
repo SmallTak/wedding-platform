@@ -5,6 +5,8 @@
 
 ## 2026-12-17
 
+- 增加 Flyway V48 和小程序独立轮播接口，工作台分端发布，调整小程序横图、方图展示与关于糖诗排版。后端用 Gradle 9.5.1 和 JDK 17 执行 gradle test 通过，含 H2 旧数据迁移和分端发布测试。工作台 npm run build、小程序 npm test、npm run build、npm run build:h5 和 git diff --check 通过。Playwright 模拟接口检查分端切换、提交及 320、390、430px 的首页和介绍页。未部署或上传微信。
+
 - 官网作品集移除单件、双件放大规则，桌面三列、平板两列、手机单列。wedding-web 执行 npm run build 和 git diff --check 通过。Playwright 使用构建产物和模拟接口检查 7 种宽度、1/2/5 件作品及分类筛选。未部署，由用户发布。
 
 - 官网轮播口号缩小并下移，调整主导航、项目入口及底部渐变，合并重复下滑提示。wedding-web 执行 npm run build、git diff --check 通过。Playwright 模拟接口检查 320、390、800、1536、1728px 的轮播、暂停、搜索、项目筛选和窄屏菜单。未部署。

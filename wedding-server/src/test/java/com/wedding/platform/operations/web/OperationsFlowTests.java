@@ -693,6 +693,28 @@ class OperationsFlowTests {
                         .header(HttpHeaders.IF_NONE_MATCH, refreshedEtag))
                 .andExpect(status().isNotModified());
 
+        mockMvc.perform(put("/api/admin/site/home/carousel/miniapp")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items":[{"photoId":%d,"sortOrder":10,"focalX":80,"focalY":15}]}
+                                """.formatted(fixture.photo().getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].focalX").value(80));
+        mockMvc.perform(get("/api/public/home").header(HttpHeaders.IF_NONE_MATCH, refreshedEtag))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.carousel[0].focalX").value(25.5))
+                .andExpect(jsonPath("$.miniappCarousel[0].focalX").value(80));
+        mockMvc.perform(put("/api/admin/site/home/carousel/miniapp")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+        mockMvc.perform(get("/api/admin/site/home/carousel")
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(jsonPath("$.items[0].focalX").value(25.5));
+
         fixture.collection().setVisibility(ContentVisibility.HIDDEN);
         collectionRepository.saveAndFlush(fixture.collection());
         homepageCache.invalidate();
@@ -731,7 +753,7 @@ class OperationsFlowTests {
         restoredCollection = collectionRepository.findById(fixture.collection().getId()).orElseThrow();
         restoredCollection.setCoverPhotoId(fixture.photo().getId());
         collectionRepository.saveAndFlush(restoredCollection);
-        org.junit.jupiter.api.Assertions.assertEquals(1, homepageCarouselItemRepository.count());
+        org.junit.jupiter.api.Assertions.assertEquals(2, homepageCarouselItemRepository.count());
     }
 
     @Test

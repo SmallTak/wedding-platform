@@ -261,6 +261,7 @@ public final class HomepageDtos {
      */
     public record PublicHomepage(
             List<CarouselSlide> carousel,
+            List<CarouselSlide> miniappCarousel,
             List<PublicCollectionDtos.CollectionSummary> collections,
             List<PublicFeedbackDtos.Feedback> feedback,
             List<HeroPhoto> heroPhotos,

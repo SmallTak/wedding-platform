@@ -1,4 +1,5 @@
 <script setup>
+import BrandQuote from '../../components/BrandQuote.vue'
 import { computed, getCurrentInstance, nextTick, ref } from 'vue'
 import { onPullDownRefresh, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import HomeCover from '../../components/HomeCover.vue'
@@ -128,7 +129,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <template>
   <view class="home-root">
-    <HomeCover :photos="home?.carousel" @explore="explore" />
+    <HomeCover :photos="home?.miniappCarousel ?? home?.carousel" @explore="explore" />
     <view id="projects" class="projects">
       <view class="heading">探索项目</view>
       <view class="english">SERVICES</view>
@@ -143,12 +144,11 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
         </view>
       </view>
     </view>
-    <view class="story" hover-class="story-pressed" @tap="about" role="button">
-      <view class="since">SINCE 2015</view>
-      <view class="heading">关于糖诗</view>
-      <view>{{ home?.about?.summary || '从周口出发，陪你探索形象、生活与成长。' }}</view>
-      <view class="quote">“我做的不是生意，<view>而是让更多的女性去看见自己。”</view></view>
-      <view class="signature">主理人　东艳</view>
+    <view class="story brand-copy" hover-class="story-pressed" @tap="about" role="button">
+      <view class="eyebrow">SINCE 2015</view>
+      <view class="brand-title">关于糖诗</view>
+      <view class="summary">{{ home?.about?.summary || '从周口出发，陪你探索形象、生活与成长。' }}</view>
+      <BrandQuote />
       <text class="read">读糖诗的故事 →</text>
       <view v-if="solar?.line" class="solar">{{ solar.name }} · {{ solar.line }}</view>
     </view>
@@ -171,7 +171,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
 .projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 34rpx 36rpx; text-align:center; }
 .heading { font-size:42rpx; letter-spacing:7rpx; }
-.english,.since { color:var(--accent); font:11px Georgia,serif; letter-spacing:6rpx; }
+.english { color:var(--accent); font:11px Georgia,serif; letter-spacing:6rpx; }
 .english { display:flex; align-items:center; justify-content:center; margin:10rpx 0 35rpx; }
 .english::before,.english::after { content:""; width:66rpx; margin:0 22rpx; height:1px; background:var(--gold); }
 .grid { display:grid; grid-template-columns:repeat(2,1fr); }
@@ -182,13 +182,10 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .cell:nth-child(even)::before { content:""; position:absolute; left:0; top:12%; height:76%; width:1px; background:var(--rule); }
 .cell image { width:88rpx; height:80rpx; }
 .pressed { background:var(--rule); }
-.story { padding:64rpx 48rpx; background:var(--surface); font-size:14px; letter-spacing:1rpx; line-height:1.9; }
+.story { padding:36px 6.4%; background:var(--surface); }
 .story-pressed { background:#edece7; }
-.story .heading { margin:20rpx 0; line-height:1.35; font-size:48rpx; }
-.quote { margin-top:42rpx; padding-left:24rpx; border-left:1px solid var(--gold); font-size:30rpx; }
-.signature { display:flex; align-items:center; justify-content:flex-end; font-size:13px; color:var(--subtle); margin:18rpx 0 36rpx; }
-.signature::before { content:""; width:52rpx; height:1px; background:var(--gold); margin-right:16rpx; }
-.read { border-bottom:1px solid var(--gold); padding-bottom:8rpx; letter-spacing:2rpx; }
+.summary { margin-bottom:24px; white-space:pre-line; text-wrap:balance; }
+.read { display:inline-block; margin-top:22px; border-bottom:1px solid var(--gold); padding-bottom:4px; font-size:15px; letter-spacing:.05em; }
 .solar { font-size:13px; margin-top:40rpx; color:var(--subtle); }
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,250,248,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}

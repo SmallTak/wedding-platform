@@ -26,7 +26,39 @@ const activeTab = ref('FEEDBACK')
 const feedback = ref([])
 const configured = ref([])
 const carouselCandidates = ref([])
-const carouselItems = ref([])
+const miniapp = ref(false)
+const channelName = computed(() => miniapp.value ? '小程序' : '官网')
+const webItems = ref([])
+const miniappItems = ref([])
+const carouselItems = computed({
+  get: () => miniapp.value ? miniappItems.value : webItems.value,
+  set: (items) => {
+    if (miniapp.value) miniappItems.value = items
+    else webItems.value = items
+  },
+})
+function showChannel(isMiniapp) {
+  miniapp.value = isMiniapp
+  carouselSearch.value = ''
+  finishCarouselDrag()
+}
+
+async function reloadCarousel() {
+  loading.value = true
+  try {
+    const { data } = await homepageApi.carouselOptions(miniapp.value)
+    carouselItems.value = data.items
+    carouselCandidates.value = data.candidates
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '轮播配置加载失败'))
+  } finally {
+    loading.value = false
+  }
+}
+
+function showFullPhoto(item) {
+  return miniapp.value && item.height > 0 && item.width >= item.height
+}
 const carouselSearch = ref('')
 const draggingPhotoId = ref(null)
 const guidanceOpen = ref(false)
@@ -80,9 +112,10 @@ onMounted(loadSettings)
 async function loadSettings() {
   loading.value = true
   try {
-    const [featuresResponse, carouselResponse, aboutResponse] = await Promise.all([
+    const [featuresResponse, carouselResponse, miniappResponse, aboutResponse] = await Promise.all([
       homepageApi.options(),
       homepageApi.carouselOptions(),
+      homepageApi.carouselOptions(true),
       homepageApi.about(),
     ])
     feedback.value = featuresResponse.data.feedback
@@ -90,7 +123,8 @@ async function loadSettings() {
       .filter((item) => item.targetType === 'FEEDBACK')
       .map((item) => ({ ...item }))
     carouselCandidates.value = carouselResponse.data.candidates
-    carouselItems.value = carouselResponse.data.items.map((item) => ({ ...item }))
+    webItems.value = carouselResponse.data.items
+    miniappItems.value = miniappResponse.data.items
     aboutSummary.value = aboutResponse.data.summary || ''
     aboutOfferings.value = [...(aboutResponse.data.offerings || [])]
     aboutVersion.value = aboutResponse.data.version
@@ -353,6 +387,7 @@ function candidateMeta(candidate) {
  * @returns {Promise<void>}
  */
 async function saveCarousel() {
+  if (carouselSaving.value) return
   carouselSaving.value = true
   try {
     const items = normalizeCarouselOrder(orderedCarouselItems.value).map(({
@@ -366,10 +401,10 @@ async function saveCarousel() {
       focalX,
       focalY,
     }))
-    const { data } = await homepageApi.replaceCarousel(items)
+    const { data } = await homepageApi.replaceCarousel(items, miniapp.value)
     carouselCandidates.value = data.candidates
     carouselItems.value = data.items.map((item) => ({ ...item }))
-    ElMessage.success('首页轮播配置已发布')
+    ElMessage.success(channelName.value + '首页轮播已发布')
   } catch (error) {
     ElMessage.error(apiErrorMessage(error, '首页轮播配置保存失败'))
   } finally {
@@ -467,10 +502,15 @@ function carouselActions(item) {
       <div class="homepage-skeleton-block"></div>
     </div>
 
-    <section v-show="loaded && activeSection === 'carousel'" class="dashboard-section management-panel homepage-carousel-panel">
+    <section :inert="carouselSaving" v-show="loaded && activeSection === 'carousel'" class="dashboard-section management-panel homepage-carousel-panel">
+      <div class="channel-switch" role="group" aria-label="轮播发布位置">
+        <button type="button" :disabled="loading || carouselSaving" :aria-pressed="!miniapp" @click="showChannel(false)">官网轮播</button>
+        <button type="button" :disabled="loading || carouselSaving" :aria-pressed="miniapp" @click="showChannel(true)">小程序轮播</button>
+      </div>
+      <p class="homepage-inline-help">{{ miniapp ? '建议使用 9:16 竖图。横图和方图完整展示，上下虚化填充。' : '建议使用 16:9 横图，同时预览手机浏览器的取景。' }}只发布当前端，切换时保留另一端草稿。</p>
       <div class="management-toolbar homepage-toolbar">
         <div class="homepage-panel-title">
-          <strong>作品轮播</strong>
+          <strong>{{ channelName }}首页</strong>
           <span>{{ carouselItems.length }} / 5</span>
         </div>
         <div class="toolbar-commands">
@@ -484,7 +524,7 @@ function carouselActions(item) {
           >
             <HelpCircle :size="17" />
           </button>
-          <button class="icon-command" type="button" aria-label="重新加载" title="重新加载" @click="loadSettings">
+          <button class="icon-command" type="button" aria-label="重新加载" title="重新加载" :disabled="carouselSaving" @click="reloadCarousel">
             <RefreshCw :size="17" />
           </button>
           <button
@@ -493,7 +533,7 @@ function carouselActions(item) {
             :disabled="carouselSaving"
             @click="saveCarousel"
           >
-            <Save :size="17" />发布轮播
+            <Save :size="17" />发布{{ channelName }}轮播
           </button>
         </div>
       </div>
@@ -502,13 +542,13 @@ function carouselActions(item) {
         <strong>填写说明</strong>
         <span>只能选择已审核、已发布、公开且图片通过审核的作品照片。</span>
         <span>地点、日期和摘要来自作品集；需要修改时请回到作品集编辑页。</span>
-        <span>点击「发布轮播」后，官网和小程序首页共用此设置。只有超出画框的方向能移动，实际取景随屏幕比例变化。</span>
+        <span>官网和小程序分别设置照片、顺序和焦点。只有超出画框的方向能移动，实际取景随屏幕比例变化。</span>
       </div>
 
       <div v-if="orderedCarouselItems.length" class="carousel-selection-list">
         <article
           v-for="item in orderedCarouselItems"
-          :key="item.photoId"
+          :key="channelName + item.photoId"
           :class="[
             'carousel-selection-item',
             {
@@ -539,32 +579,33 @@ function carouselActions(item) {
             <span v-if="item.description" class="carousel-description">{{ item.description }}</span>
             <span v-if="!item.valid" class="negative-text">{{ carouselInvalidText(item.invalidReason) }}，请移除后发布</span>
           </div>
-          <div class="carousel-preview-pair" aria-label="桌面和手机裁剪预览">
-            <div class="carousel-preview-box">
+          <div class="carousel-preview-pair" :aria-label="channelName + '取景预览'">
+            <div v-if="!miniapp" class="carousel-preview-box">
               <span>桌面</span>
               <div class="carousel-selection-preview desktop" :style="carouselPreviewStyle(item)">
                 <i :style="carouselFocusPointStyle(item)"></i>
               </div>
             </div>
             <div class="carousel-preview-box">
-              <span>手机</span>
-              <div class="carousel-selection-preview mobile" :style="carouselPreviewStyle(item)">
-                <i :style="carouselFocusPointStyle(item)"></i>
+              <span>{{ miniapp ? '小程序' : '手机网页' }}</span>
+              <div class="carousel-selection-preview mobile" :class="{ full: showFullPhoto(item) }" :style="carouselPreviewStyle(item)">
+                <img v-if="showFullPhoto(item)" :src="item.previewUrl || item.thumbnailUrl" alt="" />
+                <i v-else :style="carouselFocusPointStyle(item)"></i>
               </div>
             </div>
           </div>
           <label class="carousel-focus-control">
             <span>水平焦点 <strong>{{ Number(item.focalX) }}%</strong></span>
-            <el-slider v-model="item.focalX" :min="0" :max="100" />
+            <el-slider :disabled="showFullPhoto(item) || carouselSaving" v-model="item.focalX" :min="0" :max="100" />
           </label>
           <label class="carousel-focus-control">
             <span>垂直焦点 <strong>{{ Number(item.focalY) }}%</strong></span>
-            <el-slider v-model="item.focalY" :min="0" :max="100" />
+            <el-slider :disabled="showFullPhoto(item) || carouselSaving" v-model="item.focalY" :min="0" :max="100" />
           </label>
           <RowActions class="carousel-row-actions" :label="item.collectionTitle || `轮播图片 ${item.photoId}`" :actions="carouselActions(item)" :busy="carouselSaving" />
         </article>
       </div>
-      <EmptyState v-else text="未配置作品轮播，官网将隐藏该区域" />
+      <EmptyState v-else text="未手动选择时，自动展示最近发布的公开作品封面" />
 
       <div class="carousel-candidate-toolbar">
         <TableSearch v-model="carouselSearch" placeholder="搜索作品集" aria-label="搜索轮播候选作品集" />
@@ -614,7 +655,7 @@ function carouselActions(item) {
         </div>
         <div class="toolbar-commands">
           <span class="section-count">当前选择 {{ selectedCount }} / {{ activeLimit }}</span>
-          <button class="icon-command" type="button" aria-label="重新加载" title="重新加载" @click="loadSettings">
+          <button class="icon-command" type="button" aria-label="重新加载" title="重新加载" :disabled="carouselSaving" @click="loadSettings">
             <RefreshCw :size="17" />
           </button>
           <button class="primary-command compact-command" type="button" :disabled="saving" @click="saveFeatures">
@@ -688,7 +729,7 @@ function carouselActions(item) {
           <strong>关于糖诗</strong>
         </div>
         <div class="toolbar-commands">
-          <button class="icon-command" type="button" aria-label="重新加载" title="重新加载" @click="loadSettings">
+          <button class="icon-command" type="button" aria-label="重新加载" title="重新加载" :disabled="carouselSaving" @click="loadSettings">
             <RefreshCw :size="17" />
           </button>
           <button class="primary-command compact-command" type="button" :disabled="aboutSaving" @click="saveAbout">
@@ -696,7 +737,7 @@ function carouselActions(item) {
           </button>
         </div>
       </div>
-      <p class="homepage-inline-help">这段介绍出现在官网首页「关于我们」，以及小程序首页作品的下面。项目名称就是已公开的作品分类，在「作品分类」里调整顺序和名称。点一个名称会打开这一类的作品。</p>
+      <p class="homepage-inline-help">这段介绍显示在官网和小程序首页的「关于糖诗」区域。项目名称就是已公开的作品分类，在「作品分类」里调整顺序和名称。点一个名称会打开这一类的作品。</p>
       <label class="brand-about-summary">
         介绍
         <textarea v-model="aboutSummary" maxlength="400" rows="4" />
@@ -708,3 +749,38 @@ function carouselActions(item) {
     </section>
   </main>
 </template>
+
+<style scoped>
+.channel-switch {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  background: var(--soft);
+  border-radius: 6px;
+}
+.channel-switch button {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.channel-switch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.carousel-selection-preview.full::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  background: inherit;
+  filter: blur(6px) brightness(.75);
+}
+.carousel-selection-preview.full img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+</style>

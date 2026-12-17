@@ -24,6 +24,7 @@ watch(() => props.photos, (photos, previous) => {
 
 const slides = computed(() => (props.photos || []).slice(0, 5).map(photo => ({
   id: photo.photoId,
+  full: photo.height > 0 && photo.width >= photo.height,
   collection: photo.collectionId,
   src: media(photo.previewUrl) || media(photo.thumbnailUrl),
   position: (photo.focalX ?? 50) + '% ' + (photo.focalY ?? 50) + '%',
@@ -44,7 +45,11 @@ function open(id) {
       :autoplay="visible && slides.length > 1" :interval="6000" :duration="550"
       @change="current = $event.detail.current">
       <swiper-item v-for="slide in slides" :key="slide.id" @tap="open(slide.collection)">
-        <view class="photo" :style="{ backgroundImage: 'url(' + slide.src + ')', backgroundPosition: slide.position }">
+        <view v-if="slide.full" class="photo full">
+          <image class="blur" :src="slide.src" mode="aspectFill" />
+          <image class="original" :src="slide.src" mode="aspectFit" @error="discard(slide.id)" />
+        </view>
+        <view v-else class="photo" :style="{ backgroundImage: 'url(' + slide.src + ')', backgroundPosition: slide.position }">
           <image class="probe" :src="slide.src" @error="discard(slide.id)" />
         </view>
       </swiper-item>
@@ -52,7 +57,7 @@ function open(id) {
     <image v-else class="photo" mode="aspectFill" src="/static/brand/cover.jpg" />
     <view class="shade" />
     <view class="wordmark" :style="{ top: top + 'px' }">糖诗美学<text>TANGSHI</text></view>
-    <view class="caption">重要场合<view>找糖诗</view><text>糖诗一站式变美空间</text></view>
+    <view class="caption">重要场合，找糖诗<text>糖诗一站式变美空间</text></view>
     <view v-if="slides.length > 1" class="dots">
       <view v-for="(slide, i) in slides" :key="slide.id" class="dot" :class="{ active: i === current }" />
     </view>
@@ -69,6 +74,9 @@ function open(id) {
 /* #endif */
 .slides,.photo { width:100%; height:100%; background-size:cover; }
 
+.full { position:relative; overflow:hidden; }
+.blur,.original { position:absolute; top:0; left:0; height:100%; width:100%; }
+.blur { filter:blur(24px); transform:scale(1.2); opacity:.68; }
 .probe { width:1px; height:1px; opacity:0; }
 .shade,.wordmark,.caption,.dots { position:absolute; pointer-events:none; }
 .shade {
@@ -79,12 +87,12 @@ function open(id) {
 .wordmark,.caption,.guide { text-shadow:0 1px 6px rgba(0,0,0,.38); }
 .wordmark { left:6.4%; font-size:38rpx; letter-spacing:6rpx; }
 .wordmark text { display:block; font:20rpx Georgia,serif; letter-spacing:10rpx; margin-top:5rpx; }
-.caption { left:6.4%; bottom:18%; font-size:min(68rpx,7vh); line-height:1.24; letter-spacing:7rpx; }
-.caption text { display:block; font-size:14px; letter-spacing:4rpx; margin-top:22rpx; }
-.dots { display:flex; left:6.4%; bottom:13%; }
+.caption { left:6.4%; bottom:84px; font-family:var(--brand-serif); font-size:min(52rpx,30px); line-height:1.35; letter-spacing:.06em; }
+.caption text { display:block; font-size:14px; letter-spacing:.12em; margin-top:8px; }
+.dots { display:flex; left:6.4%; bottom:48px; }
 .dot { background:rgba(255,255,255,.48); height:2px; width:16px; margin-right:6px; transition:width .28s,background-color .28s; }
 .active { width:32px; background:white; }
-.guide { position:absolute; bottom:1%; left:25%; width:50%; display:flex; align-items:center; justify-content:center; font-size:14px; letter-spacing:4rpx; padding:16px 0; }
+.guide { position:absolute; bottom:22px; right:6.4%; display:flex; align-items:center; justify-content:center; font-size:14px; letter-spacing:4rpx; padding:16px 0; }
 .guide-pressed { opacity:.7; }
 .down { width:8px; height:8px; margin-left:7px; border:solid white; border-width:0 1px 1px 0; transform:translateY(-2px) rotate(45deg); }
 </style>

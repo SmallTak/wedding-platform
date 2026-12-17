@@ -1,5 +1,6 @@
 package com.wedding.platform.operations.site.application;
 
+import com.wedding.platform.operations.site.persistence.entity.HomepageCarouselItem.Channel;
 import com.wedding.platform.content.collection.persistence.entity.WorkCollection;
 import com.wedding.platform.content.collection.persistence.repository.WorkCollectionRepository;
 import com.wedding.platform.content.media.persistence.entity.CollectionPhoto;
@@ -130,7 +131,8 @@ public class HomepageService {
             feedback = feedbackService.latest(3);
         }
         return new HomepageDtos.PublicHomepage(
-                carouselSlides(),
+                carouselSlides(Channel.WEB),
+                carouselSlides(Channel.MINIAPP),
                 collections,
                 feedback,
                 heroPhotos(),
@@ -225,9 +227,9 @@ public class HomepageService {
      * @return 轮播图选项
      */
     @Transactional(readOnly = true)
-    public HomepageDtos.CarouselOptions carouselOptions(Long adminId) {
+    public HomepageDtos.CarouselOptions carouselOptions(Long adminId, Channel channel) {
         requireAdmin(adminId);
-        return buildCarouselOptions();
+        return buildCarouselOptions(channel);
     }
 
     /**
@@ -241,6 +243,7 @@ public class HomepageService {
     @Transactional
     public HomepageDtos.CarouselOptions replaceCarousel(
             Long adminId,
+            Channel channel,
             HomepageDtos.ReplaceCarouselRequest request,
             String ipAddress
     ) {
@@ -248,7 +251,7 @@ public class HomepageService {
         validateCarouselItems(request.items());
         Instant now = Instant.now();
         Map<Long, HomepageCarouselItem> existingByPhoto = new LinkedHashMap<>();
-        carouselRepository.findAll().forEach(item -> {
+        carouselRepository.findAllByChannel(channel).forEach(item -> {
             existingByPhoto.put(item.getPhotoId(), item);
             item.setStatus(INACTIVE);
             item.setDeleted(true);
@@ -260,6 +263,7 @@ public class HomepageService {
                     HomepageCarouselItem item = existingByPhoto.getOrDefault(
                             requestItem.photoId(),
                             new HomepageCarouselItem());
+                    item.setChannel(channel);
                     item.setPhotoId(requestItem.photoId());
                     item.setSortOrder(requestItem.sortOrder());
                     item.setFocalX(requestItem.focalX());
@@ -283,11 +287,11 @@ public class HomepageService {
                 "REPLACE_HOMEPAGE_CAROUSEL",
                 "HOMEPAGE_CAROUSEL",
                 null,
-                "Configured " + items.size() + " homepage carousel photos",
+                "Configured " + items.size() + " " + channel + " homepage carousel photos",
                 ipAddress
         );
         homepageCache.invalidateAfterCommit();
-        return buildCarouselOptions();
+        return buildCarouselOptions(channel);
     }
 
     private List<PublicFeedbackDtos.Feedback> configuredFeedback() {
@@ -301,16 +305,16 @@ public class HomepageService {
         return feedbackService.byIds(ids).stream().limit(FEEDBACK_LIMIT).toList();
     }
 
-    private List<HomepageDtos.CarouselSlide> carouselSlides() {
-        List<HomepageDtos.CarouselSlide> configured = configuredCarousel();
+    private List<HomepageDtos.CarouselSlide> carouselSlides(Channel channel) {
+        List<HomepageDtos.CarouselSlide> configured = configuredCarousel(channel);
         if (!configured.isEmpty()) {
             return configured;
         }
         return automaticCarousel();
     }
 
-    private List<HomepageDtos.CarouselSlide> configuredCarousel() {
-        return carouselRepository.findAllByStatusAndDeletedFalseOrderBySortOrderAscIdAsc(ACTIVE)
+    private List<HomepageDtos.CarouselSlide> configuredCarousel(Channel channel) {
+        return carouselRepository.findAllByChannelAndStatusAndDeletedFalseOrderBySortOrderAscIdAsc(channel, ACTIVE)
                 .stream()
                 .map(this::toCarouselItem)
                 .filter(HomepageDtos.CarouselItem::valid)
@@ -332,7 +336,7 @@ public class HomepageService {
                 .toList();
     }
 
-    private HomepageDtos.CarouselOptions buildCarouselOptions() {
+    private HomepageDtos.CarouselOptions buildCarouselOptions(Channel channel) {
         List<WorkCollection> collections = workCollectionRepository.findHomepageCarouselCandidates(
                 ReviewStatus.APPROVED,
                 PublishStatus.PUBLISHED,
@@ -344,7 +348,7 @@ public class HomepageService {
                 .filter(candidate -> candidate != null)
                 .toList();
         List<HomepageDtos.CarouselItem> items = carouselRepository
-                .findAllByStatusAndDeletedFalseOrderBySortOrderAscIdAsc(ACTIVE)
+                .findAllByChannelAndStatusAndDeletedFalseOrderBySortOrderAscIdAsc(channel, ACTIVE)
                 .stream()
                 .map(this::toCarouselItem)
                 .toList();

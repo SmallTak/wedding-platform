@@ -1,5 +1,6 @@
 package com.wedding.platform.operations.site.web;
 
+import com.wedding.platform.operations.site.persistence.entity.HomepageCarouselItem.Channel;
 import com.wedding.platform.operations.site.application.BrandProfileService;
 import com.wedding.platform.operations.site.application.HomepageService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -69,7 +70,7 @@ public class HomepageAdminController {
      */
     @GetMapping("/carousel")
     public HomepageDtos.CarouselOptions carouselOptions(@AuthenticationPrincipal Jwt jwt) {
-        return homepageService.carouselOptions(userId(jwt));
+        return homepageService.carouselOptions(userId(jwt), Channel.WEB);
     }
 
     /**
@@ -86,7 +87,21 @@ public class HomepageAdminController {
             @Valid @RequestBody HomepageDtos.ReplaceCarouselRequest request,
             HttpServletRequest servletRequest
     ) {
-        return homepageService.replaceCarousel(userId(jwt), request, clientIp(servletRequest));
+        return homepageService.replaceCarousel(userId(jwt), Channel.WEB, request, clientIp(servletRequest));
+    }
+
+    @GetMapping("/carousel/miniapp")
+    public HomepageDtos.CarouselOptions miniappCarousel(@AuthenticationPrincipal Jwt jwt) {
+        return homepageService.carouselOptions(userId(jwt), Channel.MINIAPP);
+    }
+
+    @PutMapping("/carousel/miniapp")
+    public HomepageDtos.CarouselOptions replaceMiniappCarousel(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody HomepageDtos.ReplaceCarouselRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        return homepageService.replaceCarousel(userId(jwt), Channel.MINIAPP, request, clientIp(servletRequest));
     }
 
     /**

@@ -3,6 +3,8 @@ package com.wedding.platform.operations.site.persistence.entity;
 import com.wedding.platform.platform.persistence.BaseBusinessEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -18,12 +20,18 @@ import java.math.BigDecimal;
 @Table(
         name = "homepage_carousel_item",
         uniqueConstraints = @UniqueConstraint(
-                name = "uk_homepage_carousel_photo",
-                columnNames = "photo_id"
+                name = "uk_homepage_carousel_photo_channel",
+                columnNames = {"photo_id", "channel"}
         )
 )
 /** 首页轮播图项实体，对应数据表 homepage_carousel_item。 */
 public class HomepageCarouselItem extends BaseBusinessEntity {
+
+    public enum Channel { WEB, MINIAPP }
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private Channel channel;
 
     @Column(name = "photo_id", nullable = false)
     private Long photoId;

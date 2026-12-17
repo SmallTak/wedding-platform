@@ -218,16 +218,16 @@ export const homepageApi = {
    * 拉取首页轮播候选照片与已选轮播项。
    * @returns {Promise} axios 请求 Promise，成功时 data 含 candidates 与 items
    */
-  carouselOptions() {
-    return http.get('/admin/site/home/carousel')
+  carouselOptions(miniapp = false) {
+    return http.get(miniapp ? '/admin/site/home/carousel/miniapp' : '/admin/site/home/carousel')
   },
   /**
    * 整体替换首页轮播配置（全量覆盖保存，含顺序与焦点位置）。
    * @param {Array} items 轮播项数组，含 photoId、sortOrder、focalX、focalY
    * @returns {Promise} axios 请求 Promise，成功时 data 含保存后的 candidates 与 items
    */
-  replaceCarousel(items) {
-    return http.put('/admin/site/home/carousel', { items })
+  replaceCarousel(items, miniapp = false) {
+    return http.put(miniapp ? '/admin/site/home/carousel/miniapp' : '/admin/site/home/carousel', { items })
   },
   /**
    * 拉取首页「关于糖诗」文案（介绍与服务项目，带版本号）。

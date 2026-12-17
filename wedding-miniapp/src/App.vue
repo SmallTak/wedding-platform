@@ -10,6 +10,7 @@ page {
   /* #ifdef H5 */
   min-height:calc(100vh - var(--window-top, 0px) - var(--window-bottom, 0px));
   /* #endif */
+  --brand-serif:"Songti SC","STSong","Noto Serif CJK SC",serif;
   --paper:#fafaf8;
   --card-surface:#fff;
   --ink:#252525;
@@ -36,4 +37,20 @@ input{min-height:46px}textarea{min-height:120px;line-height:1.7}
 .notice>button{margin-top:12px}.notice>.muted{margin-top:12px}
 .primary[disabled],.secondary[disabled]{opacity:1;background:var(--rule);color:var(--disabled)}
 .form-disabled input,.form-disabled textarea{background:var(--surface);color:var(--subtle)}
+.brand-copy {
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:16px;
+  line-height:1.85;
+  letter-spacing:.02em;
+  overflow-wrap:anywhere;
+}
+.brand-title {
+  font-family:var(--brand-serif);
+  font-size:25px;
+  line-height:1.4;
+  font-weight:500;
+  letter-spacing:.09em;
+  margin:10px 0 16px;
+}
 </style>
