@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUpRight,
   ArrowRight,
-  ChevronsDown,
   Menu,
   Pause,
   Play,
@@ -54,12 +53,12 @@ function measureCover(event) {
   try {
     const ctx = canvas.getContext('2d')
     ctx.drawImage(image, 0, 0, 8, 8)
-    const pixels = ctx.getImageData(0, 0, 5, 8).data
+    const pixels = ctx.getImageData(0, 5, 8, 3).data
     let brightness = 0
     for (let i = 0; i < pixels.length; i += 4) {
-      brightness += (pixels[i] * .21 + pixels[i + 1] * .72 + pixels[i + 2] * .07) / 40
+      brightness += (pixels[i] * .21 + pixels[i + 1] * .72 + pixels[i + 2] * .07) / (pixels.length / 4)
     }
-    slide.style.setProperty('--shade', Math.min(.75, .16 + brightness / 330))
+    slide.style.setProperty('--shade', Math.min(.8, .44 + brightness / 540))
   } catch {
     slide.style.removeProperty('--shade')
   }
@@ -443,16 +442,14 @@ function formatDate(value) {
           </div>
         </div>
         <div class="cover-intro">
-          <h1>重要场合，<span>找糖诗</span></h1>
+          <h1>重要场合，找糖诗</h1>
           <p>糖诗一站式变美空间</p>
           <a class="explore" href="#works">
             <span><ArrowDown :stroke-width="1" /></span>
             探索项目<sup v-if="categories.length">{{ categories.length }}</sup>
-            <ArrowRight :stroke-width="1" />
           </a>
         </div>
         <div v-if="workSlides.length > 1" class="slide-picker">
-          <span>{{ numberLabel(currentWorkIndex + 1) }}</span>
           <button
             v-for="(slide, index) in workSlides"
             :key="slide.photoId ?? index"
@@ -484,7 +481,6 @@ function formatDate(value) {
             <Play v-if="workPaused" :size="18" fill="currentColor" />
             <Pause v-else :size="18" fill="currentColor" />
           </button>
-          <a class="scroll-link" href="#works" aria-label="下滑探索项目">SCROLL <ChevronsDown :size="18" /></a>
         </div>
       </section>
 
@@ -528,7 +524,7 @@ function formatDate(value) {
             <p>{{ loadError }}</p>
             <button class="text-button" type="button" @click="isFilteringWorks ? loadCollections() : loadHomepage()">重新加载作品</button>
           </div>
-          <div v-else-if="collections.length" :class="['work-grid', { 'is-single': collections.length === 1, 'is-pair': collections.length === 2 }]">
+          <div v-else-if="collections.length" class="work-grid">
             <RouterLink
               v-for="(work, index) in collections"
               :key="work.id"
@@ -655,7 +651,7 @@ function formatDate(value) {
   height: clamp(78px, 7vw, 118px);
   background: transparent;
   border: none;
-  font: clamp(16px, 1.35vw, 24px) var(--serif);
+  font: clamp(15px, 1.1vw, 18px) var(--serif);
   letter-spacing: .13em;
 }
 
@@ -666,7 +662,7 @@ function formatDate(value) {
 
 .brand {
   display: grid;
-  font: clamp(24px, 2.35vw, 44px)/1.3 var(--serif);
+  font: clamp(24px, 2vw, 34px)/1.3 var(--serif);
   letter-spacing: .27em;
 }
 
@@ -689,7 +685,7 @@ function formatDate(value) {
   background: currentColor;
 }
 
-.customer-link, .scroll-link, .hero-caption, .explore {
+.customer-link, .hero-caption, .explore {
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -741,43 +737,36 @@ function formatDate(value) {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, #0009, transparent 20%, transparent 77%, #0009),
-    linear-gradient(90deg, rgb(0 0 0 / var(--shade)), rgb(0 0 0 / calc(var(--shade) * .76)) 38%, transparent 70%, transparent 90%, #0005);
+    linear-gradient(180deg, #0009, transparent 20%, transparent 56%, rgb(0 0 0 / var(--shade)) 87%, #000b),
+    linear-gradient(90deg, transparent 91%, #0004);
 }
 
 .cover-intro {
   position: absolute;
-  top: 46%;
-  left: 5%;
-  transform: translateY(-50%);
+  inset: auto 3.5% max(12%, 94px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px 24px;
 }
 
 .cover-intro h1 {
-  font: 400 min(6.15vw, 11svh)/1.3 var(--serif);
-  letter-spacing: .08em;
+  font: 400 clamp(32px, 3vw, 52px)/1.3 var(--serif);
+  letter-spacing: .07em;
   margin: 0;
 }
 
 .cover-intro p {
-  display: flex;
-  align-items: center;
-  gap: 1.4vw;
-  font-size: 1.85vw;
-  letter-spacing: .52em;
-  margin: 4.6svh 0 11svh;
-}
-
-.cover-intro p::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  background: linear-gradient(90deg, white, transparent);
+  font-size: clamp(15px, 1.15vw, 19px);
+  letter-spacing: .25em;
+  margin: 0;
 }
 
 .explore {
-  font-size: clamp(18px, 1.85vw, 36px);
-  letter-spacing: .14em;
-  min-height: 48px;
+  grid-area: 1 / 2 / 3 / 3;
+  font-size: clamp(16px, 1.2vw, 20px);
+  letter-spacing: .1em;
+  min-height: 44px;
 }
 
 .explore span {
@@ -789,7 +778,6 @@ function formatDate(value) {
   min-height: 44px;
   display: grid;
   place-items: center;
-  margin-right: .55em;
 }
 
 .explore:hover span {
@@ -800,7 +788,7 @@ function formatDate(value) {
 .explore sup {
   font: .62em Georgia, serif;
   align-self: flex-start;
-  margin-left: -10px;
+  margin: 4px 0 0 -8px;
 }
 
 .slide-picker {
@@ -810,11 +798,6 @@ function formatDate(value) {
   transform: translateY(-50%);
   display: grid;
   justify-items: center;
-  font: 22px Georgia, serif;
-}
-
-.slide-picker span {
-  margin-bottom: 10px;
 }
 
 .hero-section button {
@@ -864,13 +847,6 @@ function formatDate(value) {
   height: 4px;
   transform: translateY(-1.5px);
   background: white;
-}
-
-.scroll-link {
-  font: 13px sans-serif;
-  letter-spacing: .26em;
-  border-left: 1px solid;
-  padding-left: 2.4vw;
 }
 
 .hero-caption {
@@ -924,30 +900,8 @@ function formatDate(value) {
 }
 
 @media (max-aspect-ratio: 1/1), (max-width: 760px) {
-  .hero-slide::after {
-    background: linear-gradient(90deg, transparent 85%, #0004),
-      linear-gradient(#000a, transparent 24%, transparent 37%, rgb(0 0 0 / var(--shade)) 72%, #000a);
-  }
-
   .cover-intro {
-    top: auto;
-    bottom: 18%;
-    transform: none;
-    left: 6vw;
-  }
-
-  .cover-intro h1 {
-    font-size: min(10vw, 7svh);
-  }
-
-  .cover-intro h1 span {
-    display: block;
-  }
-
-  .cover-intro p {
-    margin: 2svh 0 4svh;
-    font-size: clamp(14px, 3.6vw, 24px);
-    letter-spacing: .24em;
+    inset: auto 5% calc(max(3%, env(safe-area-inset-bottom)) + 64px);
   }
 
   .slide-picker {
@@ -970,13 +924,34 @@ function formatDate(value) {
     gap: 4px;
     font-size: 13px;
   }
-
-  .scroll-link {
-    display: none;
-  }
 }
 
 @media (max-width: 760px) {
+  .cover-intro {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 6px;
+  }
+
+  .cover-intro h1 {
+    font-size: clamp(26px, 7.2vw, 34px);
+  }
+
+  .cover-intro p {
+    font-size: 14px;
+  }
+
+  .explore {
+    grid-area: auto;
+    margin-top: 6px;
+    font-size: 15px;
+  }
+
+  .explore span {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
   .site-header {
     height: 68px;
     padding-inline: 5vw;

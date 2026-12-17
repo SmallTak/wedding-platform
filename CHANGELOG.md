@@ -5,6 +5,10 @@
 
 ## 2026-12-17
 
+- 官网作品集移除单件、双件放大规则，桌面三列、平板两列、手机单列。wedding-web 执行 npm run build 和 git diff --check 通过。Playwright 使用构建产物和模拟接口检查 7 种宽度、1/2/5 件作品及分类筛选。未部署，由用户发布。
+
+- 官网轮播口号缩小并下移，调整主导航、项目入口及底部渐变，合并重复下滑提示。wedding-web 执行 npm run build、git diff --check 通过。Playwright 模拟接口检查 320、390、800、1536、1728px 的轮播、暂停、搜索、项目筛选和窄屏菜单。未部署。
+
 - 官网首页采用沉浸式全屏轮播，加入自适应遮罩、竖图延展和蓝裙默认图。wedding-web 执行 npm run build、git diff --check 通过。Playwright 模拟公开接口检查 320、390、800、1536、1728px 的轮播、暂停、搜索、项目筛选及窄屏菜单和空轮播回退。未部署。
 
 - 官网首页改为 A 版时尚杂志风，移除灰度滤镜，更新默认封面。wedding-web 执行 npm run build 和 git diff --check 通过。Playwright 模拟接口检查 320、390、800、1101、1440px 原色轮播、长标题和项目筛选，验证空轮播回退。未部署。

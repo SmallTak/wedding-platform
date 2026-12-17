@@ -774,20 +774,6 @@ textarea:focus-visible {
   gap: 48px 32px;
 }
 
-.work-grid.is-pair {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.work-grid.is-single {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 900px;
-  margin: 0 auto;
-}
-
-.work-grid.is-single .work-image-wrap {
-  aspect-ratio: 3 / 2;
-}
-
 .work-filters {
   margin-bottom: 32px;
   padding-bottom: 16px;
@@ -2613,14 +2599,9 @@ textarea:focus-visible {
     display: none;
   }
 
-  .work-grid,
-  .work-grid.is-pair {
+  .work-grid {
     grid-template-columns: 1fr;
     gap: 36px;
-  }
-
-  .work-grid.is-single .work-image-wrap {
-    aspect-ratio: 4 / 5;
   }
 
   .home-page .content-section,
