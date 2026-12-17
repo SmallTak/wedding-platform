@@ -248,7 +248,7 @@ public class HomepageService {
             String ipAddress
     ) {
         SystemUser admin = requireAdmin(adminId);
-        validateCarouselItems(request.items());
+        validateCarouselItems(channel, request.items());
         Instant now = Instant.now();
         Map<Long, HomepageCarouselItem> existingByPhoto = new LinkedHashMap<>();
         carouselRepository.findAllByChannel(channel).forEach(item -> {
@@ -310,7 +310,7 @@ public class HomepageService {
         if (!configured.isEmpty()) {
             return configured;
         }
-        return automaticCarousel();
+        return automaticCarousel(channel);
     }
 
     private List<HomepageDtos.CarouselSlide> configuredCarousel(Channel channel) {
@@ -323,15 +323,17 @@ public class HomepageService {
                 .toList();
     }
 
-    private List<HomepageDtos.CarouselSlide> automaticCarousel() {
+    private List<HomepageDtos.CarouselSlide> automaticCarousel(Channel channel) {
         return workCollectionRepository.findHomepageCarouselCandidates(
                         ReviewStatus.APPROVED,
                         PublishStatus.PUBLISHED,
                         ContentVisibility.PUBLIC,
-                        PageRequest.of(0, CAROUSEL_LIMIT))
+                        PageRequest.of(0, channel == Channel.MINIAPP ? CAROUSEL_CANDIDATE_LIMIT : CAROUSEL_LIMIT))
                 .stream()
                 .map(this::automaticCarouselItem)
                 .filter(item -> item != null && item.valid())
+                .filter(item -> acceptsDimensions(channel, item.width(), item.height()))
+                .limit(CAROUSEL_LIMIT)
                 .map(this::toSlide)
                 .toList();
     }
@@ -345,7 +347,7 @@ public class HomepageService {
         );
         List<HomepageDtos.CarouselCandidate> candidates = collections.stream()
                 .map(this::toCarouselCandidate)
-                .filter(candidate -> candidate != null)
+                .filter(candidate -> candidate != null && acceptsDimensions(channel, candidate.width(), candidate.height()))
                 .toList();
         List<HomepageDtos.CarouselItem> items = carouselRepository
                 .findAllByChannelAndStatusAndDeletedFalseOrderBySortOrderAscIdAsc(channel, ACTIVE)
@@ -355,14 +357,21 @@ public class HomepageService {
         return new HomepageDtos.CarouselOptions(candidates, items);
     }
 
-    private void validateCarouselItems(List<HomepageDtos.CarouselItemRequest> items) {
+    private boolean acceptsDimensions(Channel channel, Integer width, Integer height) {
+        return channel != Channel.MINIAPP || (width != null && height != null && width > 0 && height > width);
+    }
+
+    private void validateCarouselItems(Channel channel, List<HomepageDtos.CarouselItemRequest> items) {
         Set<Long> photoIds = new HashSet<>();
         for (HomepageDtos.CarouselItemRequest item : items) {
             if (!photoIds.add(item.photoId())) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "HOMEPAGE_CAROUSEL_DUPLICATE",
                         "The same photo cannot be configured twice");
             }
-            requirePublicCarouselCandidate(item.photoId());
+            var candidate = requirePublicCarouselCandidate(item.photoId());
+            if (!acceptsDimensions(channel, candidate.width(), candidate.height())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "MINIAPP_PORTRAIT_REQUIRED", "小程序轮播仅支持高度大于宽度的竖图");
+            }
         }
     }
 
@@ -416,6 +425,9 @@ public class HomepageService {
         WorkCollection collection = photo == null ? null : workCollectionRepository.findById(photo.getCollectionId()).orElse(null);
         MediaAsset asset = photo == null ? null : assetRepository.findById(photo.getAssetId()).orElse(null);
         String invalidReason = carouselInvalidReason(collection, photo, asset);
+        if (invalidReason == null && !acceptsDimensions(item.getChannel(), asset.getWidth(), asset.getHeight())) {
+            invalidReason = "MINIAPP_PORTRAIT_REQUIRED";
+        }
         return new HomepageDtos.CarouselItem(
                 item.getId(),
                 item.getPhotoId(),

@@ -15,20 +15,19 @@ top = uni.getMenuButtonBoundingClientRect().top
 // #endif
 onShow(() => { visible.value = true })
 onHide(() => { visible.value = false })
-watch(() => props.photos, (photos, previous) => {
-  if (failed.value.length || photos?.[current.value]?.photoId !== previous?.[current.value]?.photoId) {
-    current.value = 0
-  }
-  failed.value = []
-})
-
-const slides = computed(() => (props.photos || []).slice(0, 5).map(photo => ({
+watch(() => props.photos, () => { failed.value = [] })
+const slides = computed(() => (props.photos || []).filter(photo => photo.width > 0 && photo.height > photo.width).slice(0, 5).map(photo => ({
   id: photo.photoId,
-  full: photo.height > 0 && photo.width >= photo.height,
   collection: photo.collectionId,
   src: media(photo.previewUrl) || media(photo.thumbnailUrl),
   position: (photo.focalX ?? 50) + '% ' + (photo.focalY ?? 50) + '%',
 })).filter(item => item.src && !failed.value.includes(item.id)))
+
+watch(slides, (photos, previous) => {
+  if (photos[current.value]?.id !== previous[current.value]?.id) {
+    current.value = 0
+  }
+})
 
 function discard(id) {
   failed.value.push(id)
@@ -45,11 +44,7 @@ function open(id) {
       :autoplay="visible && slides.length > 1" :interval="6000" :duration="550"
       @change="current = $event.detail.current">
       <swiper-item v-for="slide in slides" :key="slide.id" @tap="open(slide.collection)">
-        <view v-if="slide.full" class="photo full">
-          <image class="blur" :src="slide.src" mode="aspectFill" />
-          <image class="original" :src="slide.src" mode="aspectFit" @error="discard(slide.id)" />
-        </view>
-        <view v-else class="photo" :style="{ backgroundImage: 'url(' + slide.src + ')', backgroundPosition: slide.position }">
+        <view class="photo" :style="{ backgroundImage: 'url(' + slide.src + ')', backgroundPosition: slide.position }">
           <image class="probe" :src="slide.src" @error="discard(slide.id)" />
         </view>
       </swiper-item>
@@ -74,9 +69,6 @@ function open(id) {
 /* #endif */
 .slides,.photo { width:100%; height:100%; background-size:cover; }
 
-.full { position:relative; overflow:hidden; }
-.blur,.original { position:absolute; top:0; left:0; height:100%; width:100%; }
-.blur { filter:blur(24px); transform:scale(1.2); opacity:.68; }
 .probe { width:1px; height:1px; opacity:0; }
 .shade,.wordmark,.caption,.dots { position:absolute; pointer-events:none; }
 .shade {

@@ -129,7 +129,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <template>
   <view class="home-root">
-    <HomeCover :photos="home?.miniappCarousel ?? home?.carousel" @explore="explore" />
+    <HomeCover :photos="home?.miniappCarousel" @explore="explore" />
     <view id="projects" class="projects">
       <view class="heading">探索项目</view>
       <view class="english">SERVICES</view>
@@ -149,7 +149,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       <view class="brand-title">关于糖诗</view>
       <view class="summary">{{ home?.about?.summary || '从周口出发，陪你探索形象、生活与成长。' }}</view>
       <BrandQuote />
-      <text class="read">读糖诗的故事 →</text>
+      <text class="read">糖诗历程 →</text>
       <view v-if="solar?.line" class="solar">{{ solar.name }} · {{ solar.line }}</view>
     </view>
 

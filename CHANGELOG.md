@@ -5,6 +5,9 @@
 
 ## 2026-12-17
 
+- 小程序轮播仅允许竖图，推荐 9:16。工作台候选、服务端保存、自动推荐和客户端独立校验，旧横图与方图标记失效，官网仍支持横图。后端 gradle test --offline、工作台 npm run build、小程序 npm test（18 项）、npm run build 和 npm run build:h5 通过。H5 模拟验证混排、无竖图及全竖图，未部署或上传。
+- 小程序首页和关于页统一使用「糖诗历程」。关于页新增品牌起源和扎根周口的年数，随年份更新。wedding-miniapp 执行 npm run build 通过，已核对两页 WXML，未上传。
+
 - 增加 Flyway V48 和小程序独立轮播接口，工作台分端发布，调整小程序横图、方图展示与关于糖诗排版。后端用 Gradle 9.5.1 和 JDK 17 执行 gradle test 通过，含 H2 旧数据迁移和分端发布测试。工作台 npm run build、小程序 npm test、npm run build、npm run build:h5 和 git diff --check 通过。Playwright 模拟接口检查分端切换、提交及 320、390、430px 的首页和介绍页。未部署或上传微信。
 
 - 官网作品集移除单件、双件放大规则，桌面三列、平板两列、手机单列。wedding-web 执行 npm run build 和 git diff --check 通过。Playwright 使用构建产物和模拟接口检查 7 种宽度、1/2/5 件作品及分类筛选。未部署，由用户发布。

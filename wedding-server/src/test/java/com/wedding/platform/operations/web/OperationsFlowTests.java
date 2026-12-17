@@ -693,6 +693,21 @@ class OperationsFlowTests {
                         .header(HttpHeaders.IF_NONE_MATCH, refreshedEtag))
                 .andExpect(status().isNotModified());
 
+        MediaAsset asset = assetRepository.findById(fixture.photo().getAssetId()).orElseThrow();
+        for (int height : new int[] {1067, 1600}) {
+            asset.setHeight(height);
+            asset = assetRepository.saveAndFlush(asset);
+            mockMvc.perform(put("/api/admin/site/home/carousel/miniapp")
+                            .header("Authorization", bearer(adminToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"items":[{"photoId":%d,"sortOrder":10,"focalX":80,"focalY":15}]}
+                                    """.formatted(fixture.photo().getId())))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MINIAPP_PORTRAIT_REQUIRED"));
+        }
+        asset.setHeight(2400);
+        asset = assetRepository.saveAndFlush(asset);
         mockMvc.perform(put("/api/admin/site/home/carousel/miniapp")
                         .header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -705,6 +720,15 @@ class OperationsFlowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.carousel[0].focalX").value(25.5))
                 .andExpect(jsonPath("$.miniappCarousel[0].focalX").value(80));
+        asset.setHeight(1067);
+        assetRepository.saveAndFlush(asset);
+        homepageCache.invalidate();
+        mockMvc.perform(get("/api/admin/site/home/carousel/miniapp").header("Authorization", bearer(adminToken)))
+                .andExpect(jsonPath("$.items[0].invalidReason").value("MINIAPP_PORTRAIT_REQUIRED"));
+        mockMvc.perform(get("/api/public/home"))
+                .andExpect(jsonPath("$.miniappCarousel[*].photoId", org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.hasItem(fixture.photo().getId().intValue()))))
+                .andExpect(jsonPath("$.carousel[0].photoId").value(fixture.photo().getId()));
         mockMvc.perform(put("/api/admin/site/home/carousel/miniapp")
                         .header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
