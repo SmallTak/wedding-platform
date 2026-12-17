@@ -319,16 +319,16 @@ function replaceOrder(updated) {
 <template>
   <main class="dashboard-content management-content" v-loading="loading">
     <section class="dashboard-section management-panel">
-      <div class="management-toolbar">
+      <div class="management-toolbar shop-toolbar">
         <TableSearch v-model="query" placeholder="搜索单号、客户、电话或商品" aria-label="搜索订单" />
-        <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 152px" @change="onStatusChange">
+        <el-select v-model="statusFilter" clearable placeholder="全部状态" class="order-filter" @change="onStatusChange">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
         <el-input
           v-model="verifyCodeInput"
           placeholder="输入核销码"
           clearable
-          style="width: 150px"
+          class="verify-code-input"
           aria-label="核销码"
           @keyup.enter="lookupVerify"
         />
@@ -514,10 +514,15 @@ function replaceOrder(updated) {
 </template>
 
 <style scoped>
+.order-filter { width: 152px; }
+.verify-code-input { width: 150px; }
+@media (max-width: 760px) {
+  .order-filter, .verify-code-input { width: 100%; }
+  .verify-code-input { grid-column: 1; grid-row: 3; }
+  .shop-toolbar .el-button { grid-column: 2; grid-row: 3; min-height: 44px; }
+  .order-management-table .row-actions .link-command { min-height: 44px; }
+}
 .order-management-table .management-row {
-  min-width: 1300px;
-  display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(84px, 0.7fr) 112px minmax(150px, 1.4fr) 118px 76px 140px 118px 130px 216px;
   gap: 12px;
 }
 .items-cell { overflow-wrap: anywhere; }
@@ -528,27 +533,58 @@ function replaceOrder(updated) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--line, #dcded8);
+  border: 1px solid var(--line);
   border-radius: 6px;
   background: #fff;
-  color: #294e43;
+  color: var(--accent);
   font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
   transition: border-color .15s ease, background .15s ease;
 }
-.link-command:hover { border-color: #315f4b; background: #f2f7f3; }
+.link-command:hover { border-color: var(--accent); background: var(--canvas); }
 .detail-lines { display: grid; gap: 8px; margin-bottom: 16px; }
 .detail-lines > div { display: flex; gap: 16px; }
-.detail-lines span { color: #817d70; width: 90px; flex-shrink: 0; }
-.detail-item { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee9dd; }
-.detail-thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: #edece2; }
+.detail-lines span { color: var(--muted); width: 90px; flex-shrink: 0; }
+.detail-item { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.detail-thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--soft); }
 .detail-item-copy { display: flex; flex-direction: column; }
-.detail-item-copy small { color: #817d70; }
-.detail-total { margin-top: 14px; color: #294e43; }
+.detail-item-copy small { color: var(--muted); }
+.detail-total { margin-top: 14px; color: var(--accent); }
 
 /* 操作列固定在最右侧：行改为 flex，操作列 sticky 右固定，横滚时始终可见 */
-.order-management-table .management-row { display: flex; }
+@media (min-width: 1101px) {
+  .order-management-table { container-type: inline-size; }
+  .order-management-table .management-row { display: flex; }
+  /* 空间不足时将订单和操作放在首行，八个字段分两行显示。 */
+  @container (max-width: 1299px) {
+    .order-management-table .management-table-head { display: none; }
+    .order-management-table article.management-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+      overflow-wrap: anywhere;
+    }
+    .order-management-table .primary-cell { grid-column: 1 / 3; }
+    .order-management-table .management-row > .row-actions {
+      grid-area: 1 / 3 / 2 / -1;
+      position: static;
+      border: 0;
+      margin: 0;
+      padding: 0;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+    .order-management-table span[data-label]:not(.row-actions)::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 3px;
+    }
+  }
+}
 .order-management-table .management-row > * { min-width: 0; }
 /* 甄选订单：订单/客户/电话/商品/总金额/赠送积分/支付时间/状态/核销/操作 */
 .order-management-table .management-row > :nth-child(1) { flex: 1 1 140px; }
@@ -561,35 +597,33 @@ function replaceOrder(updated) {
 .order-management-table .management-row > :nth-child(8) { flex: 0 0 148px; }
 .order-management-table .management-row > :nth-child(9) { flex: 0 0 130px; }
 .order-management-table .management-row > :nth-child(10) { flex: 0 0 216px; }
-@media (max-width: 1100px) {
-  .order-management-table .management-row { display: grid; }
-}
+
 
 .amount-cell { display: flex; flex-direction: column; gap: 2px; }
 .refunded-text { color: #b3543f; }
 .row-actions { flex-wrap: wrap; }
-.link-command.is-primary { border-color: #315f4b; background: #315f4b; color: #fff; }
+.link-command.is-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
 .link-command.is-danger { border-color: #e3b7ac; color: #b3543f; }
 .link-command.is-danger:hover { background: #fdf1ee; }
-.detail-head { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0 14px; border-bottom: 1px solid #ece7da; }
+.detail-head { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0 14px; border-bottom: 1px solid var(--line); }
 .detail-head > div { display: flex; flex-direction: column; gap: 4px; }
-.detail-head small { color: #817d70; }
-.status-pill { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: #315f4b; color: #fff; font-size: 12px; }
+.detail-head small { color: var(--muted); }
+.status-pill { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; }
 .detail-order-no { font-size: 16px; }
 .detail-head-amount { text-align: right; align-items: flex-end; }
-.detail-head-amount strong { font-size: 20px; color: #294e43; }
-.detail-section { padding: 14px 0; border-bottom: 1px solid #ece7da; }
-.detail-section h3 { margin: 0 0 8px; font-size: 13px; color: #294e43; }
+.detail-head-amount strong { font-size: 20px; color: var(--accent); }
+.detail-section { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.detail-section h3 { margin: 0 0 8px; font-size: 13px; color: var(--accent); }
 .detail-grid { display: grid; gap: 8px; }
 .detail-grid > div { display: flex; gap: 16px; min-width: 0; }
-.detail-grid span { color: #817d70; width: 90px; flex-shrink: 0; }
+.detail-grid span { color: var(--muted); width: 90px; flex-shrink: 0; }
 .detail-grid strong { overflow-wrap: anywhere; }
 .mono { font-family: ui-monospace, monospace; font-size: 13px; }
-.detail-empty { margin: 0; color: #817d70; }
-.refund-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eee9dd; }
+.detail-empty { margin: 0; color: var(--muted); }
+.refund-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .refund-row:last-child { border-bottom: 0; }
 .refund-row > div { display: flex; flex-direction: column; gap: 2px; }
-.refund-row small { color: #817d70; overflow-wrap: anywhere; }
+.refund-row small { color: var(--muted); overflow-wrap: anywhere; }
 .refund-status { font-size: 12px; color: #b3543f; }
 .detail-footer-actions { display: flex; justify-content: flex-end; gap: 10px; }
 </style>

@@ -110,7 +110,7 @@ async function loadOverview() {
     <p class="metric-legend" aria-label="卡片圆点图例">
       <span><i style="background: var(--red)"></i>待处理</span>
       <span><i style="background: var(--amber)"></i>需修改</span>
-      <span><i style="background: var(--green)"></i>可发布</span>
+      <span><i style="background: var(--success)"></i>可发布</span>
       <span><i style="background: var(--ink)"></i>已发布</span>
       <span><i style="background: #c9cdc4"></i>当前为 0</span>
     </p>

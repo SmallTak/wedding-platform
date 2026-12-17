@@ -1,4 +1,5 @@
 <script setup>
+import TableSearch from '../components/TableSearch.vue'
 import RowActions from '../components/RowActions.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -10,7 +11,6 @@ import {
   HelpCircle,
   RefreshCw,
   Save,
-  Search,
   Star,
   Trash2,
 } from '@lucide/vue'
@@ -567,10 +567,7 @@ function carouselActions(item) {
       <EmptyState v-else text="未配置作品轮播，官网将隐藏该区域" />
 
       <div class="carousel-candidate-toolbar">
-        <div class="table-search">
-          <Search :size="17" />
-          <input v-model="carouselSearch" type="search" placeholder="搜索作品集" />
-        </div>
+        <TableSearch v-model="carouselSearch" placeholder="搜索作品集" aria-label="搜索轮播候选作品集" />
         <span class="section-count">可选作品 {{ filteredCarouselCandidates.length }}</span>
       </div>
       <div class="carousel-candidate-grid">

@@ -905,22 +905,22 @@ function photoActions(photo, index) {
 <style scoped>
 .upload-queue { margin: 20px 0; }
 .upload-queue-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 8px; }
-.upload-queue-heading span, .upload-queue-info > span { color: #66756d; font-size: 13px; }
-.upload-queue-item { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #edf0ed; }
+.upload-queue-heading span, .upload-queue-info > span { color: var(--muted); font-size: 13px; }
+.upload-queue-item { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--soft); }
 .upload-queue-info { flex: 1; min-width: 0; display: grid; gap: 5px; }
 .upload-queue-info > strong { font-size: 14px; overflow-wrap: anywhere; }
 .upload-queue-info :deep(.el-progress) { max-width: 480px; }
 .upload-queue-error { color: #aa4337; font-size: 13px; overflow-wrap: anywhere; }
 .upload-queue-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .submit-blocked-hint { margin: 12px 0; padding: 10px 14px; border: 1px solid #e8d9b8; border-radius: 10px; color: #8a6d2f; font-size: 13px; background: #fdf6e3; }
-.cover-hint { margin: 12px 0; padding: 10px 14px; border: 1px dashed var(--line, #dcded8); border-radius: 10px; color: var(--muted, #747972); font-size: 13px; background: #f7faf8; }
+.cover-hint { margin: 12px 0; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; background: var(--canvas); }
 .collection-dropzone { margin-top: 18px; }
 .compare-mark-row { display: flex; align-items: center; gap: 8px; padding: 8px 0 2px; flex-wrap: wrap; }
 .compare-mark-row .el-select { width: 100px; flex-shrink: 0; }
-.compare-mark-title { font-size: 12px; color: var(--muted, #747972); white-space: nowrap; }
-.compare-role-btn { padding: 4px 12px; border: 1px solid var(--line, #dcded8); border-radius: 999px; background: #fff; color: var(--ink, #282b28); font-size: 12px; cursor: pointer; white-space: nowrap; transition: border-color .15s ease, background .15s ease; }
-.compare-role-btn:hover:not(:disabled) { border-color: var(--green, #315f4b); }
-.compare-role-btn.active { background: var(--green, #315f4b); border-color: var(--green, #315f4b); color: #fff; }
+.compare-mark-title { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.compare-role-btn { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: 12px; cursor: pointer; white-space: nowrap; transition: border-color .15s ease, background .15s ease; }
+.compare-role-btn:hover:not(:disabled) { border-color: var(--accent); }
+.compare-role-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .compare-role-btn:disabled { opacity: .45; cursor: not-allowed; }
 .compare-cancel-btn { padding: 4px 10px; border: 1px solid #d8b4ac; border-radius: 999px; background: #fff; color: var(--red, #9b3b45); font-size: 12px; cursor: pointer; }
 .compare-cancel-btn:hover { background: #fdf1ef; }

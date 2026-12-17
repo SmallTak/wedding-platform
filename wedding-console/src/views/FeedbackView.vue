@@ -534,7 +534,8 @@ function feedbackActions(item) {
           range-separator="至"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
-          style="width: 260px"
+          class="feedback-date-range"
+          popper-class="feedback-calendar"
           @change="runFilter"
         />
         <el-select v-model="filters.collectionId" clearable filterable placeholder="全部作品集" @change="runFilter">

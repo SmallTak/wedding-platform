@@ -498,7 +498,7 @@ function productActions(product) {
 <template>
   <main class="dashboard-content management-content" v-loading="loading">
     <section class="dashboard-section management-panel">
-      <div class="management-toolbar">
+      <div class="management-toolbar shop-toolbar">
         <TableSearch v-if="tab === 'products'" v-model="query" placeholder="搜索商品名称或简介" aria-label="搜索商品" />
         <template v-if="tab === 'products'">
           <el-select v-model="categoryFilter" class="filter-select" placeholder="全部分类" clearable @change="onProductFilterChange">
@@ -724,56 +724,58 @@ function productActions(product) {
 
 <style scoped>
 .shop-management-table .management-row {
-  display: grid;
-  grid-template-columns: minmax(180px, 1.5fr) minmax(80px, 0.6fr) 72px 90px 80px 150px;
   gap: 12px;
   align-items: center;
 }
 
 .filter-select { width: 140px; flex-shrink: 0; }
+@media (max-width: 760px) {
+  .filter-select { width: 100%; }
+  .shop-toolbar .toolbar-commands { grid-column: 1 / -1; }
+}
 .category-management-table .management-row {
-  display: grid;
-  grid-template-columns: minmax(160px, 1.4fr) 90px 90px 90px 150px;
   gap: 12px;
   align-items: center;
 }
 .product-form { gap: 24px; }
 .form-section { display: grid; gap: 14px; }
-.form-section-title { margin: 0; padding-bottom: 8px; border-bottom: 1px solid #e4ddce; font-size: 14px; font-weight: 650; color: #2f3a33; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.form-section-sub { font-size: 12px; font-weight: 400; color: #817d70; }
+.form-section-title { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 650; color: var(--ink); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.form-section-sub { font-size: 12px; font-weight: 400; color: var(--muted); }
 .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
-.form-grid-2 > label, .text-fields > label { display: grid; gap: 8px; color: #4c514b; font-size: 13px; font-weight: 550; min-width: 0; }
+.form-grid-2 > label, .text-fields > label { display: grid; gap: 8px; color: #484743; font-size: 13px; font-weight: 550; min-width: 0; }
 .form-grid-2 > .span-2 { grid-column: span 2; }
 .form-grid-2 .el-input-number { width: 100%; }
 .text-fields { display: grid; gap: 14px; }
-.form-note { margin: 0; font-size: 12px; color: #817d70; }
+.form-note { margin: 0; font-size: 12px; color: var(--muted); }
 .variant-table-wrap { display: grid; gap: 8px; overflow-x: auto; }
 .variant-table { display: grid; gap: 8px; min-width: 640px; }
 .variant-table-head, .variant-table-row { display: grid; grid-template-columns: 96px minmax(170px, 1.6fr) 150px 130px 100px 52px; gap: 10px; align-items: center; }
-.variant-table-head { font-size: 12px; color: #817d70; padding: 0 10px; }
-.variant-table-row { padding: 8px 10px; border: 1px solid #e4ddce; border-radius: 8px; background: #fdfcf8; }
+.variant-table-head { font-size: 12px; color: var(--muted); padding: 0 10px; }
+.variant-table-row { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); }
 .variant-table-row .el-input-number { width: 100%; }
-.variant-summary { margin: 2px 0 0; font-size: 12px; color: #4c514b; }
-.variant-empty { margin: 0; font-size: 12px; color: #817d70; }
+.variant-summary { margin: 2px 0 0; font-size: 12px; color: #484743; }
+.variant-empty { margin: 0; font-size: 12px; color: var(--muted); }
 .variant-remove { border: 0; background: transparent; color: #b3543f; cursor: pointer; padding: 4px 2px; flex-shrink: 0; }
 .variant-remove:hover { text-decoration: underline; }
-.variant-add { justify-self: start; border: 1px dashed #c9c2ae; background: transparent; color: #294e43; border-radius: 6px; padding: 7px 14px; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
-.variant-add:hover { border-color: #315f4b; background: #f2f7f3; }
+.variant-add { justify-self: start; border: 1px dashed var(--gold); background: transparent; color: var(--accent); border-radius: 6px; padding: 7px 14px; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.variant-add:hover { border-color: var(--accent); background: var(--canvas); }
 @media (max-width: 720px) {
   .form-grid-2 { grid-template-columns: 1fr; }
   .form-grid-2 > .span-2 { grid-column: auto; }
 }
 .variant-count-tag { margin-top: 4px; }
 .variant-image-cell { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.variant-image-thumb { width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px dashed #c9c2ae; border-radius: 8px; background: #fbfaf6; color: #b9b29c; cursor: pointer; overflow: hidden; transition: border-color .18s ease, color .18s ease, background .18s ease; }
-.variant-image-thumb:hover { border-color: #315f4b; color: #315f4b; background: #f2f7f3; }
+.variant-image-thumb { width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px dashed var(--gold); border-radius: 8px; background: var(--canvas); color: var(--gold); cursor: pointer; overflow: hidden; transition: border-color .18s ease, color .18s ease, background .18s ease; }
+.variant-image-thumb:hover { border-color: var(--accent); color: var(--accent); background: var(--canvas); }
 .variant-image-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .variant-image-clear { border: 0; background: transparent; color: #9b3b45; cursor: pointer; padding: 4px 2px; font-size: 12px; white-space: nowrap; }
 .variant-image-clear:hover { text-decoration: underline; }
 
 /* 操作列固定在最右侧：行改为 flex，操作列 sticky 右固定，横滚时始终可见 */
-.shop-management-table .management-row,
-.category-management-table .management-row { display: flex; }
+@media (min-width: 1101px) {
+  .shop-management-table .management-row,
+  .category-management-table .management-row { display: flex; }
+}
 .shop-management-table .management-row > *,
 .category-management-table .management-row > * { min-width: 0; }
 /* 商品：首列/价格/库存/排序/状态/操作 */
@@ -789,8 +791,5 @@ function productActions(product) {
 .category-management-table .management-row > :nth-child(3) { flex: 0 0 90px; }
 .category-management-table .management-row > :nth-child(4) { flex: 0 0 90px; }
 .category-management-table .management-row > :nth-child(5) { flex: 0 0 150px; }
-@media (max-width: 1100px) {
-  .shop-management-table .management-row,
-  .category-management-table .management-row { display: grid; }
-}
+
 </style>

@@ -34,6 +34,7 @@ defineProps({
   width: auto;
   display: none;
 }
+.is-light .tangshi-logo-seal { filter: brightness(0) invert(1); }
 .is-compact .tangshi-logo-img { display: none; }
 .is-compact .tangshi-logo-seal { display: block; }
 </style>
