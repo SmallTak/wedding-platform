@@ -207,22 +207,22 @@ onUnload(() => { unloaded = true; stopCountdown() })
 
 <style scoped>
 .cart-row { display: flex; gap: 24rpx; align-items: flex-start; }
-.cart-image { width: 140rpx; height: 140rpx; border-radius: 12rpx; background: #edece2; flex-shrink: 0; }
-.cart-image-empty { display: flex; align-items: center; justify-content: center; color: #26221E; font-family: serif; }
+.cart-image { width: 140rpx; height: 140rpx; border-radius: 12rpx; background: var(--rule); flex-shrink: 0; }
+.cart-image-empty { display: flex; align-items: center; justify-content: center; color: var(--ink); font-family: serif; }
 .cart-copy { flex: 1; min-width: 0; }
 .cart-name { margin-top: 0; }
 .variant-name { display: block; margin-top: 4rpx; }
-.phone { color: #26221E; }
-.countdown { display: block; margin-top: 24rpx; text-align: center; font-size: 26rpx; color: #8A7A52; }
+.phone { color: var(--ink); }
+.countdown { display: block; margin-top: 24rpx; text-align: center; font-size: 26rpx; color: var(--accent); }
 .pay-btn { margin-top: 32rpx; }
 .cancel-btn { margin-top: 16rpx; }
 .verify-panel { display: flex; flex-direction: column; align-items: center; gap: 12rpx; text-align: center; }
-.verify-title { font-size: 28rpx; color: #26221E; letter-spacing: 4rpx; }
-.verify-code { font-size: 64rpx; font-weight: 700; letter-spacing: 10rpx; color: #26221e; }
+.verify-title { font-size: 28rpx; color: var(--ink); letter-spacing: 4rpx; }
+.verify-code { font-size: 64rpx; font-weight: 700; letter-spacing: 10rpx; color: var(--ink); }
 .verify-copy { margin-top: 8rpx; }
-.receipt { align-items: stretch; text-align: left; background: #FBF6E9; border: 1rpx dashed #BFA05A; }
-.receipt-kicker { display: block; text-align: center; letter-spacing: 6rpx; color: #8A7A52; font-size: 22rpx; }
-.receipt-name { display: block; margin-top: 18rpx; text-align: center; font-size: 30rpx; color: #26221E; }
-.receipt-row { display: flex; justify-content: space-between; margin-top: 16rpx; font-size: 26rpx; color: #5C554A; }
-.receipt-foot { display: block; margin-top: 28rpx; text-align: center; letter-spacing: 4rpx; color: #2E4A3E; font-size: 28rpx; }
+.receipt { align-items: stretch; text-align: left; background: var(--surface); border: 1rpx dashed var(--gold); }
+.receipt-kicker { display: block; text-align: center; letter-spacing: 6rpx; color: var(--accent); font-size: 22rpx; }
+.receipt-name { display: block; margin-top: 18rpx; text-align: center; font-size: 30rpx; color: var(--ink); }
+.receipt-row { display: flex; justify-content: space-between; margin-top: 16rpx; font-size: 26rpx; color: var(--subtle); }
+.receipt-foot { display: block; margin-top: 28rpx; text-align: center; letter-spacing: 4rpx; color: var(--ink); font-size: 28rpx; }
 </style>

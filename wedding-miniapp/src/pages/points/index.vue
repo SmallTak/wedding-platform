@@ -136,15 +136,15 @@ onShow(load)
 </template>
 
 <style scoped>
-.list { margin-top: 28rpx; background: #fffef9; border-radius: 18rpx; overflow: hidden; }
-.list-label { padding: 22rpx 28rpx 0; color: #857b67; font-size: 12px; letter-spacing: 2rpx; }
-.row { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; border-bottom: 1px solid #eee9dd; }
+.list { margin-top: 28rpx; background: var(--card-surface); border-radius: 18rpx; overflow: hidden; }
+.list-label { padding: 22rpx 28rpx 0; color: var(--accent); font-size: 12px; letter-spacing: 2rpx; }
+.row { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; border-bottom: 1px solid var(--rule); }
 .row:last-child { border-bottom: 0; }
 .row-copy { flex: 1; min-width: 0; }
-.row-title { display: block; font-size: 16px; line-height: 1.45; color: #302f29; }
-.row-note { display: block; margin-top: 6rpx; color: #817d70; font-size: 13px; line-height: 1.5; }
+.row-title { display: block; font-size: 16px; line-height: 1.45; color: var(--ink); }
+.row-note { display: block; margin-top: 6rpx; color: var(--subtle); font-size: 13px; line-height: 1.5; }
 .alone { margin-top: 0; }
 .delta { flex-shrink: 0; font-family: serif; font-size: 18px; line-height: 1; }
-.plus { color: #8A7A52; }
+.plus { color: var(--accent); }
 .minus { color: #8a5a32; }
 </style>

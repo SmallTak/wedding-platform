@@ -123,13 +123,13 @@ async function submit() {
 <style scoped>
 .cart-page { padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
 .cart-row { display: flex; gap: 24rpx; align-items: flex-start; }
-.cart-image { width: 160rpx; height: 160rpx; border-radius: 12rpx; background: #edece2; flex-shrink: 0; }
-.cart-image-empty { display: flex; align-items: center; justify-content: center; color: #8A7A52; font-family: serif; }
+.cart-image { width: 160rpx; height: 160rpx; border-radius: 12rpx; background: var(--rule); flex-shrink: 0; }
+.cart-image-empty { display: flex; align-items: center; justify-content: center; color: var(--accent); font-family: serif; }
 .cart-copy { flex: 1; min-width: 0; }
 .cart-name { margin-top: 0; }
 .variant-name { display: block; margin-top: 4rpx; }
 .qty-row { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; }
-.qty-btn { width: 64rpx; height: 64rpx; min-height: 64rpx; padding: 0; border-radius: 50%; background: #ece9de; color: #26221E; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+.qty-btn { width: 64rpx; height: 64rpx; min-height: 64rpx; padding: 0; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; }
 .qty-value { min-width: 48rpx; text-align: center; font-size: 16px; }
 .remove { margin-left: auto; }
 .total-row { display: flex; align-items: center; justify-content: space-between; }
@@ -137,8 +137,8 @@ async function submit() {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between; gap: 24rpx;
   padding: 18rpx 36rpx calc(18rpx + env(safe-area-inset-bottom));
-  background: #fffef9; border-top: 1px solid #e7e2d6;
+  background: var(--card-surface); border-top: 1px solid var(--rule);
 }
-.buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: #8A7A52; }
+.buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: var(--accent); }
 .buy { flex: 0 0 auto; min-width: 240rpx; }
 </style>

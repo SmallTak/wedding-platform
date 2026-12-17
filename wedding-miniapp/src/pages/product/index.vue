@@ -167,7 +167,7 @@ onShareAppMessage(() => ({
     <view v-if="loading && !product" class="empty">正在准备这件彩妆…</view>
     <view v-else-if="error && !product" class="empty">{{ error }}<button class="secondary" @tap="load">重新加载</button></view>
     <template v-else-if="product">
-      <swiper v-if="images.length" class="gallery" :current="swiperCurrent" @change="swiperCurrent = $event.detail.current" :indicator-dots="images.length > 1" indicator-color="rgba(255,254,249,.45)" indicator-active-color="#fffef9" :circular="images.length > 1" :autoplay="images.length > 1" interval="4200">
+      <swiper v-if="images.length" class="gallery" :current="swiperCurrent" @change="swiperCurrent = $event.detail.current" :indicator-dots="images.length > 1" indicator-color="rgba(255,255,255,.45)" indicator-active-color="#ffffff" :circular="images.length > 1" :autoplay="images.length > 1" interval="4200">
         <swiper-item v-for="(path, index) in images" :key="path">
           <image :src="media(path)" mode="aspectFill" @tap="preview(index)" />
         </swiper-item>
@@ -236,18 +236,18 @@ onShareAppMessage(() => ({
 
 <style scoped>
 .product-page { padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
-.gallery { height: 750rpx; margin: -40rpx -36rpx 28rpx; background: #e8e4d8; }
+.gallery { height: 750rpx; margin: -40rpx -36rpx 28rpx; background: var(--rule); }
 .gallery image { width: 100%; height: 750rpx; display: block; }
 .price-row { display: flex; align-items: baseline; gap: 10rpx; margin: 8rpx 0 16rpx; }
 .price-row .amount { line-height: 1; }
-.price-unit { color: #8A7A52; font-size: 14px; }
+.price-unit { color: var(--accent); font-size: 14px; }
 .stock { margin-left: auto; }
 .variant-block { margin-top: 28rpx; }
-.variant-label { display: block; color: #26221E; font-size: 14px; margin-bottom: 12rpx; }
+.variant-label { display: block; color: var(--ink); font-size: 14px; margin-bottom: 12rpx; }
 .variant-list { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.variant-chip { padding: 12rpx 22rpx; border: 1px solid #d8d0ba; border-radius: 999rpx; font-size: 13px; color: #4c463c; background: #fffef9; }
-.variant-chip.selected { border-color: #26221E; color: #26221E; background: #F3EEE3; font-weight: 600; }
-.variant-chip.disabled { color: #b7b2a6; border-color: #e7e2d6; background: #f6f3ea; text-decoration: line-through; }
+.variant-chip { padding: 12rpx 22rpx; border: 1px solid var(--border); border-radius: 999rpx; font-size: 13px; color: var(--ink); background: var(--card-surface); }
+.variant-chip.selected { border-color: var(--ink); color: var(--ink); background: var(--surface); font-weight: 600; }
+.variant-chip.disabled { color: var(--disabled); border-color: var(--rule); background: var(--surface); text-decoration: line-through; }
 .params-block { margin-top: 32rpx; }
 .params-block .subtitle { margin-bottom: 8rpx; }
 .block { margin-top: 36rpx; }
@@ -258,9 +258,9 @@ onShareAppMessage(() => ({
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between; gap: 24rpx;
   padding: 18rpx 36rpx calc(18rpx + env(safe-area-inset-bottom));
-  background: #fffef9; border-top: 1px solid #e7e2d6;
+  background: var(--card-surface); border-top: 1px solid var(--rule);
 }
-.buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: #8A7A52; }
+.buy-points { display: block; font-family: serif; font-size: 22px; line-height: 1.2; color: var(--accent); }
 .buy { flex: 0 0 auto; min-width: 200rpx; }
 .buy-actions { display: flex; gap: 12rpx; flex-shrink: 0; }
 .add-cart, .buy-now { min-width: 154rpx; padding-left: 18rpx; padding-right: 18rpx; }

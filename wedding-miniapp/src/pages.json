@@ -15,9 +15,7 @@
     {
       "path": "pages/works/index",
       "style": {
-        "navigationBarTitleText": "糖诗妆造",
-        "navigationBarBackgroundColor": "#FAFAF8",
-        "backgroundColor": "#FAFAF8"
+        "navigationBarTitleText": "糖诗妆造"
       }
     },
     {
@@ -41,9 +39,7 @@
     {
       "path": "pages/detail/index",
       "style": {
-        "navigationBarTitleText": "作品集",
-        "navigationBarBackgroundColor": "#FAFAF8",
-        "backgroundColor": "#FAFAF8"
+        "navigationBarTitleText": "作品集"
       }
     },
     {
@@ -97,15 +93,14 @@
     {
       "path": "pages/about/index",
       "style": {
-        "navigationBarTitleText": "关于糖诗",
-        "navigationBarBackgroundColor": "#FAFAF8"
+        "navigationBarTitleText": "关于糖诗"
       }
     }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarBackgroundColor": "#FAF7F2",
-    "backgroundColor": "#FAF7F2"
+    "navigationBarBackgroundColor": "#FAFAF8",
+    "backgroundColor": "#FAFAF8"
   },
   "tabBar": {
     "color": "#787773",

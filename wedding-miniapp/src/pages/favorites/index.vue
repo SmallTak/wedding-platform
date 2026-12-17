@@ -97,12 +97,12 @@ onReachBottom(() => { if (page.value < pages.value) load() })
   </template>
 </view></template>
 <style scoped>
-.inspiration-progress{margin:28rpx 0 8rpx;padding:28rpx;background:#fffef9;border:1rpx solid #E4DDCE;border-radius:12rpx}
+.inspiration-progress{margin:28rpx 0 8rpx;padding:28rpx;background:var(--card-surface);border:1rpx solid var(--rule);border-radius:12rpx}
 .inspiration-head{display:flex;justify-content:space-between;align-items:baseline}
-.inspiration-title{font-size:30rpx;letter-spacing:4rpx;color:#2E4A3E}
-.inspiration-count{font-size:24rpx;color:#8A7A52}
-.inspiration-bar{margin-top:18rpx;height:10rpx;border-radius:5rpx;background:#EDE8DA;overflow:hidden}
-.inspiration-fill{height:100%;background:#BFA05A;border-radius:5rpx;transition:width .4s ease}
-.inspiration-note{display:block;margin-top:16rpx;font-size:24rpx;line-height:1.7;color:#817d70}
-.favorite-item{background:#fffef9;border-radius:12rpx;overflow:hidden;margin:28rpx 0}.reference-summary{margin:24rpx 0;padding:24rpx;background:#edece2;border-radius:12rpx}.reference-summary .muted{margin-bottom:12px}.favorite-actions{display:flex;align-items:center;gap:8px;padding:0 26rpx 20rpx}.favorite-actions .reference-button{flex:1;min-width:0;min-height:44px;padding:8px;font-size:13px}.favorite-actions .remove-favorite{flex:0 0 72px;min-height:44px;margin-left:auto;padding:8px 0;font-size:13px}.unavailable{padding:30rpx}.empty-symbol{display:block;font-size:80rpx;color:#857b67;margin-bottom:20rpx}
+.inspiration-title{font-size:30rpx;letter-spacing:4rpx;color:var(--ink)}
+.inspiration-count{font-size:24rpx;color:var(--accent)}
+.inspiration-bar{margin-top:18rpx;height:10rpx;border-radius:5rpx;background:var(--surface);overflow:hidden}
+.inspiration-fill{height:100%;background:var(--gold);border-radius:5rpx;transition:width .4s ease}
+.inspiration-note{display:block;margin-top:16rpx;font-size:24rpx;line-height:1.7;color:var(--subtle)}
+.favorite-item{background:var(--card-surface);border-radius:12rpx;overflow:hidden;margin:28rpx 0}.reference-summary{margin:24rpx 0;padding:24rpx;background:var(--rule);border-radius:12rpx}.reference-summary .muted{margin-bottom:12px}.favorite-actions{display:flex;align-items:center;gap:8px;padding:0 26rpx 20rpx}.favorite-actions .reference-button{flex:1;min-width:0;min-height:44px;padding:8px;font-size:13px}.favorite-actions .remove-favorite{flex:0 0 72px;min-height:44px;margin-left:auto;padding:8px 0;font-size:13px}.unavailable{padding:30rpx}.empty-symbol{display:block;font-size:80rpx;color:var(--accent);margin-bottom:20rpx}
 </style>

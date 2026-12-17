@@ -5,6 +5,8 @@
 
 ## 2026-12-17
 
+- 统一小程序页面背景、导航、文字、按钮和卡片颜色。wedding-miniapp 执行 npm test（18 项）、npm run build、npm run build:h5 通过。H5 390×844 对比四栏及商品和作品详情，核对微信构建的全局样式。未上传或部署。
+
 - 统一小程序作品列表和详情与首页的配色。wedding-miniapp 的 npm test（18 项）、npm run build、npm run build:h5 通过。H5 模拟 390×844 从首页进入主题妆造和作品详情，320×568 检查搜索空结果。未上传或部署。
 
 - 统一首页婚礼定制与其他入口，优化首屏引导、项目间距与品牌介绍。wedding-miniapp 执行 npm test（18 项）、npm run build、npm run build:h5 通过。H5 模拟 320×568、390×844、430×932 检查 11 个入口，点击婚礼定制后作品请求携带对应分类 ID。未上传或部署。

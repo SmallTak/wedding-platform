@@ -168,33 +168,33 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 </template>
 
 <style scoped>
-.home-root { background:#fafaf8; color:#252525; font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
+.home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
 .projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 34rpx 36rpx; text-align:center; }
 .heading { font-size:42rpx; letter-spacing:7rpx; }
-.english,.since { color:#76654e; font:11px Georgia,serif; letter-spacing:6rpx; }
+.english,.since { color:var(--accent); font:11px Georgia,serif; letter-spacing:6rpx; }
 .english { display:flex; align-items:center; justify-content:center; margin:10rpx 0 35rpx; }
-.english::before,.english::after { content:""; width:66rpx; margin:0 22rpx; height:1px; background:#b5a184; }
+.english::before,.english::after { content:""; width:66rpx; margin:0 22rpx; height:1px; background:var(--gold); }
 .grid { display:grid; grid-template-columns:repeat(2,1fr); }
 .cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:174rpx; line-height:1.45; font-size:max(14px,30rpx); letter-spacing:2rpx; }
 .cell text { margin-top:10rpx; }
 .cell:last-child:nth-child(odd) { grid-column:1 / -1; }
-.cell:nth-child(n+3) { border-top:1px solid #eae9e6; }
-.cell:nth-child(even)::before { content:""; position:absolute; left:0; top:12%; height:76%; width:1px; background:#eae9e6; }
+.cell:nth-child(n+3) { border-top:1px solid var(--rule); }
+.cell:nth-child(even)::before { content:""; position:absolute; left:0; top:12%; height:76%; width:1px; background:var(--rule); }
 .cell image { width:88rpx; height:80rpx; }
-.pressed { background:#eae9e6; }
-.story { padding:64rpx 48rpx; background:#f2f1ed; font-size:14px; letter-spacing:1rpx; line-height:1.9; }
+.pressed { background:var(--rule); }
+.story { padding:64rpx 48rpx; background:var(--surface); font-size:14px; letter-spacing:1rpx; line-height:1.9; }
 .story-pressed { background:#edece7; }
 .story .heading { margin:20rpx 0; line-height:1.35; font-size:48rpx; }
-.quote { margin-top:42rpx; padding-left:24rpx; border-left:1px solid #b5a184; font-size:30rpx; }
-.signature { display:flex; align-items:center; justify-content:flex-end; font-size:13px; color:#635b50; margin:18rpx 0 36rpx; }
-.signature::before { content:""; width:52rpx; height:1px; background:#b5a184; margin-right:16rpx; }
-.read { border-bottom:1px solid #b5a184; padding-bottom:8rpx; letter-spacing:2rpx; }
-.solar { font-size:13px; margin-top:40rpx; color:#716b60; }
-.greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,247,242,.78);pointer-events:none}
+.quote { margin-top:42rpx; padding-left:24rpx; border-left:1px solid var(--gold); font-size:30rpx; }
+.signature { display:flex; align-items:center; justify-content:flex-end; font-size:13px; color:var(--subtle); margin:18rpx 0 36rpx; }
+.signature::before { content:""; width:52rpx; height:1px; background:var(--gold); margin-right:16rpx; }
+.read { border-bottom:1px solid var(--gold); padding-bottom:8rpx; letter-spacing:2rpx; }
+.solar { font-size:13px; margin-top:40rpx; color:var(--subtle); }
+.greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,250,248,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
-.greet-card{width:640rpx;max-width:100%;padding:52rpx 40rpx 44rpx;display:flex;flex-direction:column;align-items:center;gap:20rpx;background:#FFFEF9;border:1rpx solid #E4DDCE;box-shadow:0 24rpx 70rpx rgba(38,34,30,.12);animation:greet-in .45s ease-out}
-.greet-rule{width:72rpx;height:1rpx;background:#BFA05A}
-.greet-word{color:#26221E;font-size:46rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
-.greet-gift{color:#8A7A52;font-size:28rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
+.greet-card{width:640rpx;max-width:100%;padding:52rpx 40rpx 44rpx;display:flex;flex-direction:column;align-items:center;gap:20rpx;background:var(--card-surface);border:1rpx solid var(--rule);box-shadow:0 24rpx 70rpx rgba(37,37,37,.12);animation:greet-in .45s ease-out}
+.greet-rule{width:72rpx;height:1rpx;background:var(--gold)}
+.greet-word{color:var(--ink);font-size:46rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
+.greet-gift{color:var(--accent);font-size:28rpx;letter-spacing:2rpx;line-height:1.5;text-align:center;font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 @keyframes greet-in{0%{transform:scale(.3)}100%{transform:scale(1)}}
 </style>

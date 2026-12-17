@@ -27,16 +27,16 @@ const history = [
   </view>
 </template>
 <style scoped>
-.about { background:#fafaf8; color:#252525; font:30rpx/1.95 "Songti SC",serif; letter-spacing:2rpx; }
-.letter { padding:72rpx 50rpx; background:linear-gradient(135deg,#edeae2,#fafaf8); }
+.about { background:var(--paper); color:var(--ink); font:30rpx/1.95 "Songti SC",serif; letter-spacing:2rpx; }
+.letter { padding:72rpx 50rpx; background:linear-gradient(135deg,var(--surface),var(--paper)); }
 .letter view { margin-top:22rpx; }
 .letter .intro { margin-top:60rpx; }
 .name { font-size:64rpx; line-height:1.3; }
 .heading { text-align:center; font-size:46rpx; margin:0 0 48rpx; }
-.timeline { margin:0 54rpx 70rpx 70rpx; border-left:1px solid #b5a184; }
+.timeline { margin:0 54rpx 70rpx 70rpx; border-left:1px solid var(--gold); }
 .event { position:relative; padding:0 0 36rpx 38rpx; }
-.event::before { content:""; position:absolute; left:-5px; top:22rpx; width:9px; height:9px; border-radius:50%; background:#b5a184; }
+.event::before { content:""; position:absolute; left:-5px; top:22rpx; width:9px; height:9px; border-radius:50%; background:var(--gold); }
 .year { font:italic 46rpx Georgia,serif; margin-bottom:14rpx; }
-.note { background:#323230; color:#fafaf8; padding:66rpx 50rpx; font-size:36rpx; }
+.note { background:var(--ink); color:var(--paper); padding:66rpx 50rpx; font-size:36rpx; }
 .note view { text-align:right; margin-top:28rpx; font-size:28rpx; }
 </style>
