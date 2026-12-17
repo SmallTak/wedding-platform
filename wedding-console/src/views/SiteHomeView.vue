@@ -77,11 +77,8 @@ const limits = {
 
 const filteredCarouselCandidates = computed(() => {
   const keyword = carouselSearch.value.trim().toLocaleLowerCase()
-  const options = miniapp.value
-    ? carouselCandidates.value.filter(item => item.width > 0 && item.height > item.width)
-    : carouselCandidates.value
-  if (!keyword) return options
-  return options.filter((candidate) =>
+  if (!keyword) return carouselCandidates.value
+  return carouselCandidates.value.filter((candidate) =>
     [
       candidate.collectionTitle,
       candidate.locationText,
@@ -240,7 +237,6 @@ function carouselFocusPointStyle(item) {
  */
 function carouselInvalidText(reason) {
   return {
-    MINIAPP_PORTRAIT_REQUIRED: '小程序轮播仅支持竖图',
     COLLECTION_NOT_AVAILABLE: '作品已删除或不存在',
     COLLECTION_NOT_PUBLIC: '作品已下架、隐藏或审核状态发生变化',
     COLLECTION_COVER_REQUIRED: '作品集未设置封面',
@@ -398,10 +394,6 @@ function candidateMeta(candidate) {
  */
 async function saveCarousel() {
   if (carouselSaving.value) return
-  if (miniapp.value && carouselItems.value.some(item => !(item.width > 0 && item.height > item.width))) {
-    ElMessage.warning('小程序轮播仅支持竖图，请先移除不符合要求的图片')
-    return
-  }
   carouselSaving.value = true
   try {
     const items = normalizeCarouselOrder(orderedCarouselItems.value).map(({
@@ -521,7 +513,7 @@ function carouselActions(item) {
         <button type="button" :disabled="loading || carouselSaving" :aria-pressed="!miniapp" @click="showChannel(false)">官网轮播</button>
         <button type="button" :disabled="loading || carouselSaving" :aria-pressed="miniapp" @click="showChannel(true)">小程序轮播</button>
       </div>
-      <p class="homepage-inline-help">{{ miniapp ? '仅支持竖图（高度大于宽度），推荐 9:16，1080 × 1920 像素。' : '建议使用 16:9 横图，同时预览手机浏览器的取景。' }}只发布当前端，切换时保留另一端草稿。</p>
+      <p class="homepage-inline-help">{{ miniapp ? '推荐使用 9:16 竖图（1080 × 1920 像素）。横图和方图也可使用，全屏展示时边缘可能被裁切，请预览并调整焦点。' : '建议使用 16:9 横图，同时预览手机浏览器的取景。' }}只发布当前端，切换时保留另一端草稿。</p>
       <div class="management-toolbar homepage-toolbar">
         <div class="homepage-panel-title">
           <strong>{{ channelName }}首页</strong>

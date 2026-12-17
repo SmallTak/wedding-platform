@@ -16,7 +16,7 @@ top = uni.getMenuButtonBoundingClientRect().top
 onShow(() => { visible.value = true })
 onHide(() => { visible.value = false })
 watch(() => props.photos, () => { failed.value = [] })
-const slides = computed(() => (props.photos || []).filter(photo => photo.width > 0 && photo.height > photo.width).slice(0, 5).map(photo => ({
+const slides = computed(() => (props.photos || []).slice(0, 5).map(photo => ({
   id: photo.photoId,
   collection: photo.collectionId,
   src: media(photo.previewUrl) || media(photo.thumbnailUrl),

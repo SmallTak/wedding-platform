@@ -5,6 +5,7 @@
 
 ## 2026-12-17
 
+- 取消小程序轮播方向限制，9:16 竖图仅作推荐。横图与方图可选、可发布、可混播，后台提示全屏裁切。gradle test --offline --tests '*OperationsFlowTests.homepageCarousel*'、工作台 npm run build、小程序 npm test、npm run build、npm run build:h5 通过。H5 模拟验证三种混排组合，首屏高度稳定。未部署或上传。
 - 小程序轮播仅允许竖图，推荐 9:16。工作台候选、服务端保存、自动推荐和客户端独立校验，旧横图与方图标记失效，官网仍支持横图。后端 gradle test --offline、工作台 npm run build、小程序 npm test（18 项）、npm run build 和 npm run build:h5 通过。H5 模拟验证混排、无竖图及全竖图，未部署或上传。
 - 小程序首页和关于页统一使用「糖诗历程」。关于页新增品牌起源和扎根周口的年数，随年份更新。wedding-miniapp 执行 npm run build 通过，已核对两页 WXML，未上传。
 
