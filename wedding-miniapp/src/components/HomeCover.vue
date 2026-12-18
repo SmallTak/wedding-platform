@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { onShow, onHide } from '@dcloudio/uni-app'
 import { media } from '../lib/api'
 
-const props = defineProps({ photos: Array })
+const props = defineProps({ photos: Array, pending: Boolean })
 defineEmits(['explore'])
 const current = ref(0)
 const visible = ref(true)
@@ -23,6 +23,8 @@ const slides = computed(() => (props.photos || []).slice(0, 5).map(photo => ({
   position: (photo.focalX ?? 50) + '% ' + (photo.focalY ?? 50) + '%',
 })).filter(item => item.src && !failed.value.includes(item.id)))
 
+const empty = computed(() => !props.pending && !slides.value.length)
+
 watch(slides, (photos, previous) => {
   if (photos[current.value]?.id !== previous[current.value]?.id) {
     current.value = 0
@@ -39,7 +41,7 @@ function open(id) {
 </script>
 
 <template>
-  <view class="cover">
+  <view class="cover" :class="{ emptyCover: empty }">
     <swiper v-if="slides.length" class="slides" :current="current" :circular="slides.length > 1"
       :autoplay="visible && slides.length > 1" :interval="6000" :duration="550"
       @change="current = $event.detail.current">
@@ -49,14 +51,13 @@ function open(id) {
         </view>
       </swiper-item>
     </swiper>
-    <image v-else class="photo" mode="aspectFill" src="/static/brand/cover.jpg" />
     <view class="shade" />
     <view class="wordmark" :style="{ top: top + 'px' }">糖诗美学<text>TANGSHI</text></view>
-    <view class="caption">重要场合，找糖诗<text>糖诗一站式变美空间</text></view>
+    <view class="caption" :style="{ paddingTop: empty ? (top + 84) + 'px' : '0px' }">重要场合，找糖诗<text>糖诗一站式变美空间</text></view>
     <view v-if="slides.length > 1" class="dots">
       <view v-for="(slide, i) in slides" :key="slide.id" class="dot" :class="{ active: i === current }" />
     </view>
-    <view class="guide" @tap="$emit('explore')" role="button" hover-class="guide-pressed">
+    <view v-if="!empty" class="guide" @tap="$emit('explore')" role="button" hover-class="guide-pressed">
       探索项目<view class="down" />
     </view>
   </view>
@@ -67,6 +68,8 @@ function open(id) {
 /* #ifdef H5 */
 .cover { height:calc(100vh - var(--window-bottom)); height:calc(100dvh - var(--window-bottom)); }
 /* #endif */
+.cover.emptyCover { height:auto; }
+.emptyCover .caption { position:relative; bottom:auto; left:auto; padding:0 6.4% 32px; }
 .slides,.photo { width:100%; height:100%; background-size:cover; }
 
 .probe { width:1px; height:1px; opacity:0; }
