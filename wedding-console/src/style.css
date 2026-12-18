@@ -1386,34 +1386,35 @@ textarea {
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
-  grid-template-columns: minmax(0, 560px) minmax(320px, 370px);
+  grid-template-columns: minmax(0, min(960px, 118svh)) clamp(300px, 27vw, 370px);
   justify-content: center;
   align-items: center;
-  gap: clamp(60px, 10vw, 180px);
-  padding: 6vh 7vw;
+  gap: clamp(40px, 7vw, 128px);
+  padding: 5vh 5vw;
   background: #fff;
 }
 
 .login-visual {
   margin: 0;
   width: 100%;
-  max-width: 64svh;
   justify-self: end;
 }
 
 .login-visual img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 3 / 2;
   object-fit: cover;
-  object-position: 50% 20%;
-  filter: grayscale(1);
 }
 
 .login-visual figcaption {
   display: flex;
   justify-content: space-between;
-  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ink);
   font: 12px/1.6 Georgia, "Songti SC", serif;
   letter-spacing: .12em;
 }
@@ -2718,10 +2719,6 @@ textarea {
   white-space: nowrap;
 }
 
-.photo-management-content {
-  max-width: 1600px;
-}
-
 .photo-page-heading {
   min-height: 66px;
   display: grid;
@@ -2812,6 +2809,9 @@ textarea {
 }
 
 .photo-item {
+  --photo-inset: 12px;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -2884,14 +2884,17 @@ textarea {
 }
 
 .photo-meta {
-  padding: 12px;
+  padding: var(--photo-inset);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 5px;
 }
 
 .photo-meta strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3200,7 +3203,9 @@ textarea {
 .review-photo-item > span,
 .review-photo-item > small {
   display: block;
-  padding: 7px 9px 0;
+  padding: 8px 10px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
   font-size: 12px;
 }
 
@@ -3211,6 +3216,7 @@ textarea {
   line-height: 1.5;
 }
 
+.review-photo-item > span:last-child { padding-bottom: 8px; }
 .review-photo-item > span {
   color: var(--muted);
 }
@@ -3385,6 +3391,7 @@ textarea {
   }
 
   .photo-toolbar-band .toolbar-commands {
+    margin-left: 0;
     justify-content: flex-start;
   }
 }
@@ -3535,6 +3542,8 @@ textarea {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .photo-toolbar-band .toolbar-commands > button:last-of-type { grid-column: 1 / -1; }
 
   .photo-toolbar-band .toolbar-commands > button {
     width: 100%;
@@ -5434,7 +5443,7 @@ article.creator-row {
 .photo-commands.managed-row-actions {
   flex-wrap: nowrap;
   justify-content: space-between;
-  padding: 8px;
+  padding: 8px var(--photo-inset);
 }
 
 .carousel-row-actions.managed-row-actions,
@@ -5710,7 +5719,8 @@ article.creator-row {
 .compare-heading p {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.65;
 }
 .compare-group-list {
   display: grid;
@@ -5718,17 +5728,19 @@ article.creator-row {
   margin-top: 16px;
 }
 .compare-group {
-  display: flex;
+  display: grid;
+  grid-template-columns: 140px auto 140px auto;
+  justify-content: start;
   align-items: center;
   gap: 14px;
 }
 .compare-group figure {
   margin: 0;
-  width: 140px;
+  min-width: 0;
 }
 .compare-group figure img {
-  width: 140px;
-  height: 105px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: 6px;
   display: block;
@@ -5740,6 +5752,11 @@ article.creator-row {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .compare-section { padding: 14px; margin-top: 18px; }
+  .compare-heading { flex-direction: column; gap: 12px; }
+  .compare-group { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; }
 }
 .compare-group-arrow {
   color: var(--muted);

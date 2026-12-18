@@ -672,10 +672,10 @@ function photoActions(photo, index) {
     </section>
 
     <div v-if="publishedLocked" class="locked-notice">
-      当前作品集已发布，图片上传、排序、封面和删除操作已锁定；对比图标记仍可修改和取消，保存后立即生效。
+      作品集已发布，无法重复提交审核或更改图片、排序和封面。仍可调整对比图标记，保存后立即生效。
     </div>
 
-    <div v-if="!canSubmit && submitBlockedReason" class="submit-blocked-hint">
+    <div v-else-if="!canSubmit && submitBlockedReason" class="submit-blocked-hint">
       暂时不能提交审核：{{ submitBlockedReason }}
     </div>
 
@@ -741,34 +741,35 @@ function photoActions(photo, index) {
           <el-select
             :model-value="compareMarkOf(photo)?.group ?? ''"
             placeholder="未标记"
-            size="small"
-            style="width: 112px"
+            aria-label="对比图分组"
             @update:model-value="(value) => setCompareGroup(photo, value)"
           >
             <el-option label="未标记" value="" />
             <el-option v-for="n in compareGroupNumbers" :key="n" :label="`第 ${n} 组`" :value="n" />
             <el-option label="新建组" value="new" />
           </el-select>
-          <button
-            type="button"
-            class="compare-role-btn"
-            :class="{ active: compareMarkOf(photo)?.role === 'BEFORE' }"
-            :disabled="!compareMarkOf(photo)"
-            @click="setCompareRole(photo, 'BEFORE')"
-          >妆前</button>
-          <button
-            type="button"
-            class="compare-role-btn"
-            :class="{ active: compareMarkOf(photo)?.role === 'AFTER' }"
-            :disabled="!compareMarkOf(photo)"
-            @click="setCompareRole(photo, 'AFTER')"
-          >妆后</button>
-          <button
-            v-if="compareMarkOf(photo)"
-            type="button"
-            class="compare-cancel-btn"
-            @click="cancelCompareMark(photo)"
-          >取消标记</button>
+          <div class="compare-buttons" role="group" aria-label="对比图标记">
+            <button
+              type="button"
+              class="compare-role-btn"
+              :aria-pressed="compareMarkOf(photo)?.role === 'BEFORE'"
+              :disabled="!compareMarkOf(photo)"
+              @click="setCompareRole(photo, 'BEFORE')"
+            >妆前</button>
+            <button
+              type="button"
+              class="compare-role-btn"
+              :aria-pressed="compareMarkOf(photo)?.role === 'AFTER'"
+              :disabled="!compareMarkOf(photo)"
+              @click="setCompareRole(photo, 'AFTER')"
+            >妆后</button>
+            <button
+              v-if="compareMarkOf(photo)"
+              type="button"
+              class="compare-cancel-btn"
+              @click="cancelCompareMark(photo)"
+            >取消标记</button>
+          </div>
         </div>
         <RowActions class="photo-commands" :label="photo.originalName" :actions="photoActions(photo, index)" :note="publishedLocked ? '已发布 · 图片操作已锁定' : ''" />
       </article>
@@ -915,16 +916,37 @@ function photoActions(photo, index) {
 .submit-blocked-hint { margin: 12px 0; padding: 10px 14px; border: 1px solid #e8d9b8; border-radius: 10px; color: #8a6d2f; font-size: 13px; background: #fdf6e3; }
 .cover-hint { margin: 12px 0; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; background: var(--canvas); }
 .collection-dropzone { margin-top: 18px; }
-.compare-mark-row { display: flex; align-items: center; gap: 8px; padding: 8px 0 2px; flex-wrap: wrap; }
-.compare-mark-row .el-select { width: 100px; flex-shrink: 0; }
-.compare-mark-title { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.compare-role-btn { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: 12px; cursor: pointer; white-space: nowrap; transition: border-color .15s ease, background .15s ease; }
-.compare-role-btn:hover:not(:disabled) { border-color: var(--accent); }
-.compare-role-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.compare-role-btn:disabled { opacity: .45; cursor: not-allowed; }
-.compare-cancel-btn { padding: 4px 10px; border: 1px solid #d8b4ac; border-radius: 999px; background: #fff; color: var(--red, #9b3b45); font-size: 12px; cursor: pointer; }
-.compare-cancel-btn:hover { background: #fdf1ef; }
-.compare-save-actions { display: flex; align-items: center; gap: 10px; }
+.compare-mark-row {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0 var(--photo-inset) 12px;
+}
+.compare-mark-title { font-size: 13px; color: var(--muted); }
+.compare-buttons {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+}
+.compare-buttons button {
+  flex: 1;
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.compare-buttons button:hover:not(:disabled) { border-color: var(--accent); }
+.compare-buttons button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: white; }
+.compare-buttons button:disabled { background: var(--canvas); color: var(--muted); cursor: not-allowed; }
+.compare-buttons .compare-cancel-btn { flex: 0 0 auto; padding-inline: 8px; color: var(--red); }
+.compare-save-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .compare-dirty-hint { color: var(--red, #9b3b45); font-size: 13px; }
 .compare-group-cancel { align-self: center; padding: 5px 12px; border: 1px solid #d8b4ac; border-radius: 999px; background: #fff; color: var(--red, #9b3b45); font-size: 12px; cursor: pointer; white-space: nowrap; }
 .compare-group-cancel:hover { background: #fdf1ef; }
@@ -933,5 +955,12 @@ function photoActions(photo, index) {
   .upload-queue { padding: 14px; }
   .upload-queue-item { align-items: stretch; flex-direction: column; gap: 8px; }
   .upload-queue-actions { justify-content: flex-end; }
+}
+@media (max-width: 760px) {
+  .compare-buttons button { min-height: 40px; }
+  .compare-mark-row :deep(.el-select__wrapper) { min-height: 40px; }
+  .compare-group-cancel { grid-column: 1 / -1; justify-self: end; min-height: 40px; }
+  .upload-queue-item { flex-wrap: wrap; gap: 10px; }
+  .upload-queue-info { flex-basis: 100%; }
 }
 </style>
