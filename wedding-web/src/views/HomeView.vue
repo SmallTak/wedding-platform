@@ -11,8 +11,6 @@ import {
   Star,
   X,
 } from '@lucide/vue'
-import galleryCover from '../assets/gallery-cover.jpg'
-import localHeroImage from '../assets/wedding-hero-opt.jpg'
 import { publicApi } from '../api/public'
 import brandMark from '../assets/brand/mark-dark.svg'
 import BrandLogo from '../components/BrandLogo.vue'
@@ -20,7 +18,6 @@ import FavoriteButton from '../components/FavoriteButton.vue'
 import { useCustomerFavoritesStore } from '../stores/customerFavorites'
 
 const menuOpen = ref(false)
-const heroImage = localHeroImage
 const searchOpen = ref(false)
 const searchTrigger = ref(null)
 const menuTrigger = ref(null)
@@ -32,14 +29,12 @@ const categories = ref([])
 const categoriesError = ref(false)
 const collections = ref([])
 const feedback = ref([])
-const carousel = ref([])
 const about = ref({ summary: '', offerings: [] })
 const solarTerm = ref(null)
 const currentWorkIndex = ref(0)
 const keyword = ref('')
 const appliedKeyword = ref('')
 const selectedCategoryId = ref(null)
-const fallbackSlide = { previewUrl: galleryCover, focalX: 79, focalY: 22 }
 const numberLabel = (value) => String(value).padStart(2, '0')
 
 // Sample only a tiny thumbnail. Cross-origin media may disallow canvas reads.
@@ -64,12 +59,11 @@ function measureCover(event) {
   }
 }
 
-function useFallback(event) {
-  const image = event.currentTarget
-  if (image.getAttribute('src') !== galleryCover) {
-    image.src = galleryCover
-    image.style.objectPosition = '79% 22%'
-  }
+function discardSlide(slide) {
+  const index = workSlides.value.indexOf(slide)
+  if (index < 0) return
+  if (index < currentWorkIndex.value) currentWorkIndex.value--
+  workSlides.value.splice(index, 1)
 }
 
 let workTimer = null
@@ -77,8 +71,7 @@ let touchStartX = 0
 let touchStartY = 0
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const workPaused = ref(Boolean(reduceMotion))
-const workSlides = computed(() => carousel.value.slice(0, 5))
-const coverSlides = computed(() => workSlides.value.length ? workSlides.value : [fallbackSlide])
+const workSlides = ref([])
 const activeSlide = computed(() => workSlides.value[currentWorkIndex.value] || null)
 const isFilteringWorks = computed(() =>
   Boolean(appliedKeyword.value) || selectedCategoryId.value !== null,
@@ -192,7 +185,9 @@ async function loadHomepage() {
     const { data } = await publicApi.home()
     collections.value = data.collections || []
     feedback.value = data.feedback || []
-    carousel.value = data.carousel || []
+    workSlides.value = (data.carousel || []).slice(0, 5)
+      .map(slide => ({ ...slide, src: slide.previewUrl || slide.thumbnailUrl || slide.originalUrl, ready: false }))
+      .filter(slide => slide.src)
     about.value = {
       summary: data.about?.summary || '',
       offerings: Array.isArray(data.about?.offerings) ? data.about.offerings : [],
@@ -201,7 +196,7 @@ async function loadHomepage() {
   } catch {
     collections.value = []
     feedback.value = []
-    carousel.value = []
+    workSlides.value = []
     loadError.value = '首页内容暂时无法加载，请稍后再试。'
   } finally {
     loading.value = false
@@ -215,7 +210,8 @@ function startWorkRotation() {
   stopWorkRotation()
   if (workPaused.value || workSlides.value.length < 2) return
   workTimer = window.setInterval(() => {
-    currentWorkIndex.value = (currentWorkIndex.value + 1) % workSlides.value.length
+    const next = (currentWorkIndex.value + 1) % workSlides.value.length
+    if (workSlides.value[next].ready) currentWorkIndex.value = next
   }, 7600)
 }
 
@@ -243,7 +239,9 @@ function toggleWorkRotation() {
  */
 function showWorkSlide(index) {
   if (!workSlides.value.length) return
-  currentWorkIndex.value = (index + workSlides.value.length) % workSlides.value.length
+  const next = (index + workSlides.value.length) % workSlides.value.length
+  if (!workSlides.value[next].ready) return
+  currentWorkIndex.value = next
   startWorkRotation()
 }
 
@@ -428,16 +426,17 @@ function formatDate(value) {
       >
         <div class="hero-media" aria-hidden="true">
           <div
-            v-for="(slide, index) in coverSlides"
-            :key="slide.photoId ?? index"
-            :class="['hero-slide', { active: index === currentWorkIndex }]"
+            v-for="(slide, index) in workSlides"
+            :key="slide.photoId ?? slide.src"
+            :class="['hero-slide', { active: slide.ready && index === currentWorkIndex }]"
           >
             <img
-              :src="slide.previewUrl || slide.thumbnailUrl || slide.originalUrl || galleryCover"
+              :src="slide.src"
+              :fetchpriority="index === 0 ? 'high' : 'auto'"
               :style="{ objectPosition: `${slide.focalX ?? 50}% ${slide.focalY ?? 50}%` }"
               alt=""
-              @load="measureCover"
-              @error="useFallback"
+              @load="measureCover($event); slide.ready = true"
+              @error="discardSlide(slide)"
             />
           </div>
         </div>
@@ -449,23 +448,22 @@ function formatDate(value) {
             探索项目<sup v-if="categories.length">{{ categories.length }}</sup>
           </a>
         </div>
-        <div v-if="workSlides.length > 1" class="slide-picker">
+        <div v-if="activeSlide?.ready && workSlides.length > 1" class="slide-picker">
           <button
             v-for="(slide, index) in workSlides"
-            :key="slide.photoId ?? index"
+            :key="slide.photoId ?? slide.src"
             type="button"
             :aria-label="`第 ${index + 1} 张 · ${slide.collectionTitle}`"
             :aria-pressed="index === currentWorkIndex"
             @click="showWorkSlide(index)"
           ></button>
         </div>
-        <div class="hero-controls">
-          <span>{{ numberLabel(currentWorkIndex + 1) }} / {{ numberLabel(coverSlides.length) }}</span>
+        <div v-if="activeSlide?.ready" class="hero-controls">
+          <span>{{ numberLabel(currentWorkIndex + 1) }} / {{ numberLabel(workSlides.length) }}</span>
           <div class="progress-track" aria-hidden="true">
-            <div :style="{ width: (currentWorkIndex + 1) / coverSlides.length * 100 + '%' }"></div>
+            <div :style="{ width: (currentWorkIndex + 1) / workSlides.length * 100 + '%' }"></div>
           </div>
           <RouterLink
-            v-if="activeSlide"
             class="hero-caption"
             :to="{ name: 'collection-detail', params: { collectionId: activeSlide.collectionId } }"
             :title="[activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ')"
@@ -534,7 +532,8 @@ function formatDate(value) {
               <div class="work-number">{{ String(index + 1).padStart(2, '0') }}</div>
               <div class="work-image-wrap">
                 <img
-                  :src="work.coverPreviewUrl || work.coverThumbnailUrl || work.coverOriginalUrl || heroImage"
+                  v-if="work.coverPreviewUrl || work.coverThumbnailUrl || work.coverOriginalUrl"
+                  :src="work.coverPreviewUrl || work.coverThumbnailUrl || work.coverOriginalUrl"
                   :alt="work.title"
                   loading="lazy"
                 />
