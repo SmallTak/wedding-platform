@@ -129,7 +129,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <template>
   <view class="home-root">
-    <HomeCover :pending="!home && !error" :photos="home?.miniappCarousel" @explore="explore" />
+    <HomeCover :pending="!home && !error" :photos="home ? (home.miniappCarousel || []) : undefined" @explore="explore" />
     <view id="projects" class="projects">
       <view class="heading">探索项目</view>
       <view class="english">SERVICES</view>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { onShow, onHide } from '@dcloudio/uni-app'
+import { coverCache, coverStyle } from '../lib/cover-cache'
 import { media } from '../lib/api'
 
 const props = defineProps({ photos: Array, pending: Boolean })
@@ -15,13 +16,32 @@ top = uni.getMenuButtonBoundingClientRect().top
 // #endif
 onShow(() => { visible.value = true })
 onHide(() => { visible.value = false })
-watch(() => props.photos, () => { failed.value = [] })
-const slides = computed(() => (props.photos || []).slice(0, 5).map(photo => ({
-  id: photo.photoId,
-  collection: photo.collectionId,
-  src: media(photo.previewUrl) || media(photo.thumbnailUrl),
-  position: (photo.focalX ?? 50) + '% ' + (photo.focalY ?? 50) + '%',
-})).filter(item => item.src && !failed.value.includes(item.id)))
+const items = ref(coverCache?.read() || [])
+watch(() => props.photos, photos => {
+  if (!Array.isArray(photos)) return
+  failed.value = []
+  const next = photos.slice(0, 5).map(photo => ({
+    id: photo.photoId,
+    collection: photo.collectionId,
+    src: media(photo.previewUrl) || media(photo.thumbnailUrl),
+    x: photo.focalX ?? 50, y: photo.focalY ?? 50,
+  })).filter(item => item.src)
+  const updated = coverCache?.sync(next) || next
+  // Keep an already displayed remote image mounted during background refresh.
+  for (const item of updated) {
+    if (items.value.some(old => old.id === item.id && old.src === item.src && !old.local)) {
+      delete item.local
+    }
+  }
+  items.value = updated
+}, { immediate: true })
+const slides = computed(() => items.value.filter(item => !failed.value.includes(item.id)))
+
+function save(slide) { coverCache?.save(slide) }
+function retry(slide) {
+  coverCache?.invalidate(slide.local)
+  delete slide.local
+}
 
 const empty = computed(() => !props.pending && !slides.value.length)
 
@@ -45,9 +65,11 @@ function open(id) {
     <swiper v-if="slides.length" class="slides" :current="current" :circular="slides.length > 1"
       :autoplay="visible && slides.length > 1" :interval="6000" :duration="550"
       @change="current = $event.detail.current">
-      <swiper-item v-for="slide in slides" :key="slide.id" @tap="open(slide.collection)">
-        <view class="photo" :style="{ backgroundImage: 'url(' + slide.src + ')', backgroundPosition: slide.position }">
-          <image class="probe" :src="slide.src" @error="discard(slide.id)" />
+      <swiper-item class="frame" v-for="slide in slides" :key="slide.src" @tap="open(slide.collection)">
+        <image v-if="slide.local" class="localPhoto" :src="slide.local" mode="scaleToFill"
+          :style="coverStyle(slide, info)" @error="retry(slide)" />
+        <view v-else class="photo" :style="{ backgroundImage: 'url(' + slide.src + ')', backgroundPosition: slide.x + '% ' + slide.y + '%' }">
+          <image class="probe" :src="slide.src" @load="save(slide)" @error="discard(slide.id)" />
         </view>
       </swiper-item>
     </swiper>
@@ -72,6 +94,8 @@ function open(id) {
 .emptyCover .caption { position:relative; bottom:auto; left:auto; padding:0 6.4% 32px; }
 .slides,.photo { width:100%; height:100%; background-size:cover; }
 
+.frame { position:relative; overflow:hidden; }
+.localPhoto { position:absolute; }
 .probe { width:1px; height:1px; opacity:0; }
 .shade,.wordmark,.caption,.dots { position:absolute; pointer-events:none; }
 .shade {
