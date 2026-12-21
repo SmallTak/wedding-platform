@@ -20,7 +20,7 @@ const pageProxy = getCurrentInstance()?.proxy
 const projectIcons = {
   主题妆造: 'eye', 美妆私教: 'brush', 色彩分析: 'color', 风格诊断: 'face',
   服装搭配: 'hanger', 女子瑜伽: 'yoga', 摄影摄像: 'camera', 空间收纳: 'box',
-  美甲美睫: 'nails', 女性成长主题沙龙: 'salon', 婚礼定制: 'rings',
+  美甲美睫: 'nails', 女性成长主题沙龙: 'salon', 婚礼定制: 'bride',
 }
 const aliases = { 女子塑形: '女子瑜伽', 女子塑性: '女子瑜伽', 化妆培训: '美妆私教' }
 const categories = ref([])
@@ -32,7 +32,7 @@ const projects = computed(() => {
   return items.map(item => {
     const name = aliases[item.name] || item.name
     return { id: item.id, name, icon: projectIcons[name] || 'eye' }
-  }).sort((a, b) => Number(a.icon === 'rings') - Number(b.icon === 'rings'))
+  }).sort((a, b) => Number(a.icon === 'bride') - Number(b.icon === 'bride'))
 })
 
 function explore() { uni.pageScrollTo({ selector: '#projects', duration: 400 }) }
@@ -132,14 +132,14 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
     <HomeCover :pending="!home && !error" :photos="home ? (home.miniappCarousel || []) : undefined" @explore="explore" />
     <view id="projects" class="projects">
       <view class="heading">探索项目</view>
-      <view class="english">SERVICES</view>
+      <view class="english">Services</view>
       <view v-if="loading && !home" class="empty">正在加载项目…</view>
       <view v-else-if="error && !home" class="empty">{{ error }}<button class="link" @tap="load">重新加载</button></view>
       <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
       <view v-else class="grid">
         <view v-for="item in projects" :key="item.id" class="cell" role="button"
           hover-class="pressed" @tap="openCategory(item.id)">
-          <image :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
+          <image :class="item.icon" :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
           <text>{{ item.name }}</text>
         </view>
       </view>
@@ -169,18 +169,16 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
-.projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 6.4% 32px; text-align:center; }
+.projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 5% 28px; text-align:center; background:#fff; color:#191919; }
 .heading { font-size:22px; line-height:1.4; letter-spacing:.12em; padding-left:.12em; }
-.english { color:var(--accent); font:11px Georgia,serif; letter-spacing:6rpx; }
-.english { display:flex; align-items:center; justify-content:center; margin:10rpx 0 35rpx; }
-.english::before,.english::after { content:""; width:66rpx; margin:0 22rpx; height:1px; background:var(--gold); }
-.grid { display:grid; grid-template-columns:repeat(2,1fr); }
-.cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(84px,174rpx,100px); padding:10px 4px; line-height:1.5; font-size:clamp(14px,30rpx,16px); letter-spacing:.04em; }
-.cell text { margin-top:6px; padding-left:.04em; }
+.english { margin:2px 0 14px; font:italic 18px/1.2 Georgia,"Times New Roman",serif; letter-spacing:.18em; padding-left:.18em; }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.cell { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(92px,196rpx,108px); padding:10px 4px; line-height:1.5; font-size:clamp(14px,30rpx,16px); letter-spacing:.04em; }
+.cell text { margin-top:7px; padding-left:.04em; }
 .cell:last-child:nth-child(odd) { grid-column:1 / -1; }
-.cell:nth-child(n+3) { border-top:1px solid var(--rule); }
-.cell:nth-child(even)::before { content:""; position:absolute; left:0; top:12%; height:76%; width:1px; background:var(--rule); }
-.cell image { width:44px; height:40px; }
+.cell image { width:clamp(58px,130rpx,72px); height:clamp(44px,98rpx,54px); }
+.cell .salon { width:clamp(72px,162rpx,90px); }
+.cell .bride { width:clamp(92px,208rpx,114px); height:clamp(49px,110rpx,60px); }
 .pressed { background:var(--rule); }
 .story { padding:36px 6.4%; background:var(--surface); }
 .story-pressed { background:#edece7; }
