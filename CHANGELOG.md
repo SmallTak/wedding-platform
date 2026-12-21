@@ -5,6 +5,7 @@
 
 ## 2026-12-21
 
+- 小程序首页 11 个服务图标换为低饱和度彩色手绘，宽高缩小约 25%，保留整格点击。wedding-miniapp 执行 npm test（23 项）、npm run build、npm run build:h5 通过。Playwright 在 320、375、390、430px 宽度模拟检查布局及 11 个分类跳转，未上传或真机验证。
 - 小程序首页替换黑白手绘服务图标，收小设计稿中的插画并移除网格分割线。wedding-miniapp 执行 npm test（23 项）、npm run build 和 npm run build:h5 通过。H5 Playwright 模拟 320、375、390、430px 宽度，检查图片加载、标题行数、点击区域和 11 个分类请求。尚未上传。
 
 ## 2026-12-18

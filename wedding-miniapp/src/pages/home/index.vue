@@ -176,9 +176,9 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .cell { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(92px,196rpx,108px); padding:10px 4px; line-height:1.5; font-size:clamp(14px,30rpx,16px); letter-spacing:.04em; }
 .cell text { margin-top:7px; padding-left:.04em; }
 .cell:last-child:nth-child(odd) { grid-column:1 / -1; }
-.cell image { width:clamp(58px,130rpx,72px); height:clamp(44px,98rpx,54px); }
-.cell .salon { width:clamp(72px,162rpx,90px); }
-.cell .bride { width:clamp(92px,208rpx,114px); height:clamp(49px,110rpx,60px); }
+.cell image { width:clamp(44px,98rpx,54px); height:clamp(33px,74rpx,41px); }
+.cell .salon { width:clamp(54px,122rpx,68px); }
+.cell .bride { width:clamp(69px,156rpx,86px); height:clamp(37px,82rpx,45px); }
 .pressed { background:var(--rule); }
 .story { padding:36px 6.4%; background:var(--surface); }
 .story-pressed { background:#edece7; }
