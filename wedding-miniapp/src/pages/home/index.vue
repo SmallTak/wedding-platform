@@ -138,7 +138,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
       <view v-else class="grid">
         <view v-for="item in projects" :key="item.id" class="cell" role="button"
-          hover-class="pressed" @tap="openCategory(item.id)">
+          hover-class="cell-pressed" :hover-start-time="0" :hover-stay-time="0" @tap="openCategory(item.id)">
           <image :class="item.icon" :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
           <text>{{ item.name }}</text>
         </view>
@@ -173,13 +173,14 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .heading { font-size:22px; line-height:1.4; letter-spacing:.12em; padding-left:.12em; }
 .english { margin:2px 0 14px; font:italic 18px/1.2 Georgia,"Times New Roman",serif; letter-spacing:.18em; padding-left:.18em; }
 .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-.cell { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(92px,196rpx,108px); padding:10px 4px; line-height:1.5; font-size:clamp(14px,30rpx,16px); letter-spacing:.04em; }
-.cell text { margin-top:7px; padding-left:.04em; }
+.cell { -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(92px,196rpx,108px); padding:10px 4px; line-height:1.5; font-size:clamp(14px,30rpx,16px); letter-spacing:.04em; }
+.cell text { transition:opacity 120ms ease-out; margin-top:7px; padding-left:.04em; }
 .cell:last-child:nth-child(odd) { grid-column:1 / -1; }
-.cell image { width:clamp(44px,98rpx,54px); height:clamp(33px,74rpx,41px); }
+.cell image { transition:transform 120ms ease-out; width:clamp(44px,98rpx,54px); height:clamp(33px,74rpx,41px); }
 .cell .salon { width:clamp(54px,122rpx,68px); }
 .cell .bride { width:clamp(69px,156rpx,86px); height:clamp(37px,82rpx,45px); }
-.pressed { background:var(--rule); }
+.cell-pressed image { transform:scale(.92); }
+.cell-pressed text { opacity:.72; }
 .story { padding:36px 6.4%; background:var(--surface); }
 .story-pressed { background:#edece7; }
 .summary { margin-bottom:20px; white-space:pre-line; }
