@@ -5,6 +5,7 @@
 
 ## 2026-12-23
 
+- 通过 SSH 在 iot 独立目录使用 `git archive 3622e60:wedding-miniapp` 源码执行 `npm test`（23 项）和 `npm run build`，均通过。核对 AppID、API 地址、欢迎语、收藏图标和甄选入口后，使用 `miniprogram-ci@2.1.31` 机器人 1 成功上传微信开发版 0.1.88，整包 844476 字节。未真机验证、切换体验版、提审或正式发布。
 - 小程序 0.1.88 / 188 包含首页简介、关于页和作品收藏按钮调整。
 - 首页「关于糖诗」改为单行简介与同行入口。关于页增加品牌标志、分段标题和居中寄语，欢迎语为「亲爱的你，欢迎来到糖诗。」小程序 `npm test`（23 项）、`npm run build`、`npm run build:h5` 通过。Playwright 模拟 320、390、430px 检查首页入口跳转、欢迎语、四段历程和页尾。官网与工作台 `npm run build` 通过，后端 `./gradlew test` 成功（UP-TO-DATE）。未上传或真机验证。
 
