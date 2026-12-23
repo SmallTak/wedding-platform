@@ -2,7 +2,8 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import { onShow, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
 import { request, media } from '../../lib/api'
-import { favorites, isFavorite, refreshFavorites, setFavorite } from '../../lib/favorites'
+import { refreshFavorites } from '../../lib/favorites'
+import FavoriteButton from '../../components/FavoriteButton.vue'
 import { selections } from '../../lib/references'
 const searchOpen = ref(false)
 function toggleSearch() {
@@ -144,8 +145,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜糖诗妆造', path: '/pages/w
       </view>
       <view class="caption">
         <text class="work-name">{{ work.title }}</text>
-        <button class="heart" :disabled="favorites.pending[work.id]" :aria-label="isFavorite(work.id) ? '取消收藏' : '收藏作品'"
-          @tap.stop="setFavorite(work.id)">{{ isFavorite(work.id) ? '♥' : '♡' }}</button>
+        <FavoriteButton :work-id="work.id" icon-only />
       </view>
     </view>
   </view>
@@ -164,7 +164,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜糖诗妆造', path: '/pages/w
 .masthead { gap:12px; padding-left:8px; }
 .headline { font-size:23px; line-height:1.35; overflow-wrap:anywhere; }
 .edition { font:11px Georgia,serif; letter-spacing:.2em; color:var(--accent); }
-.toggle,.heart { flex:none; background:transparent; width:44px; height:44px; min-height:44px; padding:0; margin:0 0 0 auto; display:flex; justify-content:center; align-items:center; font-size:23px; font-weight:400; }
+.toggle { flex:none; background:transparent; width:44px; height:44px; min-height:44px; padding:0; margin:0 0 0 auto; display:flex; justify-content:center; align-items:center; font-size:23px; font-weight:400; }
 .toggle image { width:20px; height:20px; }
 .categories { white-space:nowrap; margin:10px 0 18px; width:100%; }
 .category { display:inline-block; margin:0 12px; line-height:44px; font-size:16px; }
@@ -187,6 +187,5 @@ onShareAppMessage(() => ({ title: '糖诗美学｜糖诗妆造', path: '/pages/w
 .caption { min-height:44px; font-size:15px; }
 .work-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .piece:nth-child(4n+3) .work-name { white-space:normal; font-size:14px; overflow-wrap:anywhere; }
-.heart { color:#896b40; justify-content:flex-end; font-size:19px; }
 .search-submit[disabled]{opacity:1;background:var(--rule);color:var(--subtle)}
 </style>

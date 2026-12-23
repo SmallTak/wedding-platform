@@ -2,7 +2,8 @@
 import { ref, computed } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { request, media, notify } from '../../lib/api'
-import { favorites, isFavorite, setFavorite, refreshFavorites } from '../../lib/favorites'
+import { refreshFavorites } from '../../lib/favorites'
+import FavoriteButton from '../../components/FavoriteButton.vue'
 import CompareSlider from '../../components/CompareSlider.vue'
 const detail = ref(null), error = ref(''), loading = ref(false)
 const feedbackList = ref([])
@@ -66,7 +67,7 @@ onShareAppMessage(() => ({ title: detail.value?.collection.title || '糖诗美�
       </view>
     </view>
     <view class="detail-utility">
-      <button class="link" :disabled="favorites.pending[detail.collection.id]" @tap="setFavorite(detail.collection.id)">{{ isFavorite(detail.collection.id) ? '♥ 已收藏' : '♡ 收藏作品' }}</button>
+      <FavoriteButton :work-id="detail.collection.id" />
       <button class="link" open-type="share">分享这份作品</button>
     </view>
   </template>

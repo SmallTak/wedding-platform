@@ -1,5 +1,4 @@
 <script setup>
-import BrandQuote from '../../components/BrandQuote.vue'
 import { computed, getCurrentInstance, nextTick, ref } from 'vue'
 import { onPullDownRefresh, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import HomeCover from '../../components/HomeCover.vue'
@@ -149,11 +148,11 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       </view>
     </view>
     <view class="story brand-copy" hover-class="story-pressed" @tap="about" role="button">
-      <view class="eyebrow">SINCE 2015</view>
-      <view class="brand-title">关于糖诗</view>
-      <view class="summary">{{ home?.about?.summary || '从周口出发，陪你探索形象、生活与成长。' }}</view>
-      <BrandQuote />
-      <text class="read">糖诗历程 →</text>
+      <view class="story-heading">
+        <view class="brand-title">关于糖诗</view>
+        <text class="read">糖诗历程 <text class="arrow">→</text></text>
+      </view>
+      <view class="story-line">从婚礼到日常，陪你找到自己的风格。</view>
       <view v-if="solar?.line" class="solar">{{ solar.name }} · {{ solar.line }}</view>
     </view>
 
@@ -192,11 +191,13 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .wedding::after { content:"→"; margin-right:5%; font-size:19px; color:var(--accent); }
 .cell-pressed image { transform:scale(.92); }
 .cell-pressed text { opacity:.72; }
-.story { padding:36px 6.4%; background:var(--surface); }
-.story-pressed { background:#edece7; }
-.summary { margin-bottom:20px; white-space:pre-line; }
-.read { display:inline-block; margin-top:20px; border-bottom:1px solid var(--gold); padding-bottom:4px; font-size:15px; letter-spacing:.05em; }
-.solar { font-size:13px; margin-top:40rpx; color:var(--subtle); }
+.story { padding:20px 6.4% 25px; background:var(--paper); }
+.story-pressed { background:var(--surface); }
+.story-heading { display:flex; justify-content:space-between; align-items:center; }
+.read { display:flex; align-items:center; gap:8px; min-height:44px; color:var(--accent); font-size:14px; }
+.arrow { font:20px Georgia,serif; }
+.story-line,.solar { font-size:14px; color:var(--subtle); }
+.solar { margin-top:12px; }
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,250,248,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
 .greet-card{width:640rpx;max-width:100%;padding:52rpx 40rpx 44rpx;display:flex;flex-direction:column;align-items:center;gap:20rpx;background:var(--card-surface);border:1rpx solid var(--rule);box-shadow:0 24rpx 70rpx rgba(37,37,37,.12);animation:greet-in .45s ease-out}

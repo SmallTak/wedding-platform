@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import { session, request, ensureLogin, notify } from '../../lib/api'
-import { refreshFavorites, setFavorite, favorites } from '../../lib/favorites'
+import { refreshFavorites, favorites } from '../../lib/favorites'
+import FavoriteButton from '../../components/FavoriteButton.vue'
 import { browse } from '../../lib/references'
 import WorkCard from '../../components/WorkCard.vue'
 const items = ref([]), total = ref(0), page = ref(0), pages = ref(0), loading = ref(false), error = ref('')
@@ -60,11 +61,6 @@ async function initialize() { if (!session.token) return; await Promise.all([loa
  * 未登录状态点登录：走微信登录后重新初始化收藏页。
  */
 async function signIn() { try { await ensureLogin(); await initialize() } catch (e) { notify(e) } }
-/**
- * 取消收藏某作品，成功后刷新收藏列表。
- * @param {number|string} id 作品 id
- */
-async function remove(id) { if (await setFavorite(id, false)) await load(true) }
 onShow(initialize)
 onReachBottom(() => { if (page.value < pages.value) load() })
 </script>
@@ -88,7 +84,7 @@ onReachBottom(() => { if (page.value < pages.value) load() })
   <view v-for="item in items" :key="item.collectionId" class="favorite-item">
     <WorkCard v-if="item.available" :work="item.collection" :show-favorite="false"/>
     <view v-else class="unavailable"><text class="subtitle">这份作品暂不可查看</text><text class="muted">作品可能已下架或调整了访问权限。</text></view>
-    <view class="favorite-actions"><button class="link remove-favorite" :disabled="favorites.pending[item.collectionId]" @tap="remove(item.collectionId)">取消收藏</button></view>
+    <view class="favorite-actions"><FavoriteButton :work-id="item.collectionId" remove-only @removed="load(true)" /></view>
   </view>
   <view v-if="error" class="empty">{{ error }}<button class="secondary" @tap="load(!items.length)">重试</button></view>
   <view v-else-if="loading" class="empty">正在整理你的收藏…</view>
@@ -104,5 +100,5 @@ onReachBottom(() => { if (page.value < pages.value) load() })
 .inspiration-bar{margin-top:18rpx;height:10rpx;border-radius:5rpx;background:var(--surface);overflow:hidden}
 .inspiration-fill{height:100%;background:var(--gold);border-radius:5rpx;transition:width .4s ease}
 .inspiration-note{display:block;margin-top:16rpx;font-size:24rpx;line-height:1.7;color:var(--subtle)}
-.favorite-item{background:var(--card-surface);border-radius:12rpx;overflow:hidden;margin:28rpx 0}.reference-summary{margin:24rpx 0;padding:24rpx;background:var(--rule);border-radius:12rpx}.reference-summary .muted{margin-bottom:12px}.favorite-actions{display:flex;align-items:center;gap:8px;padding:0 26rpx 20rpx}.favorite-actions .reference-button{flex:1;min-width:0;min-height:44px;padding:8px;font-size:13px}.favorite-actions .remove-favorite{flex:0 0 72px;min-height:44px;margin-left:auto;padding:8px 0;font-size:13px}.unavailable{padding:30rpx}.empty-symbol{display:block;font-size:80rpx;color:var(--accent);margin-bottom:20rpx}
+.favorite-item{background:var(--card-surface);border-radius:12rpx;overflow:hidden;margin:28rpx 0}.reference-summary{margin:24rpx 0;padding:24rpx;background:var(--rule);border-radius:12rpx}.reference-summary .muted{margin-bottom:12px}.favorite-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:0 26rpx 20rpx}.favorite-actions .reference-button{flex:1;min-width:0;min-height:44px;padding:8px;font-size:13px}.unavailable{padding:30rpx}.empty-symbol{display:block;font-size:80rpx;color:var(--accent);margin-bottom:20rpx}
 </style>

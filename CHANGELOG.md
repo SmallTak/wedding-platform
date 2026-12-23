@@ -5,6 +5,11 @@
 
 ## 2026-12-23
 
+- 小程序 0.1.88 / 188 包含首页简介、关于页和作品收藏按钮调整。
+- 首页「关于糖诗」改为单行简介与同行入口。关于页增加品牌标志、分段标题和居中寄语，欢迎语为「亲爱的你，欢迎来到糖诗。」小程序 `npm test`（23 项）、`npm run build`、`npm run build:h5` 通过。Playwright 模拟 320、390、430px 检查首页入口跳转、欢迎语、四段历程和页尾。官网与工作台 `npm run build` 通过，后端 `./gradlew test` 成功（UP-TO-DATE）。未上传或真机验证。
+
+- 缩短小程序首页「关于糖诗」为两行简介。wedding-miniapp 的 `npm test`（23 项）、`npm run build` 和 `npm run build:h5` 通过。Playwright 模拟 320、390、430px 下的长简介和糖诗历程跳转。官网、工作台 `npm run build` 通过，后端 `./gradlew test` 成功（UP-TO-DATE）。未上传或真机验证。
+- 统一小程序作品收藏按钮，增加暖灰描边、玫瑰红填充和按压反馈。wedding-miniapp 的 `npm test`（23 项）、`npm run build`、`npm run build:h5` 通过。Playwright 模拟 320、390、430px 验证画廊点击区域、收藏与取消不跳转、详情收藏和收藏页移除刷新。官网及工作台 `npm run build` 通过，服务端 `./gradlew test` 成功（UP-TO-DATE）。本次调整未上传或真机验证。
 - 小程序版本更新至 0.1.87 / 187，沿用 iot 上的糖诗开发版上传配置。
 - 小程序首页调整封面动效、数字进度和婚礼定制横幅。妆造作品页改用大小图交错排版、横向分类和折叠搜索。我的页改为居中头像和六项菜单，增加兑换记录与个人资料入口。保留甄选商品页。
 - wedding-miniapp 执行 `npm test`（23 项）、`npm run build`、`npm run build:h5` 通过。Playwright 使用模拟接口在 320、390、430px 检查首页项目、妆造筛选、搜索与收藏、手机号脱敏和兑换记录跳转，另在 320px 检查无图首页、游客态和甄选商品入口。wedding-web、wedding-console 的 `npm run build` 和 wedding-server 的 `./gradlew test` 通过。未真机验证。

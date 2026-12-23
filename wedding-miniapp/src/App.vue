@@ -46,10 +46,9 @@ textarea{min-height:120px;line-height:1.7}
 }
 .brand-title {
   font-family:var(--brand-serif);
-  font-size:25px;
+  font-size:21px;
   line-height:1.4;
-  font-weight:500;
-  letter-spacing:.06em;
-  margin:8px 0 12px;
+  font-weight:400;
+  letter-spacing:.09em;
 }
 </style>
