@@ -132,15 +132,19 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
     <HomeCover :pending="!home && !error" :photos="home ? (home.miniappCarousel || []) : undefined" @explore="explore" />
     <view id="projects" class="projects">
       <view class="heading">探索项目</view>
-      <view class="english">Services</view>
+      <view class="english">EXPLORE</view>
       <view v-if="loading && !home" class="empty">正在加载项目…</view>
       <view v-else-if="error && !home" class="empty">{{ error }}<button class="link" @tap="load">重新加载</button></view>
       <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
       <view v-else class="grid">
-        <view v-for="item in projects" :key="item.id" class="cell" role="button"
+        <view v-for="item in projects" :key="item.id" class="cell" :class="{ wedding: item.icon === 'bride' }" role="button"
           hover-class="cell-pressed" :hover-start-time="0" :hover-stay-time="0" @tap="openCategory(item.id)">
           <image :class="item.icon" :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
-          <text>{{ item.name }}</text>
+          <view v-if="item.icon === 'bride'" class="wedding-copy">
+            <view>{{ item.name }}</view>
+            <view class="wedding-en">WEDDING PLANNING</view>
+          </view>
+          <text v-else>{{ item.name }}</text>
         </view>
       </view>
     </view>
@@ -169,16 +173,23 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
-.projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 5% 28px; text-align:center; background:#fff; color:#191919; }
+.projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 5% 28px; text-align:center; background:var(--paper); color:var(--ink); }
 .heading { font-size:22px; line-height:1.4; letter-spacing:.12em; padding-left:.12em; }
-.english { margin:2px 0 14px; font:italic 18px/1.2 Georgia,"Times New Roman",serif; letter-spacing:.18em; padding-left:.18em; }
+.english { margin:2px 0 14px; color:var(--accent); font:13px/1.5 Georgia,serif; letter-spacing:.36em; padding-left:.18em; }
 .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .cell { -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(92px,196rpx,108px); padding:10px 4px; line-height:1.5; font-size:clamp(14px,30rpx,16px); letter-spacing:.04em; }
 .cell text { transition:opacity 120ms ease-out; margin-top:7px; padding-left:.04em; }
 .cell:last-child:nth-child(odd) { grid-column:1 / -1; }
 .cell image { transition:transform 120ms ease-out; width:clamp(44px,98rpx,54px); height:clamp(33px,74rpx,41px); }
 .cell .salon { width:clamp(54px,122rpx,68px); }
-.cell .bride { width:clamp(69px,156rpx,86px); height:clamp(37px,82rpx,45px); }
+.cell.wedding {
+  grid-column:1 / -1; flex-direction:row; margin:16px -5.55% -28px; padding:0;
+  background:linear-gradient(155deg,transparent 22%,#f7ebe4 85%,#f3e1d8);
+}
+.cell .bride { width:48%; height:clamp(108px,31vw,168px); transform-origin:bottom; }
+.wedding-copy { flex:1; font-size:clamp(19px,42rpx,26px); letter-spacing:.12em; }
+.wedding-en { font:clamp(9px,2.5vw,12px)/2 Georgia,serif; letter-spacing:.15em; color:var(--accent); }
+.wedding::after { content:"→"; margin-right:5%; font-size:19px; color:var(--accent); }
 .cell-pressed image { transform:scale(.92); }
 .cell-pressed text { opacity:.72; }
 .story { padding:36px 6.4%; background:var(--surface); }

@@ -21,6 +21,7 @@
     {
       "path": "pages/mine/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "我的"
       }
     },

@@ -63,13 +63,15 @@ function open(id) {
 <template>
   <view class="cover" :class="{ emptyCover: empty }">
     <swiper v-if="slides.length" class="slides" :current="current" :circular="slides.length > 1"
-      :autoplay="visible && slides.length > 1" :interval="6000" :duration="550"
+      :autoplay="visible && slides.length > 1" :interval="6000" :duration="720" easing-function="easeInOutCubic"
       @change="current = $event.detail.current">
-      <swiper-item class="frame" v-for="slide in slides" :key="slide.src" @tap="open(slide.collection)">
-        <image v-if="slide.local" class="localPhoto" :src="slide.local" mode="scaleToFill"
-          :style="coverStyle(slide, info)" @error="retry(slide)" />
-        <view v-else class="photo" :style="{ backgroundImage: 'url(' + slide.src + ')', backgroundPosition: slide.x + '% ' + slide.y + '%' }">
-          <image class="probe" :src="slide.src" @load="save(slide)" @error="discard(slide.id)" />
+      <swiper-item class="frame" v-for="(slide, index) in slides" :key="slide.src" @tap="open(slide.collection)">
+        <view class="lens" :class="{ focused: current === index && visible }">
+          <image v-if="slide.local" class="localPhoto" :src="slide.local" mode="scaleToFill"
+            :style="coverStyle(slide, info)" @error="retry(slide)" />
+          <view v-else class="photo" :style="{ backgroundImage: 'url(' + slide.src + ')', backgroundPosition: slide.x + '% ' + slide.y + '%' }">
+            <image class="probe" :src="slide.src" @load="save(slide)" @error="discard(slide.id)" />
+          </view>
         </view>
       </swiper-item>
     </swiper>
@@ -77,7 +79,9 @@ function open(id) {
     <view class="wordmark" :style="{ top: top + 'px' }">糖诗美学<text>TANGSHI</text></view>
     <view class="caption" :style="{ paddingTop: empty ? (top + 84) + 'px' : '0px' }">重要场合，找糖诗<text>糖诗一站式变美空间</text></view>
     <view v-if="slides.length > 1" class="dots">
-      <view v-for="(slide, i) in slides" :key="slide.id" class="dot" :class="{ active: i === current }" />
+      <text>0{{ current + 1 }}</text>
+      <view class="track"><view class="progress" :style="{ width: ((current + 1) / slides.length * 100) + '%' }" /></view>
+      <text>0{{ slides.length }}</text>
     </view>
     <view v-if="!empty" class="guide" @tap="$emit('explore')" role="button" hover-class="guide-pressed">
       探索项目<view class="down" />
@@ -95,22 +99,25 @@ function open(id) {
 .slides,.photo { width:100%; height:100%; background-size:cover; }
 
 .frame { position:relative; overflow:hidden; }
+.lens { position:relative; height:100%; width:100%; transition:transform .75s ease; }
+.focused { transform:scale(1.035); transition:transform 7s linear; }
+@media (prefers-reduced-motion:reduce) { .focused { transform:none; } }
 .localPhoto { position:absolute; }
 .probe { width:1px; height:1px; opacity:0; }
 .shade,.wordmark,.caption,.dots { position:absolute; pointer-events:none; }
 .shade {
   top:0; right:0; bottom:0; left:0;
-  background:linear-gradient(to bottom,rgba(0,0,0,.56),transparent 24%,transparent 47%,rgba(0,0,0,.62)),
-    radial-gradient(ellipse at left 78%,rgba(0,0,0,.45),transparent 52%);
+  background:linear-gradient(to bottom,rgba(28,20,13,.48),transparent 24%,transparent 47%,rgba(0,0,0,.62)),
+    radial-gradient(ellipse at left 78%,rgba(28,20,13,.3),transparent 52%);
 }
 .wordmark,.caption,.guide { text-shadow:0 1px 6px rgba(0,0,0,.38); }
-.wordmark { left:6.4%; font-size:38rpx; letter-spacing:6rpx; }
+.wordmark { left:6.4%; font:42rpx/1.35 var(--brand-serif); letter-spacing:7rpx; }
 .wordmark text { display:block; font:20rpx Georgia,serif; letter-spacing:10rpx; margin-top:5rpx; }
-.caption { left:6.4%; bottom:84px; font-family:var(--brand-serif); font-size:min(52rpx,30px); line-height:1.35; letter-spacing:.06em; }
+.caption { left:6.4%; bottom:90px; font-family:var(--brand-serif); font-size:min(52rpx,30px); line-height:1.35; letter-spacing:.06em; }
 .caption text { display:block; font-size:14px; letter-spacing:.12em; margin-top:8px; }
-.dots { display:flex; left:6.4%; bottom:48px; }
-.dot { background:rgba(255,255,255,.48); height:2px; width:16px; margin-right:6px; transition:width .28s,background-color .28s; }
-.active { width:32px; background:white; }
+.dots { display:flex; align-items:center; gap:9px; left:6.4%; bottom:40px; font:14px/18px Georgia,serif; }
+.track { width:23vw; height:2px; background:rgba(255,255,255,.4); }
+.progress { height:100%; background:white; transition:width .55s ease; }
 .guide { position:absolute; bottom:22px; right:6.4%; display:flex; align-items:center; justify-content:center; font-size:14px; letter-spacing:4rpx; padding:16px 0; }
 .guide-pressed { opacity:.7; }
 .down { width:8px; height:8px; margin-left:7px; border:solid white; border-width:0 1px 1px 0; transform:translateY(-2px) rotate(45deg); }
