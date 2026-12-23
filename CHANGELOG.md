@@ -7,7 +7,8 @@
 
 - 小程序版本更新至 0.1.87 / 187，沿用 iot 上的糖诗开发版上传配置。
 - 小程序首页调整封面动效、数字进度和婚礼定制横幅。妆造作品页改用大小图交错排版、横向分类和折叠搜索。我的页改为居中头像和六项菜单，增加兑换记录与个人资料入口。保留甄选商品页。
-- wedding-miniapp 执行 `npm test`（23 项）、`npm run build`、`npm run build:h5` 通过。Playwright 使用模拟接口在 320、390、430px 检查首页项目、妆造筛选、搜索与收藏、手机号脱敏和兑换记录跳转，另在 320px 检查无图首页、游客态和甄选商品入口。wedding-web、wedding-console 的 `npm run build` 和 wedding-server 的 `./gradlew test` 通过。未上传小程序、未真机验证或部署。
+- wedding-miniapp 执行 `npm test`（23 项）、`npm run build`、`npm run build:h5` 通过。Playwright 使用模拟接口在 320、390、430px 检查首页项目、妆造筛选、搜索与收藏、手机号脱敏和兑换记录跳转，另在 320px 检查无图首页、游客态和甄选商品入口。wedding-web、wedding-console 的 `npm run build` 和 wedding-server 的 `./gradlew test` 通过。未真机验证。
+- 通过 SSH 在 iot 独立目录以 `git archive 95470f7:wedding-miniapp` 的源码运行 `npm test`（23 项）和 `npm run build` 通过。核对 AppID、API 地址与页面产物后，使用 `miniprogram-ci@2.1.31` 机器人 1 成功上传微信开发版 0.1.87，整包 841896 字节。未切换体验版、未提审、未发布正式版，其他服务未部署。
 
 ## 2026-12-21
 
