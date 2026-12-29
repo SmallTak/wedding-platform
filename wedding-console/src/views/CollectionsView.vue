@@ -57,6 +57,7 @@ const creatorCollection = ref(null)
 const publicationCollection = ref(null)
 const creatorUserIds = ref([])
 
+const collectionLoadError = ref('')
 const filters = reactive({
   keyword: '',
   categoryId: null,
@@ -232,6 +233,7 @@ async function loadSupportData() {
  */
 async function loadCollections() {
   loading.value = true
+  collectionLoadError.value = ''
   try {
     const { data } = await collectionApi.list({
       page: page.value,
@@ -243,7 +245,7 @@ async function loadCollections() {
     collections.value = data.content
     totalElements.value = data.totalElements
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '作品集加载失败'))
+    collectionLoadError.value = apiErrorMessage(error, '作品集加载失败')
   } finally {
     loading.value = false
   }
@@ -626,8 +628,16 @@ function collectionActions(collection) {
 </script>
 
 <template>
-  <main class="dashboard-content management-content" v-loading="loading || supportLoading">
-
+  <main class="dashboard-content management-content collections-content" v-loading="loading || supportLoading">
+    <div class="collections-heading">
+      <div>
+        <h1>作品集</h1>
+        <span v-if="!collectionLoadError">共 {{ totalElements }} 个作品集</span>
+      </div>
+      <button class="primary-command compact-command" type="button" @click="openCreateDialog">
+        <Plus :size="17" />新建作品集
+      </button>
+    </div>
 
     <section class="dashboard-section management-panel">
       <form class="management-toolbar collection-toolbar" role="search" @submit.prevent="runSearch">
@@ -643,22 +653,29 @@ function collectionActions(collection) {
             <Heart :size="16" :fill="filters.sort === 'favorites' ? 'currentColor' : 'none'" />
             按收藏数排序
           </button>
-          <button class="secondary-command" type="submit"><Search :size="16" />查询</button>
+          <button class="primary-command compact-command collection-query" type="submit"><Search :size="16" />查询</button>
           <button class="icon-command" type="button" aria-label="重置筛选" title="重置筛选" @click="resetFilters">
             <RefreshCw :size="17" />
-          </button>
-          <button class="primary-command compact-command" type="button" @click="openCreateDialog">
-            <Plus :size="17" />新建作品集
           </button>
         </div>
       </form>
 
-      <div class="management-table collection-management-table" role="table" aria-label="作品集">
+      <div v-if="collectionLoadError" class="collections-error" role="alert">
+        <p>{{ collectionLoadError }}</p>
+        <button class="secondary-command" type="button" @click="loadCollections">重新加载</button>
+      </div>
+      <div v-else class="management-table collection-management-table" role="table" aria-label="作品集">
         <div class="management-row management-table-head" role="row">
-          <span>作品集</span><span>作品分类</span><span>作者</span><span>收藏</span><span>审核</span><span>发布</span><span>操作</span>
+          <span role="columnheader">作品集</span>
+          <span role="columnheader">作品分类</span>
+          <span role="columnheader">作者</span>
+          <span role="columnheader">收藏</span>
+          <span role="columnheader">审核</span>
+          <span role="columnheader">发布</span>
+          <span role="columnheader">操作</span>
         </div>
         <article v-for="collection in collections" :key="collection.id" class="management-row" role="row">
-          <div class="primary-cell collection-title-cell" data-label="作品集">
+          <div class="primary-cell collection-title-cell" role="cell" data-label="作品集">
             <img v-if="collection.coverThumbnailUrl" class="collection-cover-thumb" :src="collection.coverThumbnailUrl" alt="" loading="lazy" />
             <span v-else class="collection-cover-placeholder"><Images :size="19" /></span>
             <div>
@@ -666,35 +683,38 @@ function collectionActions(collection) {
               <small>{{ collection.coverPhotoId ? '已设置封面' : '尚未设置封面' }}</small>
             </div>
           </div>
-          <div class="taxonomy-cell" data-label="作品分类" :title="categoryPath(collection.category, categoryOptions)">
+          <div class="taxonomy-cell" role="cell" data-label="作品分类" :title="categoryPath(collection.category, categoryOptions)">
             <strong>{{ categoryPath(collection.category, categoryOptions) }}</strong>
           </div>
-          <div class="creator-cell" data-label="作者" :title="creatorNames(collection)">
+          <div class="creator-cell" role="cell" data-label="作者" :title="creatorNames(collection)">
             <UsersRound :size="15" />
             <span>{{ creatorNames(collection) }}</span>
           </div>
-          <span class="favorite-count-cell" data-label="收藏">
+          <span class="favorite-count-cell" role="cell" data-label="收藏">
             <Heart :size="14" :fill="collection.favoriteCount > 0 ? 'currentColor' : 'none'" />
             {{ collection.favoriteCount ?? 0 }}
           </span>
-          <span data-label="审核" :class="['state-chip', statusTone(collection.reviewStatus)]">
+          <span role="cell" data-label="审核" :class="['state-chip', statusTone(collection.reviewStatus)]">
             {{ reviewStatusLabels[collection.reviewStatus] || collection.reviewStatus }}
           </span>
-          <span data-label="发布" :class="['state-chip', statusTone(collection.publishStatus)]">
+          <span role="cell" data-label="发布" :class="['state-chip', statusTone(collection.publishStatus)]">
             {{ publishStatusLabels[collection.publishStatus] || collection.publishStatus }}
           </span>
-          <RowActions
-            :label="collection.title"
-            :actions="collectionActions(collection)"
-            :note="collection.publishStatus === 'PUBLISHED' ? '已发布 · 只能改妆后一句' : ''"
-            :busy="publishingId === collection.id || deletingId === collection.id"
-          />
+          <div role="cell" class="collection-row-actions">
+            <RowActions
+              :label="collection.title"
+              :actions="collectionActions(collection)"
+              :note="collection.publishStatus === 'PUBLISHED' ? '已发布 · 只能改妆后一句' : ''"
+              :busy="publishingId === collection.id || deletingId === collection.id"
+            />
+            <small v-if="collection.publishStatus === 'PUBLISHED'">仅可改妆后一句</small>
+          </div>
         </article>
         <EmptyState v-if="!loading && collections.length === 0" text="暂无符合条件的作品集" />
       </div>
 
       <el-pagination
-        v-if="totalElements > 0"
+        v-if="!collectionLoadError && totalElements > 0"
         class="management-pagination"
         background
         layout="total, sizes, prev, pager, next"

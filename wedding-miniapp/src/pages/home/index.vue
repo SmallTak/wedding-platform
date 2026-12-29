@@ -34,6 +34,19 @@ const projects = computed(() => {
   }).sort((a, b) => Number(a.icon === 'bride') - Number(b.icon === 'bride'))
 })
 
+const studies = computed(() => {
+  const ordinary = projects.value.filter(item => item.icon !== 'bride')
+  const pairs = []
+  for (let i = 0; i < ordinary.length; i += 2) pairs.push(ordinary.slice(i, i + 2))
+  return pairs
+})
+const weddings = computed(() => projects.value.filter(item => item.icon === 'bride'))
+let markTop = 18
+// #ifdef MP-WEIXIN
+const capsule = uni.getMenuButtonBoundingClientRect()
+markTop = capsule.height ? capsule.top : (uni.getSystemInfoSync().statusBarHeight || 0) + 8
+// #endif
+
 function explore() { uni.pageScrollTo({ selector: '#projects', duration: 400 }) }
 function about() { uni.switchTab({ url: '/pages/about/index' }) }
 
@@ -130,20 +143,25 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
   <view class="home-root">
     <HomeCover :pending="!home && !error" :photos="home ? (home.miniappCarousel || []) : undefined" @explore="explore" />
     <view id="projects" class="projects">
-      <view class="heading">探索项目</view>
-      <view class="english">EXPLORE</view>
+      <image class="project-mark" :style="{ top: markTop + 'px' }" src="/static/brand/tangshi-lockup-2026-light.png" mode="aspectFit" aria-label="糖诗美学" />
+      <view class="heading" :style="{ paddingTop: (markTop + 58) + 'px' }">探索项目</view>
+      <view class="english">SERVICES</view>
       <view v-if="loading && !home" class="empty">正在加载项目…</view>
       <view v-else-if="error && !home" class="empty">{{ error }}<button class="link" @tap="load">重新加载</button></view>
       <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
-      <view v-else class="grid">
-        <view v-for="item in projects" :key="item.id" class="cell" :class="{ wedding: item.icon === 'bride' }" role="button"
-          hover-class="cell-pressed" :hover-start-time="0" :hover-stay-time="0" @tap="openCategory(item.id)">
-          <image :class="item.icon" :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
-          <view v-if="item.icon === 'bride'" class="wedding-copy">
-            <view>{{ item.name }}</view>
-            <view class="wedding-en">WEDDING PLANNING</view>
+      <view v-else class="composition">
+        <view v-for="(pair, index) in studies" :key="pair[0].id" class="study" :class="{ returning: index % 2 === 1 }">
+          <view v-if="index % 3 !== 1" class="sprig" aria-hidden="true"><view /><view /><view /></view>
+          <view v-for="item in pair" :key="item.id" class="cell" role="button" :aria-label="item.name"
+            hover-class="cell-pressed" :hover-stay-time="120" @tap="openCategory(item.id)">
+            <image class="illustration" :class="item.icon" :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
+            <text class="service-name">{{ item.name }}</text>
           </view>
-          <text v-else>{{ item.name }}</text>
+        </view>
+        <view v-for="item in weddings" :key="item.id" class="cell wedding" role="button" :aria-label="item.name"
+          hover-class="cell-pressed" :hover-stay-time="120" @tap="openCategory(item.id)">
+          <image class="bride" src="/static/services/bride.png" mode="aspectFit" />
+          <view class="wedding-copy">{{ item.name }}<view class="wedding-en">WEDDING PLANNING</view></view>
         </view>
       </view>
     </view>
@@ -172,26 +190,37 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
-.projects { padding:calc(54rpx + var(--status-bar-height, 0px)) 5% 28px; text-align:center; background:var(--paper); color:var(--ink); }
-.heading { font-size:22px; line-height:1.4; letter-spacing:.12em; padding-left:.12em; }
-.english { margin:2px 0 14px; color:var(--accent); font:13px/1.5 Georgia,serif; letter-spacing:.36em; padding-left:.18em; }
-.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-.cell { -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(92px,196rpx,108px); padding:10px 4px; line-height:1.5; font-size:clamp(14px,30rpx,16px); letter-spacing:.04em; }
-.cell text { transition:opacity 120ms ease-out; margin-top:7px; padding-left:.04em; }
-.cell:last-child:nth-child(odd) { grid-column:1 / -1; }
-.cell image { transition:transform 120ms ease-out; width:clamp(44px,98rpx,54px); height:clamp(33px,74rpx,41px); }
-.cell .salon { width:clamp(54px,122rpx,68px); }
-.cell.wedding {
-  grid-column:1 / -1; flex-direction:row; margin:16px -5.55% -28px; padding:0;
-  background:linear-gradient(155deg,transparent 22%,#f7ebe4 85%,#f3e1d8);
-}
-.cell .bride { width:48%; height:clamp(108px,31vw,168px); transform-origin:bottom; }
-.wedding-copy { flex:1; font-size:clamp(19px,42rpx,26px); letter-spacing:.12em; }
-.wedding-en { font:clamp(9px,2.5vw,12px)/2 Georgia,serif; letter-spacing:.15em; color:var(--accent); }
-.wedding::after { content:"→"; margin-right:5%; font-size:19px; color:var(--accent); }
-.cell-pressed image { transform:scale(.92); }
-.cell-pressed text { opacity:.72; }
-.story { padding:20px 6.4% 25px; background:var(--paper); }
+.projects,.story { background:#faf9f5; color:#384d40; }
+.projects { position:relative; text-align:center; padding-bottom:22px; }
+.project-mark { position:absolute; left:20px; width:114px; height:31px; }
+.heading { font-size:26px; line-height:1.4; letter-spacing:.12em; }
+.english { margin:2px 0 16px; font:11px/1.5 Baskerville,Georgia,serif; letter-spacing:.28em; }
+.composition { max-width:560px; margin:auto; }
+.study { position:relative; display:flex; align-items:flex-start; gap:10px; padding:4px 5% 8px; }
+.study.returning { flex-direction:row-reverse; }
+.study:nth-child(4n+1) { padding-right:20%; background:radial-gradient(ellipse at 20% 32%,#f7e9df 0%,transparent 37%); }
+.study:nth-child(4n+2) { padding-left:22%; background:radial-gradient(ellipse at 83% 36%,#f5f0dc,transparent 46%); }
+.study:nth-child(4n+3) { padding-right:14%; background:radial-gradient(ellipse at 25% 32%,#f8ebe5,transparent 45%); }
+.study:nth-child(4n) { padding-left:10%; background:radial-gradient(ellipse at 70% 40%,#eef0e6,transparent 48%); }
+.cell { display:flex; position:relative; flex:1; min-width:0; flex-direction:column; align-items:center; justify-content:center; font-size:16px; line-height:1.55; transition:opacity 120ms; }
+.study .cell + .cell { margin-top:34px; }
+.study .cell { max-width:52%; }
+.illustration { width:100%; height:76px; }
+.illustration.eye,.illustration.camera,.illustration.salon { height:92px; }
+.illustration.brush,.illustration.hanger,.illustration.nails { height:66px; }
+.service-name { max-width:100%; overflow-wrap:anywhere; }
+.sprig { pointer-events:none; position:absolute; top:16px; right:7%; width:1px; height:49px; background:#c7ceb9; transform:rotate(42deg); }
+.returning .sprig { right:auto; left:8%; transform:rotate(-38deg); }
+.sprig view { position:absolute; left:0; top:0; width:6px; height:14px; border-radius:100% 0; background:#c7ceb9; }
+.sprig view:nth-child(2) { top:14px; left:-6px; transform:scaleX(-1); }
+.sprig view:last-child { top:25px; }
+.cell.wedding { flex-direction:row; gap:8px; padding:12px 6%; margin-top:8px; background:radial-gradient(ellipse at 55% 55%,#f4e5d8,transparent 74%); }
+.bride { width:58%; height:clamp(120px,36vw,170px); }
+.wedding-copy { font-size:23px; letter-spacing:.08em; }
+.wedding-en { font:10px/2 Baskerville,Georgia,serif; letter-spacing:.09em; }
+.cell-pressed { opacity:.68; }
+.story { padding:0 5% 30px; }
+.story-heading { border-top:1px solid #deded4; padding-top:14px; }
 .story-pressed { background:var(--surface); }
 .story-heading { display:flex; justify-content:space-between; align-items:center; }
 .read { display:flex; align-items:center; gap:8px; min-height:44px; color:var(--accent); font-size:14px; }

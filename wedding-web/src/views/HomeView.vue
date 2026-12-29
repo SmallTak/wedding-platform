@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowDown,
   ArrowUpRight,
+  ArrowLeft,
   ArrowRight,
   Menu,
   Pause,
@@ -38,28 +39,6 @@ const appliedKeyword = ref('')
 const selectedCategoryId = ref(null)
 const numberLabel = (value) => String(value).padStart(2, '0')
 
-// Sample only a tiny thumbnail. Cross-origin media may disallow canvas reads.
-function measureCover(event) {
-  const image = event.currentTarget
-  const slide = image.parentElement
-  slide.style.setProperty('--backdrop', `url(${JSON.stringify(image.src)})`)
-  slide.toggleAttribute('data-portrait', image.naturalWidth < image.naturalHeight * 1.12)
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 8
-  try {
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(image, 0, 0, 8, 8)
-    const pixels = ctx.getImageData(0, 5, 8, 3).data
-    let brightness = 0
-    for (let i = 0; i < pixels.length; i += 4) {
-      brightness += (pixels[i] * .21 + pixels[i + 1] * .72 + pixels[i + 2] * .07) / (pixels.length / 4)
-    }
-    slide.style.setProperty('--shade', Math.min(.8, .44 + brightness / 540))
-  } catch {
-    slide.style.removeProperty('--shade')
-  }
-}
-
 function discardSlide(slide) {
   const index = workSlides.value.indexOf(slide)
   if (index < 0) return
@@ -70,8 +49,10 @@ function discardSlide(slide) {
 let workTimer = null
 let touchStartX = 0
 let touchStartY = 0
-const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-const workPaused = ref(Boolean(reduceMotion))
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+const reduceMotion = ref(motionPreference.matches)
+const workPaused = ref(false)
+const heroFocused = ref(false)
 const workSlides = ref([])
 const activeSlide = computed(() => workSlides.value[currentWorkIndex.value] || null)
 const isFilteringWorks = computed(() =>
@@ -84,12 +65,14 @@ const resultTitle = computed(() => {
 })
 
 onMounted(async () => {
+  motionPreference.addEventListener('change', updateMotionPreference)
   document.addEventListener('keydown', handlePageKeydown)
   publicApi.trackVisit('SITE').catch(() => {})
   useCustomerFavoritesStore().refresh()
   await Promise.all([loadStatus(), loadCategories(), loadHomepage(), loadSolarTerm()])
 })
 onBeforeUnmount(() => {
+  motionPreference.removeEventListener('change', updateMotionPreference)
   document.removeEventListener('keydown', handlePageKeydown)
   stopWorkRotation()
 })
@@ -186,9 +169,13 @@ async function loadHomepage() {
     const { data } = await publicApi.home()
     collections.value = data.collections || []
     feedback.value = data.feedback || []
-    workSlides.value = (data.carousel || []).slice(0, 5)
-      .map(slide => ({ ...slide, src: slide.previewUrl || slide.thumbnailUrl || slide.originalUrl, ready: false }))
-      .filter(slide => slide.src)
+    const previousSlides = workSlides.value
+    workSlides.value = (data.carousel || []).slice(0, 5).flatMap(slide => {
+      const src = slide.previewUrl || slide.thumbnailUrl || slide.originalUrl
+      if (!src) return []
+      const ready = previousSlides.some(previous => previous.ready && previous.photoId === slide.photoId && previous.src === src)
+      return [{ ...slide, src, ready }]
+    })
     about.value = {
       summary: data.about?.summary || '',
       offerings: Array.isArray(data.about?.offerings) ? data.about.offerings : [],
@@ -209,11 +196,28 @@ async function loadHomepage() {
  */
 function startWorkRotation() {
   stopWorkRotation()
-  if (workPaused.value || workSlides.value.length < 2) return
+  if (reduceMotion.value || workPaused.value || heroFocused.value || workSlides.value.length < 2) return
   workTimer = window.setInterval(() => {
     const next = (currentWorkIndex.value + 1) % workSlides.value.length
     if (workSlides.value[next].ready) currentWorkIndex.value = next
   }, 7600)
+}
+
+function updateMotionPreference(event) {
+  reduceMotion.value = event.matches
+  startWorkRotation()
+}
+
+function pauseForKeyboard(event) {
+  if (!event.target.matches(':focus-visible')) return
+  heroFocused.value = true
+  stopWorkRotation()
+}
+
+function resumeAfterFocus(event) {
+  if (event.currentTarget.contains(event.relatedTarget)) return
+  heroFocused.value = false
+  startWorkRotation()
 }
 
 /**
@@ -231,6 +235,7 @@ function stopWorkRotation() {
  */
 function toggleWorkRotation() {
   workPaused.value = !workPaused.value
+  if (!workPaused.value) heroFocused.value = false
   startWorkRotation()
 }
 
@@ -309,7 +314,7 @@ async function searchCollections() {
   appliedKeyword.value = keyword.value.trim()
   await loadCollections()
   await nextTick()
-  document.querySelector('#works')?.scrollIntoView({ behavior: 'smooth' })
+  document.querySelector('#works')?.scrollIntoView({ behavior: reduceMotion.value ? 'auto' : 'smooth' })
 }
 
 /**
@@ -320,7 +325,7 @@ async function searchCollections() {
 async function openOffering(categoryId) {
   await selectCategory(categoryId)
   await nextTick()
-  document.querySelector('#works')?.scrollIntoView({ behavior: 'smooth' })
+  document.querySelector('#works')?.scrollIntoView({ behavior: reduceMotion.value ? 'auto' : 'smooth' })
 }
 
 /**
@@ -368,10 +373,11 @@ function formatDate(value) {
   <div class="site-shell home-page" :aria-busy="loading">
     <header class="site-header">
       <RouterLink class="brand" to="/" aria-label="糖诗美学首页">
-        <span>糖诗美学</span><small>TANGSHI</small>
+        <BrandLogo />
       </RouterLink>
 
       <nav id="site-navigation" :class="['site-nav', { 'is-open': menuOpen }]" aria-label="主导航">
+        <RouterLink to="/" @click="menuOpen = false">首页</RouterLink>
         <a href="#works" @click="menuOpen = false">项目</a>
         <a href="#portfolio" @click="menuOpen = false">作品</a>
         <a href="#story" @click="menuOpen = false">关于糖诗</a>
@@ -393,6 +399,7 @@ function formatDate(value) {
         >
           <Search v-if="!searchOpen" :size="18" />
           <X v-else :size="18" />
+          <span class="search-label">搜索</span>
         </button>
         <button
           ref="menuTrigger"
@@ -421,10 +428,55 @@ function formatDate(value) {
     <main>
       <section
         class="hero-section"
-        aria-label="精选作品"
+        aria-label="首页轮播"
         @touchstart.passive="handleTouchStart"
         @touchend.passive="handleTouchEnd"
+        @focusin="pauseForKeyboard"
+        @focusout="resumeAfterFocus"
       >
+        <div class="cover-intro">
+          <div class="cover-copy">
+            <h1>
+              <RouterLink
+                v-if="activeSlide?.ready && activeSlide.collectionTitle && activeSlide.collectionId != null"
+                class="hero-caption"
+                :to="{ name: 'collection-detail', params: { collectionId: activeSlide.collectionId } }"
+                :title="[activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ')"
+              >{{ activeSlide.collectionTitle }}</RouterLink>
+              <template v-else>糖诗美学</template>
+            </h1>
+            <p>重要场合，找糖诗</p>
+            <a class="explore" href="#works">探索项目 <ArrowDown :size="18" :stroke-width="1.5" /></a>
+          </div>
+          <div v-if="activeSlide?.ready" class="hero-controls">
+            <span>{{ numberLabel(currentWorkIndex + 1) }}</span>
+            <div class="slide-picker" role="group" aria-label="选择轮播图片">
+              <button
+                v-for="(slide, index) in workSlides"
+                :key="slide.photoId ?? slide.src"
+                type="button"
+                :aria-label="`第 ${index + 1} 张 · ${slide.collectionTitle || '作品照片'}`"
+                :aria-pressed="index === currentWorkIndex"
+                :disabled="!slide.ready"
+                @click="showWorkSlide(index)"
+              ></button>
+            </div>
+            <span>{{ numberLabel(workSlides.length) }}</span>
+            <button
+              v-if="workSlides.length > 1 && !reduceMotion"
+              type="button"
+              :aria-label="workPaused ? '继续轮播' : '暂停轮播'"
+              @click="toggleWorkRotation"
+            >
+              <Play v-if="workPaused" :size="16" />
+              <Pause v-else :size="16" />
+            </button>
+            <template v-if="workSlides.length > 1">
+              <button type="button" aria-label="上一张" @click="showWorkSlide(currentWorkIndex - 1)"><ArrowLeft :size="17" /></button>
+              <button type="button" aria-label="下一张" @click="showWorkSlide(currentWorkIndex + 1)"><ArrowRight :size="17" /></button>
+            </template>
+          </div>
+        </div>
         <div class="hero-media" aria-hidden="true">
           <div
             v-for="(slide, index) in workSlides"
@@ -436,56 +488,16 @@ function formatDate(value) {
               :fetchpriority="index === 0 ? 'high' : 'auto'"
               :style="{ objectPosition: `${slide.focalX ?? 50}% ${slide.focalY ?? 50}%` }"
               alt=""
-              @load="measureCover($event); slide.ready = true"
+              @load="slide.ready = true"
               @error="discardSlide(slide)"
             />
           </div>
         </div>
-        <div class="cover-intro">
-          <h1>重要场合，找糖诗</h1>
-          <p>糖诗一站式变美空间</p>
-          <a class="explore" href="#works">
-            <span><ArrowDown :stroke-width="1" /></span>
-            探索项目<sup v-if="categories.length">{{ categories.length }}</sup>
-          </a>
-        </div>
-        <div v-if="activeSlide?.ready && workSlides.length > 1" class="slide-picker">
-          <button
-            v-for="(slide, index) in workSlides"
-            :key="slide.photoId ?? slide.src"
-            type="button"
-            :aria-label="`第 ${index + 1} 张 · ${slide.collectionTitle}`"
-            :aria-pressed="index === currentWorkIndex"
-            @click="showWorkSlide(index)"
-          ></button>
-        </div>
-        <div v-if="activeSlide?.ready" class="hero-controls">
-          <span>{{ numberLabel(currentWorkIndex + 1) }} / {{ numberLabel(workSlides.length) }}</span>
-          <div class="progress-track" aria-hidden="true">
-            <div :style="{ width: (currentWorkIndex + 1) / workSlides.length * 100 + '%' }"></div>
-          </div>
-          <RouterLink
-            class="hero-caption"
-            :to="{ name: 'collection-detail', params: { collectionId: activeSlide.collectionId } }"
-            :title="[activeSlide.locationText, formatDate(activeSlide.eventDate)].filter(Boolean).join(' · ')"
-          >
-            <span>{{ activeSlide.collectionTitle }}</span><ArrowUpRight :size="16" />
-          </RouterLink>
-          <button
-            v-if="workSlides.length > 1"
-            type="button"
-            :aria-label="workPaused ? '继续轮播' : '暂停轮播'"
-            @click="toggleWorkRotation"
-          >
-            <Play v-if="workPaused" :size="18" fill="currentColor" />
-            <Pause v-else :size="18" fill="currentColor" />
-          </button>
-        </div>
       </section>
 
       <section id="works" class="content-section featured-section">
-        <div class="section-heading">
-          <div>
+        <div class="featured-heading">
+          <div class="featured-title">
             <h2 id="works-title" tabindex="-1">{{ resultTitle }}</h2>
             <p class="section-kicker">Selected Works</p>
           </div>
@@ -493,21 +505,19 @@ function formatDate(value) {
             <span v-if="!loading" class="works-result-count">共 {{ collections.length }} 件作品</span>
             <button class="text-button" type="button" :disabled="loading" @click="clearFilters">回到近作</button>
           </div>
-          <p v-else-if="solarTerm?.line">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
-        </div>
-
-        <div v-if="categories.length" id="categories" class="work-filters" role="group" aria-label="作品分类">
-          <button type="button" :aria-pressed="!isFilteringWorks" :disabled="loading" @click="clearFilters">
-            全部作品
-          </button>
-          <button
-            v-for="category in categories"
-            :key="category.id"
-            type="button"
-            :aria-pressed="selectedCategoryId === category.id"
-            :disabled="loading"
-            @click="selectCategory(category.id)"
-          >{{ category.name }}</button>
+          <div v-if="categories.length" id="categories" class="work-filters" role="group" aria-label="作品分类">
+            <button type="button" :aria-pressed="!isFilteringWorks" :disabled="loading" @click="clearFilters">
+              全部作品
+            </button>
+            <button
+              v-for="category in categories"
+              :key="category.id"
+              type="button"
+              :aria-pressed="selectedCategoryId === category.id"
+              :disabled="loading"
+              @click="selectCategory(category.id)"
+            >{{ category.name }}</button>
+          </div>
         </div>
 
         <div id="portfolio" aria-labelledby="works-title" role="region">
@@ -596,6 +606,7 @@ function formatDate(value) {
         </div>
         <div class="brand-story-copy">
           <p v-if="about.summary">{{ about.summary }}</p>
+          <p v-if="solarTerm?.line">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
         </div>
         <ul v-if="about.offerings.length" class="brand-offerings">
           <li v-for="item in about.offerings" :key="item.id">
@@ -627,444 +638,191 @@ function formatDate(value) {
 
 <style scoped>
 .home-page {
-  --paper: #fff;
+  --paper: #faf9f5;
   --white: #fff;
-  --paper-deep: #f4f5f6;
-  --ink: #202631;
-  --ink-soft: #454d59;
-  --muted: #646c76;
-  --line: #dadde0;
-  --pine: #2c4055;
-  --pine-deep: #172332;
-  --cinnabar: #384f64;
+  --paper-deep: #f1f0ea;
+  --ink: #272d26;
+  --ink-soft: #384d40;
+  --muted: #5d655c;
+  --line: #c8cec5;
+  --pine: #384d40;
+  --pine-deep: #27372e;
+  --cinnabar: #8b302b;
+  --album-gutter: clamp(16px, 4.72vw, 112px);
+  --album-serif: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  position: relative;
   background: var(--paper);
   color: var(--ink);
 }
 
 .site-header {
-  position: absolute;
-  inset: 0 0 auto;
   display: flex;
   justify-content: space-between;
-  padding-inline: 3.5vw;
-  height: clamp(78px, 7vw, 118px);
-  background: transparent;
-  border: none;
-  font: clamp(15px, 1.1vw, 18px) var(--serif);
-  letter-spacing: .13em;
+  gap: 16px;
+  height: 92px;
+  margin-inline: var(--album-gutter);
+  padding: 0;
+  background: var(--paper);
 }
 
-.site-header, .hero-section {
-  color: white;
-  text-shadow: 0 1px 8px #0006;
-}
+.site-nav { margin-left: auto; gap: clamp(16px, 2.5vw, 40px); }
+.header-actions { gap: 12px; }
+.header-actions .icon-button { color: var(--ink); background: transparent; border: 0; }
+.search-bar { top: 92px; }
+.search-label { display: none; }
 
-.brand {
-  display: grid;
-  font: clamp(24px, 2vw, 34px)/1.3 var(--serif);
-  letter-spacing: .27em;
-}
-
-.brand small {
-  font: .38em/1.6 Georgia, serif;
-  letter-spacing: 1.26em;
-}
-
-.header-actions, .site-nav {
-  font: inherit;
-  gap: 3vw;
-}
-
-.site-nav {
-  margin-left: auto;
-  margin-right: 3vw;
-}
-
-.site-nav a::after {
-  background: currentColor;
-}
-
-.customer-link, .hero-caption, .explore {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.header-actions .icon-button {
-  color: white;
-  border: none;
-  background: transparent;
-}
-
-.header-actions .icon-button:hover, .hero-section button:hover {
-  background: #ffffff25;
-}
-
-.search-bar {
-  top: clamp(78px, 7vw, 118px);
+@media (min-width: 1101px) {
+  .header-actions { border-left: 1px solid var(--line); padding-left: 16px; }
+  .header-actions .icon-button { display: flex; width: auto; gap: 8px; padding: 0 8px; }
+  .search-label { display: inline; }
+  .header-actions .menu-button { display: none; }
 }
 
 .hero-section {
-  position: relative;
-  isolation: isolate;
-  height: 100vh;
-  height: 100svh;
-  min-height: 510px;
-  background: #182331;
-  overflow: hidden;
-  font-family: var(--serif);
-}
-
-.hero-media {
-  z-index: -1;
-}
-
-.hero-slide {
-  --shade: .64;
-  overflow: hidden;
-}
-
-.hero-slide img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.hero-slide::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, #0009, transparent 20%, transparent 56%, rgb(0 0 0 / var(--shade)) 87%, #000b),
-    linear-gradient(90deg, transparent 91%, #0004);
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: clamp(24px, 2.5vw, 40px);
+  margin: 15px var(--album-gutter) 0;
+  touch-action: pan-y pinch-zoom;
 }
 
 .cover-intro {
-  position: absolute;
-  inset: auto 3.5% max(12%, 94px);
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 10px 24px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(24px, 5.5vw, 80px);
+  padding-block: clamp(16px, 3vw, 44px);
 }
 
 .cover-intro h1 {
-  font: 400 clamp(32px, 3vw, 52px)/1.3 var(--serif);
-  letter-spacing: .07em;
   margin: 0;
+  font: 400 clamp(32px, 5.4vw, 78px)/1.16 var(--album-serif);
+  letter-spacing: .04em;
+  overflow-wrap: anywhere;
 }
 
-.cover-intro p {
-  font-size: clamp(15px, 1.15vw, 19px);
-  letter-spacing: .25em;
-  margin: 0;
-}
+.cover-intro p { margin: 20px 0 0; font-size: clamp(15px, 1.4vw, 20px); letter-spacing: .16em; }
+.hero-caption:hover { color: var(--pine); text-decoration: underline; text-underline-offset: .13em; }
 
 .explore {
-  grid-area: 1 / 2 / 3 / 3;
-  font-size: clamp(16px, 1.2vw, 20px);
-  letter-spacing: .1em;
+  display: inline-flex;
   min-height: 44px;
+  align-items: center;
+  gap: 28px;
+  margin-top: clamp(16px, 3.5vw, 50px);
+  border-bottom: 1px solid currentColor;
+}
+.explore:hover { color: var(--pine); }
+
+.hero-media {
+  position: relative;
+  align-self: start;
+  aspect-ratio: 1.47;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--paper-deep);
 }
 
-.explore span {
-  border: 1px solid;
-  border-radius: 50%;
-  width: 1.8em;
-  height: 1.8em;
-  min-width: 44px;
-  min-height: 44px;
+.hero-slide { transform: none; transition: opacity 180ms ease; }
+.hero-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.hero-controls, .slide-picker {
+  display: flex;
+  align-items: center;
+  color: var(--pine);
+}
+
+.hero-controls { gap: 4px; flex-wrap: wrap; font-size: 13px; }
+.hero-controls button {
   display: grid;
   place-items: center;
-}
-
-.explore:hover span {
-  background: #fff;
-  color: var(--ink);
-}
-
-.explore sup {
-  font: .62em Georgia, serif;
-  align-self: flex-start;
-  margin: 4px 0 0 -8px;
-}
-
-.slide-picker {
-  position: absolute;
-  right: 2.5%;
-  top: 40%;
-  transform: translateY(-50%);
-  display: grid;
-  justify-items: center;
-}
-
-.hero-section button {
-  display: grid;
-  place-items: center;
-  width: 44px;
+  width: 36px;
   height: 44px;
   border: 0;
   background: transparent;
   cursor: pointer;
-  border-radius: 50%;
+  transition: background-color 120ms ease;
+}
+.hero-controls button:hover { background: var(--paper-deep); }
+.hero-controls button:disabled { opacity: .45; cursor: default; }
+.slide-picker button { width: 16px; }
+.slide-picker button::before { content: ""; width: 13px; height: 1px; background: var(--line); }
+.slide-picker button[aria-pressed=true]::before { height: 2px; background: currentColor; }
+
+.home-page .featured-section {
+  padding: clamp(28px, 3.6vw, 52px) var(--album-gutter) 36px;
+  background: var(--paper);
+  color: var(--ink);
 }
 
-.slide-picker button {
-  height: clamp(30px, 3.4svh, 44px);
-}
-
-.slide-picker button::before {
-  content: "";
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1px solid;
-  box-shadow: 0 0 4px #0004;
-}
-
-.slide-picker button[aria-pressed=true]::before {
-  background: currentColor;
-}
-
-.hero-controls {
-  position: absolute;
-  inset: auto 3.5% 4.5%;
+.featured-heading, .featured-title {
   display: flex;
-  align-items: center;
-  gap: 2.4vw;
-  font: clamp(16px, 1.3vw, 24px) Georgia, serif;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px 22px;
 }
+.featured-heading { justify-content: space-between; margin-bottom: 24px; }
+.featured-title { min-width: 0; }
+.featured-title h2 { margin: 0; font: 400 clamp(28px, 3vw, 38px)/1.3 var(--album-serif); overflow-wrap: anywhere; }
+.featured-title .section-kicker { margin: 0; font: italic 20px/1.3 Baskerville, Georgia, serif; color: var(--pine); text-transform: none; }
 
-.progress-track {
-  height: 1px;
-  flex: 1;
-  background: #fffb;
-}
-
-.progress-track div {
-  height: 4px;
-  transform: translateY(-1.5px);
-  background: white;
-}
-
-.hero-caption {
-  font: 15px var(--serif);
-  max-width: 24vw;
-}
-
-.hero-caption span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.hero-caption svg {
-  flex: none;
-}
-
-.hero-caption:hover, .customer-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 6px;
-}
-
-.section-kicker {
-  letter-spacing: .15em;
-  font-size: 12px;
-}
-.section-heading h2, .brand-story-heading h2 {
-  margin-top: 8px;
-  line-height: 1.35;
-}
-.brand-story-copy p { white-space: pre-line; overflow-wrap: anywhere; }
-.work-meta > div { min-width: 0; }
-.work-meta p, .work-meta span { font-size: 12px; overflow-wrap: anywhere; }
-.work-meta h3 { margin-top: 5px; }
-
-@media (min-width: 761px) and (min-aspect-ratio: 1/1) {
-  [data-portrait] img {
-    margin-left: auto;
-    width: min(55%, 90svh);
-    mask-image: linear-gradient(to right, transparent, black 30%);
-  }
-
-  [data-portrait]::before {
-    content: "";
-    position: absolute;
-    inset: -10%;
-    background: var(--backdrop) center / cover;
-    filter: blur(36px);
-  }
-}
-
-@media (max-width: 1100px) {
-  .site-nav {
-    top: 100%;
-    margin: 0;
-    color: var(--ink);
-    text-shadow: none;
-    gap: 0;
-  }
-}
-
-@media (max-aspect-ratio: 1/1), (max-width: 760px) {
-  .cover-intro {
-    inset: auto 5% calc(max(3%, env(safe-area-inset-bottom)) + 64px);
-  }
-
-  .slide-picker {
-    top: 48%;
-    right: 1%;
-    font-size: 16px;
-  }
-
-  .slide-picker button {
-    height: 38px;
-  }
-
-  .hero-controls {
-    inset: auto 5% max(3%, env(safe-area-inset-bottom));
-    gap: 12px;
-  }
-
-  .hero-caption {
-    max-width: 34vw;
-    gap: 4px;
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 760px) {
-  .home-page { --mobile-gutter: clamp(16px, 5vw, 28px); }
-  .home-page :is(.content-section, .homepage-feedback-section, .brand-story-section, .site-footer) {
-    padding-inline: var(--mobile-gutter);
-  }
-  .home-page .brand-story-section { padding-block: 36px; gap: 20px; }
-  .brand-story-heading h2 { font-size: clamp(22px, 6vw, 28px); text-wrap: balance; }
-  .home-page .section-heading { gap: 6px; margin-bottom: 14px; }
-  .section-heading > p { margin: 0; line-height: 1.6; }
-  .section-heading h2 { font-size: 30px; }
-  .home-page .work-filters {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    gap: 0 12px;
-    padding-bottom: 10px;
-    margin-bottom: 20px;
-  }
-  .work-filters button { justify-self: start; text-align: left; text-wrap: balance; line-height: 1.5; }
-  .home-page .works-filter-state { margin-left: 0; }
-  .site-footer-nav { grid-column: 1 / -1; gap: 12px 20px; }
-  .site-footer { gap: 14px; }
-  .cover-intro {
-    grid-template-columns: 1fr;
-    justify-items: start;
-    gap: 6px;
-  }
-
-  .cover-intro h1 {
-    font-size: clamp(26px, 7.2vw, 34px);
-  }
-
-  .cover-intro p {
-    font-size: 14px;
-  }
-
-  .explore {
-    grid-area: auto;
-    margin-top: 6px;
-    font-size: 15px;
-  }
-
-  .explore span {
-    min-width: 32px;
-    min-height: 32px;
-  }
-
-  .site-header {
-    height: 68px;
-    padding-inline: var(--mobile-gutter);
-  }
-
-  .brand {
-    font-size: 20px;
-  }
-
-  .header-actions {
-    gap: 2px;
-    font-size: 14px;
-    letter-spacing: 0;
-  }
-
-  .customer-link svg {
-    display: none;
-  }
-
-  .search-bar {
-    top: 68px;
-  }
-}
-
-.work-filters {
-  gap: 4px 24px;
-}
-
+.home-page .work-filters { gap: 4px clamp(12px, 2vw, 30px); margin: 0; padding: 0; border: 0; }
 .work-filters button {
-  border: none;
+  min-height: 44px;
+  border: 0;
   border-bottom: 1px solid transparent;
   border-radius: 0;
   padding-inline: 0;
   font-size: 14px;
   background: transparent;
-  color: var(--ink-soft);
+  color: var(--pine);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-
-.work-filters button:is(:hover, [aria-pressed="true"]) {
-  color: var(--ink);
-  border-color: currentColor;
-}
-
-@media (max-width: 360px) {
-  .work-filters button { font-size: 13px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-slide {
-    transition: none;
-  }
-}
-
-/* 首页其余区块沿用原有配色。 */
-.featured-section {
-  --pine: #254b39;
-  --ink: #1c211d;
-  --muted: #64665d;
-  --cinnabar: #8b302b;
-  background: #f3f0e7;
-  color: var(--ink);
-}
+.work-filters button:is(:hover, [aria-pressed=true]) { border-color: currentColor; }
+.home-page .work-grid { column-gap: 22px; }
+.featured-section .work-image-wrap, .featured-section .work-skeleton-image { aspect-ratio: 1.62; }
 .featured-section .work-item:hover .work-image-wrap img { transform: none; }
 .featured-section .compare-tag { max-width: calc(100% - 72px); }
-.featured-section .section-kicker { margin: 14px 0 0; letter-spacing: .24em; color: var(--muted); }
 .work-item .favorite-button { top: auto; bottom: 12px; width: 40px; height: 40px; }
+.work-meta > div { min-width: 0; }
+.work-meta p, .work-meta h3 { overflow-wrap: anywhere; }
+.work-meta h3 { font-family: var(--album-serif); }
 .work-meta > span { display: grid; justify-items: end; gap: 7px; }
 .work-meta svg { color: var(--pine); }
-@media (min-width: 761px) {
-  .featured-section {
-    display: grid;
-    grid-template-columns: minmax(150px, 19%) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    column-gap: 24px;
-  }
-  #portfolio { grid-area: 1 / 2 / 3 / 3; }
-  .featured-section .section-heading, .featured-section .works-filter-state {
-    display: grid;
-    gap: 14px;
-    margin-left: 0;
-    overflow-wrap: anywhere;
-  }
-  .featured-section h2 { font-size: clamp(30px, 3vw, 46px); color: var(--pine); }
-  .featured-section .work-filters { display: grid; align-content: start; justify-items: start; border: 0; }
-  .work-filters::before { content: ""; width: 42px; border-top: 1px solid var(--pine); margin-bottom: 15px; }
-  .work-filters button[aria-pressed="true"] { color: var(--pine); font-weight: 600; border: 0; }
-  .work-filters button[aria-pressed="true"]::after { content: "→"; margin-left: 16px; }
+.brand-story-copy p { white-space: pre-line; overflow-wrap: anywhere; }
+
+.home-page :is(a, button, input):focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+.hero-controls button:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 1100px) {
+  .site-nav { top: 100%; margin: 0; gap: 0; }
+}
+
+@media (max-width: 760px) {
+  .site-header { height: 68px; gap: 6px; }
+  .brand { min-width: 0; }
+  .brand :deep(.tangshi-logo-img) { height: 32px; object-fit: contain; object-position: left; }
+  .header-actions { gap: 4px; }
+  .customer-link { font-size: 13px; white-space: nowrap; }
+  .customer-link svg { display: none; }
+  .search-bar { top: 68px; }
+  .hero-section { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .cover-intro { padding: 12px 0 0; gap: 8px; }
+  .cover-intro p { margin-top: 10px; }
+  .hero-media { grid-row: 1; aspect-ratio: 4 / 3; }
+  .hero-controls { gap: 3px; }
+  .slide-picker button { width: 23px; }
+  .home-page :is(.homepage-feedback-section, .brand-story-section, .site-footer) { padding-inline: var(--album-gutter); }
+  .home-page .brand-story-section { padding-block: 36px; gap: 20px; }
+  .site-footer-nav { grid-column: 1 / -1; gap: 12px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page *, .home-page *::before, .home-page *::after { animation: none; transition: none; }
 }
 </style>

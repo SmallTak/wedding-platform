@@ -11,8 +11,13 @@ const visible = ref(true)
 const failed = ref([])
 const info = uni.getSystemInfoSync()
 let top = (info.statusBarHeight || 0) + 14
+let markHeight = 32
 // #ifdef MP-WEIXIN
-top = uni.getMenuButtonBoundingClientRect().top
+const capsule = uni.getMenuButtonBoundingClientRect()
+if (capsule.height > 0) {
+  top = capsule.top
+  markHeight = capsule.height
+}
 // #endif
 onShow(() => { visible.value = true })
 onHide(() => { visible.value = false })
@@ -76,7 +81,8 @@ function open(id) {
       </swiper-item>
     </swiper>
     <view class="shade" />
-    <view class="wordmark" :style="{ top: top + 'px' }">糖诗美学<text>TANGSHI</text></view>
+    <image class="wordmark" src="/static/brand/tangshi-lockup-2026-light.png" mode="aspectFit" aria-label="糖诗美学"
+      :style="{ top: top + 'px', height: markHeight + 'px', width: markHeight * 1600 / 434 + 'px' }" />
     <view class="caption" :style="{ paddingTop: empty ? (top + 84) + 'px' : '0px' }">重要场合，找糖诗<text>糖诗一站式变美空间</text></view>
     <view v-if="slides.length > 1" class="dots">
       <text>0{{ current + 1 }}</text>
@@ -111,14 +117,13 @@ function open(id) {
     radial-gradient(ellipse at left 78%,rgba(28,20,13,.3),transparent 52%);
 }
 .wordmark,.caption,.guide { text-shadow:0 1px 6px rgba(0,0,0,.38); }
-.wordmark { left:6.4%; font:42rpx/1.35 var(--brand-serif); letter-spacing:7rpx; }
-.wordmark text { display:block; font:20rpx Georgia,serif; letter-spacing:10rpx; margin-top:5rpx; }
-.caption { left:6.4%; bottom:90px; font-family:var(--brand-serif); font-size:min(52rpx,30px); line-height:1.35; letter-spacing:.06em; }
+.wordmark { left:20px; filter:brightness(0) invert(1); }
+.caption { left:20px; bottom:90px; font-family:var(--brand-serif); font-size:min(52rpx,30px); line-height:1.35; letter-spacing:.06em; }
 .caption text { display:block; font-size:14px; letter-spacing:.12em; margin-top:8px; }
-.dots { display:flex; align-items:center; gap:9px; left:6.4%; bottom:40px; font:14px/18px Georgia,serif; }
+.dots { display:flex; align-items:center; gap:9px; left:20px; bottom:40px; font:14px/18px Georgia,serif; }
 .track { width:23vw; height:2px; background:rgba(255,255,255,.4); }
 .progress { height:100%; background:white; transition:width .55s ease; }
-.guide { position:absolute; bottom:22px; right:6.4%; display:flex; align-items:center; justify-content:center; font-size:14px; letter-spacing:4rpx; padding:16px 0; }
+.guide { position:absolute; bottom:22px; right:20px; display:flex; align-items:center; justify-content:center; font-size:14px; letter-spacing:4rpx; padding:16px 0; }
 .guide-pressed { opacity:.7; }
 .down { width:8px; height:8px; margin-left:7px; border:solid white; border-width:0 1px 1px 0; transform:translateY(-2px) rotate(45deg); }
 </style>

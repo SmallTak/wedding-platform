@@ -56,6 +56,7 @@ const navItems = [
 ]
 
 const visibleNavItems = computed(() => navItems.filter((item) => auth.hasPermission(item.permission)))
+const isCollections = computed(() => route.name === 'collections')
 const pageTitle = computed(() => route.meta.title || '工作台')
 const accountLabel = computed(() => (auth.user?.accountType === 'ADMIN' ? '管理员' : '创作者'))
 const today = new Intl.DateTimeFormat('zh-CN', {
@@ -118,10 +119,10 @@ function logout() {
 </script>
 
 <template>
-  <div class="console-shell" @keydown.esc="closeMobileMenu(true)">
+  <div class="console-shell" :class="{ 'collection-shell': isCollections }" @keydown.esc="closeMobileMenu(true)">
     <aside class="sidebar">
       <RouterLink class="console-brand" to="/" aria-label="糖诗美学工作台">
-        <BrandLogo light />
+        <BrandLogo :light="!isCollections" />
       </RouterLink>
 
       <nav class="console-nav" aria-label="工作台导航">
@@ -164,7 +165,10 @@ function logout() {
 
     <div class="console-main">
       <header class="console-header">
-        <div class="console-title">
+        <nav v-if="isCollections" class="collection-breadcrumb" aria-label="当前位置">
+          <span>管理工作台</span><span aria-hidden="true">/</span><span aria-current="page">作品集</span>
+        </nav>
+        <div v-else class="console-title">
           <h1>{{ pageTitle }}</h1>
           <p>{{ today }}</p>
         </div>
