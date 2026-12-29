@@ -337,3 +337,9 @@ function formatDate(value) {
     </el-drawer>
   </main>
 </template>
+
+<style scoped>
+.creator-table > .empty-state {
+  background: var(--surface);
+}
+</style>

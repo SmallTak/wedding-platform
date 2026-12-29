@@ -1,4 +1,5 @@
 <script setup>
+import EmptyState from '../components/EmptyState.vue'
 import RowActions from '../components/RowActions.vue'
 import TableSearch from '../components/TableSearch.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -437,7 +438,7 @@ function canPublish(item) {
           <el-option label="已下架" value="OFFLINE" />
         </el-select>
         <div class="toolbar-commands">
-          <button class="secondary-command" type="submit"><Search :size="16" />查询</button>
+          <button class="primary-command compact-command" type="submit"><Search :size="16" />查询</button>
           <button class="icon-command" type="button" aria-label="重置筛选" title="重置筛选" @click="resetFilters">
             <RefreshCw :size="17" />
           </button>
@@ -490,7 +491,7 @@ function canPublish(item) {
           </span>
           <RowActions :label="item.title" :actions="[{ key: 'review', label: '打开审核', shortLabel: '审核', icon: Eye, onClick: () => openDetail(item) }]" />
         </article>
-        <div v-if="!loading && queue.length === 0" class="empty-table">{{ emptyQueueMessage }}</div>
+        <EmptyState v-if="!loading && queue.length === 0" :text="emptyQueueMessage" />
       </div>
 
       <el-pagination
