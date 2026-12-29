@@ -244,8 +244,17 @@ public class PublicCollectionService {
                 && collection.getVisibility() == ContentVisibility.PUBLIC
                 && collection.getPublishStatus() == PublishStatus.PUBLISHED
                 && collection.getReviewStatus() == ReviewStatus.APPROVED;
+        String heroPhotoUrl = photos.stream()
+                .filter(photo -> photo.getId().equals(collection.getHeroPhotoId()))
+                .map(photo -> assets.get(photo.getAssetId()))
+                .filter(asset -> asset != null && Boolean.FALSE.equals(asset.getDeleted())
+                        && "SUCCESS".equals(asset.getProcessStatus()))
+                .map(MediaAsset::getPreviewPath)
+                .filter(path -> path != null && !path.isBlank())
+                .map(this::publicUrl)
+                .findFirst().orElse(null);
         return new PublicCollectionDtos.CollectionDetail(
-                toSummary(collection), publicPhotos, inquirySourceAvailable, afterLine(collection));
+                toSummary(collection, heroPhotoUrl), publicPhotos, inquirySourceAvailable, afterLine(collection));
     }
 
     /**
@@ -290,6 +299,10 @@ public class PublicCollectionService {
     }
 
     private PublicCollectionDtos.CollectionSummary toSummary(WorkCollection collection) {
+        return toSummary(collection, null);
+    }
+
+    private PublicCollectionDtos.CollectionSummary toSummary(WorkCollection collection, String heroPhotoUrl) {
         ContentCategory category = categoryRepository.findById(collection.getCategoryId()).orElse(null);
         PublicCollectionDtos.CategorySummary categorySummary = category == null
                 ? null
@@ -361,6 +374,9 @@ public class PublicCollectionService {
                 coverOriginalUrl,
                 coverPreviewUrl,
                 coverThumbnailUrl,
+                collection.getCoverFocusX(),
+                collection.getCoverFocusY(),
+                heroPhotoUrl,
                 collection.getPublishedAt(),
                 collection.getFeatured(),
                 collection.getPinned(),

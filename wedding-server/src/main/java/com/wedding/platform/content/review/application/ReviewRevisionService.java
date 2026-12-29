@@ -50,18 +50,6 @@ import java.util.stream.Collectors;
 @Service
 public class ReviewRevisionService {
 
-    public static final List<String> COLLECTION_FIELD_KEYS = List.of(
-            "TITLE",
-            "EVENT_DATE",
-            "REGION_CODE",
-            "LOCATION_TEXT",
-            "DESCRIPTION",
-            "CATEGORY",
-            "TAGS",
-            "COVER",
-            "CREATORS"
-    );
-
     private static final Map<String, String> FIELD_LABELS = Map.ofEntries(
             Map.entry("TITLE", "标题"),
             Map.entry("EVENT_DATE", "拍摄日期"),
@@ -141,7 +129,6 @@ public class ReviewRevisionService {
             List<CollectionPhoto> photos,
             Long operatorId
     ) {
-        ensureCollectionBaseline(collection, photos);
         List<PhotoSnapshot> photoSnapshots = photos.stream()
                 .filter(photo -> ReviewStatus.DRAFT == photo.getReviewStatus()
                         || ReviewStatus.REJECTED == photo.getReviewStatus())
@@ -355,24 +342,24 @@ public class ReviewRevisionService {
         return itemRepository.findCurrentItemsByType(targetType, targetId, itemType);
     }
 
-    /**
-     * 查询全部Required字段已通过。
-     *
-     * @param targetType 目标类型
-     * @param targetId 目标ID
-     * @param requiredKeys required键
-     * @return 是否成功
-     */
+    /** 当前有效审核项必须逐项覆盖本版内容。历史 display 仅用于展示，不参与比较。 */
     @Transactional(readOnly = true)
-    public boolean allRequiredFieldsApproved(
-            ReviewTargetType targetType,
-            Long targetId,
-            List<String> requiredKeys
-    ) {
-        Map<String, ReviewItemStatus> statuses = currentItems(targetType, targetId, ReviewItemType.FIELD)
-                .stream()
-                .collect(Collectors.toMap(ReviewItem::getFieldKey, ReviewItem::getStatus, (left, right) -> right));
-        return requiredKeys.stream().allMatch(key -> ReviewItemStatus.APPROVED == statuses.get(key));
+    public boolean matchesApprovedCollection(WorkCollection collection, List<CollectionPhoto> photos) {
+        if (photos.stream().noneMatch(photo -> photo.getId().equals(collection.getCoverPhotoId()))
+                || photos.stream().anyMatch(photo -> photo.getReviewStatus() != ReviewStatus.APPROVED)
+                || (collection.getHeroPhotoId() != null
+                    && photos.stream().noneMatch(photo -> photo.getId().equals(collection.getHeroPhotoId())))) {
+            return false;
+        }
+        Map<String, Snapshot> expected = collectionSnapshots(collection);
+        for (ReviewItem field : currentItems(ReviewTargetType.COLLECTION, collection.getId(), ReviewItemType.FIELD)) {
+            Snapshot snapshot = expected.remove(field.getFieldKey());
+            if (snapshot == null || field.getStatus() != ReviewItemStatus.APPROVED
+                    || !sameSnapshotValue(field.getFieldKey(), field.getSnapshotJson(), json(snapshot.payload()))) {
+                return false;
+            }
+        }
+        return expected.isEmpty();
     }
 
     /**
@@ -427,7 +414,7 @@ public class ReviewRevisionService {
             String snapshotJson = json(entry.getValue().payload());
             ReviewItem current = itemRepository.findCurrentField(
                     targetType, targetId, ReviewItemType.FIELD, entry.getKey()).orElse(null);
-            if (current != null && sameSnapshotValue(current.getSnapshotJson(), snapshotJson)) {
+            if (current != null && sameSnapshotValue(entry.getKey(), current.getSnapshotJson(), snapshotJson)) {
                 continue;
             }
             pendingItems.add(new PendingItem(
@@ -664,11 +651,21 @@ public class ReviewRevisionService {
             coverValue.put("assetId", cover.getAssetId());
             coverValue.put("originalName", coverAsset == null ? null : coverAsset.getOriginalName());
             coverValue.put("checksum", coverAsset == null ? null : coverAsset.getChecksum());
+            // Keep historical COVER JSON and hashes unchanged for legacy collections.
+            if (collection.getCoverFocusX() != null) {
+                coverValue.put("coverFocusX", collection.getCoverFocusX());
+                coverValue.put("coverFocusY", collection.getCoverFocusY());
+            }
+            if (collection.getHeroPhotoId() != null) {
+                coverValue.put("heroPhotoId", collection.getHeroPhotoId());
+            }
         }
-        values.put("COVER", snapshot(
-                coverValue,
-                coverAsset == null ? "未设置封面" : coverAsset.getOriginalName()
-        ));
+        String main = cover == null ? "主图未设置" : "主图 #" + cover.getId()
+                + (coverAsset == null ? "" : " " + coverAsset.getOriginalName());
+        String focus = collection.getCoverFocusX() == null ? "焦点居中"
+                : "焦点 (" + collection.getCoverFocusX() + ", " + collection.getCoverFocusY() + ")";
+        String hero = collection.getHeroPhotoId() == null ? "横图沿用主图" : "横图 #" + collection.getHeroPhotoId();
+        values.put("COVER", snapshot(coverValue, main + " · " + focus + " · " + hero));
         values.put("CREATORS", creatorSnapshot(
                 collectionCreatorRepository.findAllByCollectionId(collection.getId()).stream()
                         .map(CollectionCreator::getId)
@@ -789,17 +786,46 @@ public class ReviewRevisionService {
         }
     }
 
-    private boolean sameSnapshotValue(String leftJson, String rightJson) {
+    private boolean sameSnapshotValue(String fieldKey, String leftJson, String rightJson) {
         try {
             JsonNode left = objectMapper.readTree(leftJson).get("value");
             JsonNode right = objectMapper.readTree(rightJson).get("value");
             if (left == null || right == null) {
                 return false;
             }
+            // Match collectionDetailsChanged: labels and dictionary order are not collection edits.
+            if ("CATEGORY".equals(fieldKey)) {
+                Long id = dictionaryId(left);
+                return id != null && id.equals(dictionaryId(right));
+            }
+            if ("TAGS".equals(fieldKey)) {
+                Set<Long> ids = tagIds(left);
+                return ids != null && ids.equals(tagIds(right));
+            }
             return left.equals(right);
         } catch (Exception exception) {
             return false;
         }
+    }
+
+    private Long dictionaryId(JsonNode value) {
+        JsonNode id = value.isObject() ? value.get("id") : value;
+        return id != null && id.isIntegralNumber() && id.canConvertToLong() && id.longValue() > 0
+                ? id.longValue() : null;
+    }
+
+    private Set<Long> tagIds(JsonNode value) {
+        if (!value.isArray()) {
+            return null;
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        for (JsonNode tag : value) {
+            Long id = dictionaryId(tag);
+            if (id == null || !ids.add(id)) {
+                return null;
+            }
+        }
+        return ids;
     }
 
     private String displayValue(String snapshotJson) {

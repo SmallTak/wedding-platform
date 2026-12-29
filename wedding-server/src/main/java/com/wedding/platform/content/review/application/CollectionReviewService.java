@@ -136,7 +136,19 @@ public class CollectionReviewService {
         }
 
         List<CollectionPhoto> photos = activePhotos(collectionId);
+        // 补位前保留历史内容，避免将新封面作为旧版已审值。
+        reviewRevisionService.ensureCollectionBaseline(collection, photos);
         requireSubmissionReady(collection, photos);
+        if (collection.getReviewStatus() == ReviewStatus.DRAFT
+                && reviewRevisionService.matchesApprovedCollection(collection, photos)) {
+            collection.setReviewStatus(ReviewStatus.APPROVED);
+            collection.setPublishStatus(PublishStatus.READY);
+            collection.setRejectionReason(null);
+            saveCollection(collection, operatorId);
+            auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION_REVIEW", "RESTORE_APPROVED",
+                    "WORK_COLLECTION", collectionId, "Restored unchanged approved content", ipAddress);
+            return detail(operatorId, collectionId);
+        }
         reviewRevisionService.submitCollection(collection, photos, operatorId);
         Instant now = Instant.now();
         for (CollectionPhoto photo : photos) {
@@ -410,12 +422,15 @@ public class CollectionReviewService {
     ) {
         SystemUser actor = getActor(operatorId);
         requireAdmin(actor);
-        WorkCollection collection = getCollection(collectionId);
+        WorkCollection collection = collectionRepository.lockById(collectionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COLLECTION_NOT_FOUND",
+                        "Work collection was not found"));
         requireVersion(collection, request.version());
         ReviewStatus previousStatus = collection.getReviewStatus();
         List<CollectionPhoto> photos = activePhotos(collectionId);
-        requireSubmissionReady(collection, photos);
+        requireEditable(collection);
         reviewRevisionService.ensureCollectionBaseline(collection, photos);
+        requireSubmissionReady(collection, photos);
         if (photos.stream().anyMatch(photo -> ReviewStatus.APPROVED != photo.getReviewStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "COLLECTION_PHOTOS_NOT_APPROVED",
                     "Every active photo must be approved before the collection can be approved");
@@ -433,10 +448,7 @@ public class CollectionReviewService {
                     operatorId
             );
         }
-        if (!reviewRevisionService.allRequiredFieldsApproved(
-                ReviewTargetType.COLLECTION,
-                collectionId,
-                ReviewRevisionService.COLLECTION_FIELD_KEYS)) {
+        if (!reviewRevisionService.matchesApprovedCollection(collection, photos)) {
             throw new ApiException(HttpStatus.CONFLICT, "COLLECTION_FIELDS_NOT_APPROVED",
                     "Every current collection field must be approved before the collection can be approved");
         }
@@ -525,10 +537,7 @@ public class CollectionReviewService {
             throw new ApiException(HttpStatus.CONFLICT, "COLLECTION_PHOTOS_NOT_APPROVED",
                     "Every active photo must be approved before publishing");
         }
-        if (!reviewRevisionService.allRequiredFieldsApproved(
-                ReviewTargetType.COLLECTION,
-                collectionId,
-                ReviewRevisionService.COLLECTION_FIELD_KEYS)) {
+        if (!reviewRevisionService.matchesApprovedCollection(collection, photos)) {
             throw new ApiException(HttpStatus.CONFLICT, "COLLECTION_FIELDS_NOT_APPROVED",
                     "Every current collection field must be approved before publishing");
         }
@@ -646,9 +655,12 @@ public class CollectionReviewService {
                 || hasPendingFields) {
             collection.setReviewStatus(ReviewStatus.PENDING);
             collection.setRejectionReason(null);
-        } else {
+        } else if (reviewRevisionService.matchesApprovedCollection(collection, photos)) {
             approveCollectionState(collection, operatorId, reviewedAt);
             return;
+        } else {
+            collection.setReviewStatus(ReviewStatus.DRAFT);
+            collection.setRejectionReason(null);
         }
         collection.setReviewedAt(reviewedAt);
         collection.setReviewedBy(operatorId);
@@ -703,6 +715,7 @@ public class CollectionReviewService {
         String categoryName = categoryRepository.findById(collection.getCategoryId())
                 .map(ContentCategory::getName)
                 .orElse("未分类");
+        Long coverPhotoId = null;
         String coverThumbnailUrl = null;
         if (collection.getCoverPhotoId() != null) {
             CollectionPhoto cover = photos.stream()
@@ -710,8 +723,10 @@ public class CollectionReviewService {
                     .findFirst()
                     .orElse(null);
             if (cover != null) {
+                coverPhotoId = cover.getId();
                 coverThumbnailUrl = assetRepository.findById(cover.getAssetId())
                         .map(MediaAsset::getThumbnailPath)
+                        .filter(path -> !path.isBlank())
                         .map(this::publicUrl)
                         .orElse(null);
             }
@@ -720,6 +735,7 @@ public class CollectionReviewService {
                 collection.getId(),
                 collection.getTitle(),
                 categoryName,
+                coverPhotoId,
                 coverThumbnailUrl,
                 collection.getReviewStatus(),
                 collection.getPublishStatus(),

@@ -15,7 +15,7 @@
     {
       "path": "pages/works/index",
       "style": {
-        "navigationBarTitleText": "糖诗妆造"
+        "navigationBarTitleText": "精选作品"
       }
     },
     {
@@ -40,7 +40,7 @@
     {
       "path": "pages/detail/index",
       "style": {
-        "navigationBarTitleText": "作品集"
+        "navigationBarTitleText": "作品详情"
       }
     },
     {

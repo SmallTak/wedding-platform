@@ -2921,9 +2921,9 @@ textarea {
 }
 
 .review-management-table .management-row {
-  min-width: 980px;
+  min-width: 1000px;
   display: grid;
-  grid-template-columns: minmax(210px, 1.35fr) minmax(120px, 0.8fr) minmax(140px, 1fr) 116px 80px 80px 80px;
+  grid-template-columns: minmax(210px, 1.35fr) 68px minmax(120px, 0.8fr) minmax(140px, 1fr) 116px 80px 80px 80px;
   gap: 12px;
 }
 
@@ -6008,14 +6008,15 @@ article.creator-row {
 .config-management-table .management-row > :nth-child(5) { flex: 0 0 130px; }
 .config-management-table .management-row > :nth-child(6) { flex: 0 0 168px; }
 
-/* 审核中心：作品集/字段状态/图片状态/提交时间/审核/发布/操作 */
+/* 审核中心：作品集/封面状态/字段状态/图片状态/提交时间/审核/发布/操作 */
 .review-management-table .management-row > :nth-child(1) { flex: 1.35 1 210px; }
-.review-management-table .management-row > :nth-child(2) { flex: 0.8 1 120px; }
-.review-management-table .management-row > :nth-child(3) { flex: 1 1 140px; }
-.review-management-table .management-row > :nth-child(4) { flex: 0 0 116px; }
-.review-management-table .management-row > :nth-child(5) { flex: 0 0 80px; }
+.review-management-table .management-row > :nth-child(2) { flex: 0 0 68px; }
+.review-management-table .management-row > :nth-child(3) { flex: 0.8 1 120px; }
+.review-management-table .management-row > :nth-child(4) { flex: 1 1 140px; }
+.review-management-table .management-row > :nth-child(5) { flex: 0 0 116px; }
 .review-management-table .management-row > :nth-child(6) { flex: 0 0 80px; }
 .review-management-table .management-row > :nth-child(7) { flex: 0 0 80px; }
+.review-management-table .management-row > :nth-child(8) { flex: 0 0 80px; }
 
 /* 客户评价：评价/作品集与创作者/星级/审核/公开/回复/操作 */
 .feedback-management-table .management-row > :nth-child(1) { flex: 1.6 1 220px; }

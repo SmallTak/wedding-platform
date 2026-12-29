@@ -2,7 +2,10 @@ package com.wedding.platform.content.media.web;
 
 import com.wedding.platform.content.shared.CompareRole;
 import com.wedding.platform.content.shared.ReviewStatus;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
+import lombok.Setter;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -31,19 +34,54 @@ public final class PhotoDtos {
     ) {
     }
 
-    /**
-     * 已设置封面请求记录。
-     *
-     * @param version 版本号
-     * @param photoId 照片ID
-     */
-    public record SetCoverRequest(
-            @NotNull(message = "Version is required")
-            @PositiveOrZero(message = "Version must not be negative")
-            Long version,
-            @NotNull(message = "Photo id is required")
-            Long photoId
-    ) {
+    /** Setter 调用标记区分旧客户端省略字段与显式清空。 */
+    public static class SetCoverRequest {
+        @Getter @Setter
+        @NotNull(message = "Version is required")
+        @PositiveOrZero(message = "Version must not be negative")
+        private Long version;
+        @Getter @Setter
+        @NotNull(message = "Photo id is required")
+        private Long photoId;
+        @Getter
+        private Double coverFocusX;
+        @Getter
+        private Double coverFocusY;
+        @Getter
+        private Long heroPhotoId;
+        private boolean xProvided;
+        private boolean yProvided;
+        private boolean heroProvided;
+
+        public boolean hasFocus() {
+            return xProvided && yProvided;
+        }
+
+        public boolean hasHero() {
+            return heroProvided;
+        }
+
+        public void setCoverFocusX(Double value) {
+            xProvided = true;
+            coverFocusX = value;
+        }
+
+        public void setCoverFocusY(Double value) {
+            yProvided = true;
+            coverFocusY = value;
+        }
+
+        public void setHeroPhotoId(Long value) {
+            heroProvided = true;
+            heroPhotoId = value;
+        }
+
+        @AssertTrue(message = "Provide both focus coordinates in [0,1] or clear both")
+        public boolean isFocusValid() {
+            return xProvided == yProvided && (coverFocusX == null && coverFocusY == null
+                    || coverFocusX != null && coverFocusY != null
+                    && coverFocusX >= 0 && coverFocusX <= 1 && coverFocusY >= 0 && coverFocusY <= 1);
+        }
     }
 
     /** 一组妆前妆后对比：妆前一张、妆后一张。 */
@@ -124,6 +162,9 @@ public final class PhotoDtos {
             Long collectionId,
             Long collectionVersion,
             Long coverPhotoId,
+            Double coverFocusX,
+            Double coverFocusY,
+            Long heroPhotoId,
             List<PhotoResponse> photos
     ) {
     }

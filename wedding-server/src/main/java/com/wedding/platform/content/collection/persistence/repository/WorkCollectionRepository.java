@@ -7,6 +7,8 @@ import com.wedding.platform.content.shared.ReviewStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,6 +17,11 @@ import java.util.Optional;
 
 /** 作品集数据访问接口，负责作品集的持久化与查询。 */
 public interface WorkCollectionRepository extends JpaRepository<WorkCollection, Long> {
+
+    /** 封面修改和整单批准先锁作品，再校验版本及处理审核项。 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select w from WorkCollection w where w.id = :id and w.deleted = false")
+    Optional<WorkCollection> lockById(@Param("id") Long id);
 
     /**
      * 按ID和未删除查询作品集。

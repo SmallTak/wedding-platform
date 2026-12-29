@@ -176,6 +176,7 @@ public final class ReviewDtos {
             Long id,
             String title,
             String categoryName,
+            Long coverPhotoId,
             String coverThumbnailUrl,
             ReviewStatus reviewStatus,
             PublishStatus publishStatus,

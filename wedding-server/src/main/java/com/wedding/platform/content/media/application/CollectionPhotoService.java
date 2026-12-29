@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 
 /** 作品集照片业务服务，处理作品集照片相关业务逻辑。 */
@@ -318,20 +319,38 @@ public class CollectionPhotoService {
             String ipAddress
     ) {
         SystemUser actor = getActor(operatorId);
-        WorkCollection collection = getCollection(collectionId);
+        WorkCollection collection = collectionRepository.lockById(collectionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COLLECTION_NOT_FOUND",
+                        "Work collection was not found"));
         requireAccess(actor, collection);
         requireEditable(collection);
-        requireVersion(collection, request.version());
-        photoRepository.findByIdAndCollectionIdAndDeletedFalse(request.photoId(), collectionId)
+        requireVersion(collection, request.getVersion());
+        Long photoId = request.getPhotoId();
+        photoRepository.findByIdAndCollectionIdAndDeletedFalse(photoId, collectionId)
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "COVER_PHOTO_INVALID",
                         "Cover photo must belong to this collection"));
-        if (request.photoId().equals(collection.getCoverPhotoId())) {
+        boolean sameCover = photoId.equals(collection.getCoverPhotoId());
+        Double x = request.hasFocus() ? request.getCoverFocusX() : sameCover ? collection.getCoverFocusX() : null;
+        Double y = request.hasFocus() ? request.getCoverFocusY() : sameCover ? collection.getCoverFocusY() : null;
+        Long hero = request.hasHero() ? request.getHeroPhotoId() : collection.getHeroPhotoId();
+        if (hero != null && photoRepository.findByIdAndCollectionIdAndDeletedFalse(hero, collectionId).isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "HERO_PHOTO_INVALID",
+                    "Hero photo must belong to this collection");
+        }
+        if (sameCover && Objects.equals(x, collection.getCoverFocusX())
+                && Objects.equals(y, collection.getCoverFocusY()) && Objects.equals(hero, collection.getHeroPhotoId())) {
             return toResponse(collection);
         }
 
         prepareContentChange(collection, operatorId);
-        collection.setCoverPhotoId(request.photoId());
+        // 先写入待审项的撤销和恢复，避免重算时查询审核项触发作品的中间版本更新。
+        collectionRepository.flush();
+        collection.setCoverPhotoId(photoId);
+        collection.setCoverFocusX(x);
+        collection.setCoverFocusY(y);
+        collection.setHeroPhotoId(hero);
         markContentChanged(collection, operatorId);
+        recalculateAfterPhotoChange(collection);
         bumpCollection(collection, operatorId);
         auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION_PHOTO", "SET_COLLECTION_COVER",
                 "WORK_COLLECTION", collectionId, "Collection cover photo updated", ipAddress);
@@ -476,6 +495,9 @@ public class CollectionPhotoService {
         if (photoId.equals(collection.getCoverPhotoId())) {
             collection.setCoverPhotoId(null);
         }
+        if (photoId.equals(collection.getHeroPhotoId())) {
+            collection.setHeroPhotoId(null);
+        }
         markContentChanged(collection, operatorId);
         if (approvedPhotoRemoved) {
             List<CollectionPhoto> remainingPhotos = photoRepository
@@ -483,7 +505,7 @@ public class CollectionPhotoService {
             remainingPhotos.forEach(activePhoto -> resetPhotoReview(activePhoto, operatorId));
             photoRepository.saveAll(remainingPhotos);
         } else {
-            recalculateAfterDeletion(collection);
+            recalculateAfterPhotoChange(collection);
         }
         bumpCollection(collection, operatorId);
         auditLogService.record(operatorId, actor.getAccountType(), "COLLECTION_PHOTO", "DELETE_PHOTO",
@@ -505,6 +527,9 @@ public class CollectionPhotoService {
                 collection.getId(),
                 collection.getVersion(),
                 collection.getCoverPhotoId(),
+                collection.getCoverFocusX(),
+                collection.getCoverFocusY(),
+                collection.getHeroPhotoId(),
                 responses
         );
     }
@@ -607,19 +632,10 @@ public class CollectionPhotoService {
         }
     }
 
-    private void recalculateAfterDeletion(WorkCollection collection) {
+    private void recalculateAfterPhotoChange(WorkCollection collection) {
         List<CollectionPhoto> photos = photoRepository
                 .findAllByCollectionIdAndDeletedFalseOrderBySortOrderAscIdAsc(collection.getId());
-        boolean coverAvailable = collection.getCoverPhotoId() != null
-                && photos.stream().anyMatch(photo -> photo.getId().equals(collection.getCoverPhotoId()));
-        boolean allApproved = !photos.isEmpty()
-                && photos.stream().allMatch(photo -> ReviewStatus.APPROVED == photo.getReviewStatus());
-        boolean fieldsApproved = reviewRevisionService.allRequiredFieldsApproved(
-                ReviewTargetType.COLLECTION,
-                collection.getId(),
-                ReviewRevisionService.COLLECTION_FIELD_KEYS
-        );
-        if (coverAvailable && allApproved && fieldsApproved) {
+        if (reviewRevisionService.matchesApprovedCollection(collection, photos)) {
             collection.setReviewStatus(ReviewStatus.APPROVED);
             collection.setPublishStatus(PublishStatus.READY);
             collection.setRejectionReason(null);

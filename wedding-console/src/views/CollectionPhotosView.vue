@@ -1,4 +1,5 @@
 <script setup>
+import CoverCompositionDialog from '../components/CoverCompositionDialog.vue'
 import RowActions from '../components/RowActions.vue'
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
@@ -36,6 +37,8 @@ const route = useRoute()
 const router = useRouter()
 const collectionId = Number(route.params.collectionId)
 const loading = ref(false)
+const statusUnavailable = ref(false)
+let loadSequence = 0
 const savingOrder = ref(false)
 const mutationId = ref(null)
 const submitting = ref(false)
@@ -44,6 +47,14 @@ const collection = ref(null)
 const photos = ref([])
 const collectionVersion = ref(null)
 const coverPhotoId = ref(null)
+const candidate = ref(null)
+const coverConfig = ref({})
+
+function previewCover(photo) {
+  if (orderDirty.value) return ElMessage.warning('请先保存或放弃当前图片排序')
+  candidate.value = { photo, version: collectionVersion.value }
+}
+
 const orderDirty = ref(false)
 const fileInput = ref(null)
 const dragOver = ref(false)
@@ -57,14 +68,9 @@ const { uploads, uploading, transferring, syncError, uploadLabel, addFiles, refr
 const publishedLocked = computed(() => collection.value?.publishStatus === 'PUBLISHED')
 const previewList = computed(() => photos.value.map((photo) => photo.previewUrl))
 const totalSize = computed(() => photos.value.reduce((sum, photo) => sum + photo.fileSize, 0))
-const canSubmit = computed(() =>
-  !publishedLocked.value
-  && !uploading.value
-  && !orderDirty.value
-  && photos.value.length > 0
-  && !['PENDING', 'APPROVED'].includes(collection.value?.reviewStatus),
-)
 const submitBlockedReason = computed(() => {
+  if (loading.value || mutationId.value || savingOrder.value || savingCompare.value) return '正在同步作品集状态'
+  if (statusUnavailable.value || !collection.value) return '作品集状态未同步'
   if (publishedLocked.value) return '已发布作品集不能提交审核'
   if (uploading.value) return '图片还在上传/处理中'
   if (orderDirty.value) return '请先保存或放弃当前图片排序'
@@ -73,6 +79,7 @@ const submitBlockedReason = computed(() => {
   if (collection.value?.reviewStatus === 'APPROVED') return '已审核通过，无需重复提交'
   return ''
 })
+const canSubmit = computed(() => !submitBlockedReason.value && !submitting.value)
 const currentFieldItems = computed(() =>
   reviewDetail.value?.reviewHistory.currentItems.filter((item) => item.itemType === 'FIELD') || [],
 )
@@ -96,23 +103,32 @@ onBeforeRouteLeave(async () => {
   } catch { return false }
 })
 
-/**
- * 并行加载作品集详情与照片批次并应用到页面（上传完成回调也走此刷新）。
- * @returns {Promise<void>}
- */
-async function loadData() {
+// 写入只返回照片批次。回读作品集的审核和发布状态，仅合并同一版本的数据。
+async function loadData(savedBatch = null) {
+  const sequence = ++loadSequence
   loading.value = true
   try {
-    const [collectionResponse, photoResponse] = await Promise.all([
+    const [{ data: latest }, batch] = await Promise.all([
       collectionApi.get(collectionId),
-      photoApi.list(collectionId),
+      savedBatch ?? photoApi.list(collectionId).then(response => response.data),
     ])
-    collection.value = collectionResponse.data
-    applyBatch(photoResponse.data)
+    if (sequence !== loadSequence) return
+    // 回读期间若发生另一笔修改，再取一次对应版本的照片，避免覆盖新状态。
+    const current = latest.version === batch.collectionVersion ? batch : (await photoApi.list(collectionId)).data
+    if (sequence !== loadSequence) return
+    if (latest.version == null || latest.version !== current.collectionVersion || !latest.reviewStatus || !latest.publishStatus) {
+      statusUnavailable.value = true
+      return
+    }
+    collection.value = latest
+    applyBatch(current)
+    statusUnavailable.value = false
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '作品集图片加载失败'))
+    if (sequence !== loadSequence) return
+    statusUnavailable.value = true
+    ElMessage.error(apiErrorMessage(error, '作品集状态同步失败，请重新同步'))
   } finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
 }
 
@@ -124,6 +140,11 @@ function applyBatch(batch) {
   photos.value = batch.photos
   collectionVersion.value = batch.collectionVersion
   coverPhotoId.value = batch.coverPhotoId
+  coverConfig.value = {
+    coverFocusX: batch.coverFocusX,
+    coverFocusY: batch.coverFocusY,
+    heroPhotoId: batch.heroPhotoId,
+  }
   if (collection.value) {
     collection.value.version = batch.collectionVersion
     collection.value.coverPhotoId = batch.coverPhotoId
@@ -412,7 +433,7 @@ async function savePhotoOrder() {
       version: collectionVersion.value,
       photoIds: photos.value.map((photo) => photo.id),
     })
-    applyBatch(data)
+    await loadData(data)
     ElMessage.success('图片顺序已保存')
   } catch (error) {
     await handleMutationError(error, '图片排序保存失败')
@@ -426,34 +447,28 @@ async function savePhotoOrder() {
  * @returns {Promise<void>}
  */
 async function discardOrder() {
-  try {
-    const { data } = await photoApi.list(collectionId)
-    applyBatch(data)
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '图片顺序重新加载失败'))
-  }
+  await loadData()
 }
 
-/**
- * 把指定照片设为封面（排序未保存时先拦截），成功后以服务端批次刷新。
- * @param {Object} photo 照片对象
- * @returns {Promise<void>}
- */
-async function setCover(photo) {
-  if (orderDirty.value) {
-    ElMessage.warning('请先保存或放弃当前图片排序')
-    return
-  }
+// 始终提交打开弹窗时的版本，防止后台刷新后用旧构图覆盖新改动。
+async function setCover(changes) {
+  if (!candidate.value || mutationId.value || publishedLocked.value || uploading.value || orderDirty.value) return
+  const { photo, version } = candidate.value
   mutationId.value = photo.id
   try {
-    const { data } = await photoApi.setCover(collectionId, {
-      version: collectionVersion.value,
-      photoId: photo.id,
-    })
-    applyBatch(data)
+    const { data } = await photoApi.setCover(collectionId, { version, photoId: photo.id, ...changes })
+    candidate.value = null
+    await loadData(data)
+    if (data.coverPhotoId !== photo.id || Object.keys(changes).some(key => data[key] !== changes[key])) {
+      ElMessage.warning('服务端未完整回显封面设置，请重新打开核对')
+      return
+    }
     ElMessage.success('作品集封面已更新')
   } catch (error) {
     await handleMutationError(error, '封面设置失败')
+    if (isVersionConflict(error) || statusUnavailable.value || version !== collectionVersion.value) {
+      candidate.value = null
+    }
   } finally {
     mutationId.value = null
   }
@@ -486,7 +501,7 @@ async function deletePhoto(photo) {
   mutationId.value = photo.id
   try {
     const { data } = await photoApi.delete(collectionId, photo.id, collectionVersion.value)
-    applyBatch(data)
+    await loadData(data)
     ElMessage.success('图片已从作品集中移除')
   } catch (error) {
     await handleMutationError(error, '图片移除失败')
@@ -540,7 +555,8 @@ async function openReviewDialog() {
  * @returns {Promise<void>}
  */
 async function handleMutationError(error, fallback) {
-  if (isVersionConflict(error)) {
+  // 超时或服务端异常时写入结果可能不确定，重新核对后再允许送审。
+  if (isVersionConflict(error) || (mutationId.value && (!error.response || error.response.status >= 500))) {
     await loadData()
   }
   ElMessage.error(apiErrorMessage(error, fallback))
@@ -560,7 +576,7 @@ function goBack() {
  */
 function photoActions(photo, index) {
   return [
-    { key: 'cover', label: '设为封面', shortLabel: photo.id === coverPhotoId.value ? '已是封面' : '设为封面', icon: Star, primary: true, disabled: photo.id === coverPhotoId.value || publishedLocked.value || uploading.value || mutationId.value === photo.id, onClick: () => setCover(photo) },
+    { key: 'cover', label: photo.id === coverPhotoId.value ? '调整构图' : '设为封面', icon: Star, primary: true, disabled: publishedLocked.value || uploading.value || mutationId.value === photo.id, onClick: () => previewCover(photo) },
     { key: 'up', label: '上移', icon: ArrowUp, disabled: index === 0 || publishedLocked.value || uploading.value, onClick: () => movePhoto(index, -1) },
     { key: 'down', label: '下移', icon: ArrowDown, disabled: index === photos.value.length - 1 || publishedLocked.value || uploading.value, onClick: () => movePhoto(index, 1) },
     { key: 'delete', label: '移除图片', icon: Trash2, danger: true, disabled: publishedLocked.value || uploading.value || mutationId.value === photo.id, onClick: () => deletePhoto(photo) },
@@ -570,7 +586,22 @@ function photoActions(photo, index) {
 </script>
 
 <template>
-  <main class="dashboard-content photo-management-content" v-loading="loading">
+  <main class="dashboard-content photo-management-content" v-loading="loading || !!mutationId || submitting">
+    <div v-if="statusUnavailable" class="submit-blocked-hint" role="alert">
+      作品集状态未同步，请重新同步后再操作。
+      <button class="secondary-command" type="button" :disabled="loading" @click="loadData()">重新同步</button>
+    </div>
+    <CoverCompositionDialog
+      v-if="candidate"
+      :photo="candidate.photo"
+      :photos="photos"
+      :collection="collection"
+      :config="coverConfig"
+      :saving="!!mutationId"
+      :disabled="publishedLocked || uploading || orderDirty"
+      @close="candidate = null"
+      @save="setCover"
+    />
     <section class="photo-page-heading">
       <button class="icon-command" type="button" aria-label="返回作品集" title="返回作品集" @click="goBack">
         <ArrowLeft :size="18" />
@@ -579,7 +610,7 @@ function photoActions(photo, index) {
         <p>{{ collection?.project?.title || '独立作品集' }}</p>
         <h2>{{ collection?.title || '图片管理' }}</h2>
       </div>
-      <div v-if="collection" class="photo-heading-states">
+      <div v-if="collection && !statusUnavailable" class="photo-heading-states">
         <span :class="['state-chip', statusTone(collection.reviewStatus)]">
           {{ reviewStatusLabels[collection.reviewStatus] || collection.reviewStatus }}
         </span>
@@ -589,7 +620,7 @@ function photoActions(photo, index) {
       </div>
     </section>
 
-    <section class="photo-toolbar-band">
+    <section class="photo-toolbar-band" :inert="statusUnavailable">
       <div class="photo-stats">
         <div><span>图片</span><strong>{{ photos.length }}</strong></div>
         <div><span>总大小</span><strong>{{ formatFileSize(totalSize) }}</strong></div>
@@ -602,7 +633,7 @@ function photoActions(photo, index) {
         <button
           class="secondary-command"
           type="button"
-          :disabled="!canSubmit || submitting"
+          :disabled="!canSubmit"
           :title="canSubmit ? '' : submitBlockedReason"
           @click="submitForReview"
         >
@@ -671,20 +702,20 @@ function photoActions(photo, index) {
       </article>
     </section>
 
-    <div v-if="publishedLocked" class="locked-notice">
+    <div v-if="!statusUnavailable && publishedLocked" class="locked-notice">
       作品集已发布，无法重复提交审核或更改图片、排序和封面。仍可调整对比图标记，保存后立即生效。
     </div>
 
-    <div v-else-if="!canSubmit && submitBlockedReason" class="submit-blocked-hint">
+    <div v-else-if="!statusUnavailable && submitBlockedReason" class="submit-blocked-hint">
       暂时不能提交审核：{{ submitBlockedReason }}
     </div>
 
-    <div v-if="photos.length && !coverPhotoId" class="cover-hint">
+    <div v-if="!statusUnavailable && photos.length && !coverPhotoId" class="cover-hint">
       尚未手动设置封面：提交审核时将自动使用第一张图作为封面，也可以点图片上的「设为封面」手动指定。
     </div>
 
     <div
-      v-if="photos.length && !publishedLocked"
+      v-if="photos.length && !publishedLocked && !statusUnavailable"
       class="upload-dropzone compact collection-dropzone"
       :class="{ 'is-dragover': dragOver, 'is-disabled': uploading }"
       role="button"
@@ -703,7 +734,7 @@ function photoActions(photo, index) {
       </span>
     </div>
 
-    <section v-if="photos.length" class="photo-grid" aria-label="作品集图片">
+    <section v-if="photos.length" :inert="statusUnavailable" class="photo-grid" aria-label="作品集图片">
       <article
         v-for="(photo, index) in photos"
         :key="photo.id"
@@ -775,7 +806,7 @@ function photoActions(photo, index) {
       </article>
     </section>
 
-    <section v-if="photos.length" class="compare-section" aria-label="妆前妆后对比图">
+    <section v-if="photos.length" :inert="statusUnavailable" class="compare-section" aria-label="妆前妆后对比图">
       <div class="compare-heading">
         <div>
           <h3><Columns2 :size="17" />妆前妆后对比图</h3>
@@ -815,7 +846,7 @@ function photoActions(photo, index) {
     </section>
 
     <section
-      v-else-if="!loading"
+      v-else-if="!loading && !statusUnavailable"
       class="photo-empty upload-dropzone"
       :class="{ 'is-dragover': dragOver, 'is-disabled': publishedLocked || uploading }"
       role="button"

@@ -45,6 +45,23 @@ public class WorkCollection extends BaseBusinessEntity {
     @Column(name = "cover_photo_id")
     private Long coverPhotoId;
 
+    @Column(name = "cover_focus_x")
+    private Double coverFocusX;
+
+    @Column(name = "cover_focus_y")
+    private Double coverFocusY;
+
+    @Column(name = "hero_photo_id")
+    private Long heroPhotoId;
+
+    public void setCoverPhotoId(Long photoId) {
+        if (!java.util.Objects.equals(coverPhotoId, photoId)) {
+            coverFocusX = null;
+            coverFocusY = null;
+        }
+        coverPhotoId = photoId;
+    }
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private ContentVisibility visibility;

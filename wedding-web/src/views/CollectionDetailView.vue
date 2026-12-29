@@ -1,5 +1,6 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { coverPosition } from '../coverPosition'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import { publicApi } from '../api/public'
@@ -29,6 +30,11 @@ let touchStartX = 0
 let touchStartY = 0
 
 const collection = computed(() => detail.value?.collection)
+const failedHero = ref(null)
+const heroUrl = computed(() => {
+  const url = collection.value?.heroPhotoUrl
+  return url && url !== failedHero.value ? url : null
+})
 const photos = computed(() => detail.value?.photos || [])
 const comparePairs = computed(() => {
   const groups = new Map()
@@ -51,10 +57,22 @@ const creatorLabel = computed(() => collection.value?.creators
     return roles ? `${creator.displayName} · ${roles}` : creator.displayName
   })
   .join(' / '))
+// 按图上可用宽度测量，避免文案移到图下后宽度改变导致判断反复。
+const titleProbe = ref(null)
+const wrapsOnShortScreen = ref(false)
+watch(titleProbe, (element, _, onCleanup) => {
+  if (!element) return
+  const observer = new ResizeObserver(([entry]) => {
+    wrapsOnShortScreen.value = entry.contentRect.height > 1.5 * parseFloat(getComputedStyle(element).lineHeight)
+  })
+  observer.observe(element)
+  onCleanup(() => observer.disconnect())
+})
+const longTitle = computed(() => Array.from(collection.value?.title || '').length > 12)
 const detailMeta = computed(() => [
-  collection.value?.eventDate,
   collection.value?.locationText,
-].filter(Boolean).join(' · '))
+  collection.value?.eventDate?.replaceAll('-', '.'),
+].filter(Boolean).join('  /  '))
 
 onMounted(() => {
   useCustomerFavoritesStore().refresh()
@@ -277,20 +295,28 @@ function photoFailed() {
     <main v-else-if="collection">
       <section
         class="collection-hero"
+        :class="{ 'long-title': longTitle || wrapsOnShortScreen }"
         :style="{
-          backgroundImage: `url(${collection.coverPreviewUrl || collection.coverThumbnailUrl || collection.coverOriginalUrl})`,
+          '--cover-image': `url(${JSON.stringify(heroUrl || collection.coverPreviewUrl || collection.coverThumbnailUrl || collection.coverOriginalUrl || '')})`,
+          '--cover-position': heroUrl ? 'center' : coverPosition(collection),
         }"
       >
+        <img v-if="heroUrl" :key="heroUrl" hidden :src="heroUrl" alt="" @error="failedHero = $event.target.getAttribute('src')" />
+        <span ref="titleProbe" class="title-probe" aria-hidden="true">{{ collection.title }}</span>
         <div class="hero-overlay"></div>
         <div class="collection-hero-content">
           <p>{{ collection.category?.name || '婚礼定制' }} · 糖诗美学</p>
           <h1>{{ collection.title }}</h1>
           <span v-if="detailMeta">{{ detailMeta }}</span>
         </div>
-        <span class="collection-hero-index">ARCHIVE / {{ String(collection.id).padStart(3, '0') }}</span>
+        <FavoriteButton :collection-id="collection.id" />
+      </section>
+      <section class="gallery-summary">
+        <span>作品图集　{{ photos.length }}</span>
+        <a href="#story">向下浏览　↓</a>
       </section>
 
-      <section class="collection-intro">
+      <section id="story" class="collection-intro">
         <div class="collection-description">
           <p class="section-kicker">About this story</p>
           <h2>关于这一卷</h2>
@@ -378,3 +404,64 @@ function photoFailed() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.collection-hero {
+  background-image: var(--cover-image);
+  background-position: var(--cover-position);
+  aspect-ratio: 2.1;
+  min-height: min-content;
+  padding: 4% 5%;
+  gap: 20px;
+  justify-content: space-between;
+}
+.collection-hero .hero-overlay {
+  background: linear-gradient(to top, rgba(10, 20, 14, .82), transparent 53%),
+              linear-gradient(45deg, rgba(10, 20, 14, .45), transparent 58%);
+}
+.collection-hero-content { min-width: 0; overflow-wrap: anywhere; }
+.collection-hero-content h1 { font-size: clamp(36px, 4.6vw, 72px); }
+.collection-hero-content p, .collection-hero-content span { color: var(--white); font-size: 15px; }
+.collection-hero .favorite-button { position: relative; inset: auto; flex: none; width: 48px; height: 48px; }
+.collection-hero :deep(.favorite-button svg) { width: 24px; height: 24px; }
+.gallery-summary { display: flex; justify-content: space-between; padding: 20px 5%; color: var(--pine); font-size: 14px; }
+.title-probe { display: none; }
+@media (max-width: 760px) and (max-height: 640px) {
+  .title-probe {
+    display: block;
+    position: absolute;
+    visibility: hidden;
+    width: calc(90% - 68px);
+    font: 500 36px/1.2 var(--serif);
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 760px) {
+  .collection-hero { aspect-ratio: auto; min-height: 68vh; padding-block: 36px; }
+  .collection-hero.long-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 68vh auto;
+    gap: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .long-title .hero-overlay {
+    position: relative;
+    height: 100%;
+    grid-area: 1 / 1;
+    background: var(--cover-image) var(--cover-position) / cover;
+  }
+  .long-title .favorite-button {
+    grid-area: 1 / 1;
+    justify-self: end;
+    margin: 0 5vw 36px 0;
+  }
+  .long-title .collection-hero-content { grid-area: 2 / 1; padding: 24px 5% 8px; }
+  .long-title .collection-hero-content h1 { font-size: 28px; }
+  .long-title .collection-hero-content p, .long-title .collection-hero-content span { color: var(--ink-soft); }
+  .long-title .collection-hero-content p { margin-bottom: 10px; }
+  .long-title .collection-hero-content span { margin-top: 12px; }
+}
+</style>

@@ -1,4 +1,5 @@
 <script setup>
+import { coverPosition } from '../coverPosition'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowDown,
@@ -79,7 +80,7 @@ const isFilteringWorks = computed(() =>
 const resultTitle = computed(() => {
   if (appliedKeyword.value) return `“${appliedKeyword.value}”的作品`
   const category = categories.value.find((item) => item.id === selectedCategoryId.value)
-  return category?.name || '作品集'
+  return category?.name || '精选作品'
 })
 
 onMounted(async () => {
@@ -485,20 +486,19 @@ function formatDate(value) {
       <section id="works" class="content-section featured-section">
         <div class="section-heading">
           <div>
-            <p class="section-kicker">Portfolio</p>
             <h2 id="works-title" tabindex="-1">{{ resultTitle }}</h2>
+            <p class="section-kicker">Selected Works</p>
           </div>
           <div v-if="isFilteringWorks" class="works-filter-state">
             <span v-if="!loading" class="works-result-count">共 {{ collections.length }} 件作品</span>
             <button class="text-button" type="button" :disabled="loading" @click="clearFilters">回到近作</button>
           </div>
           <p v-else-if="solarTerm?.line">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
-          <p v-else-if="categories.length">选择项目，浏览对应作品。</p>
         </div>
 
         <div v-if="categories.length" id="categories" class="work-filters" role="group" aria-label="作品分类">
           <button type="button" :aria-pressed="!isFilteringWorks" :disabled="loading" @click="clearFilters">
-            精选作品
+            全部作品
           </button>
           <button
             v-for="category in categories"
@@ -529,11 +529,11 @@ function formatDate(value) {
               :to="{ name: 'collection-detail', params: { collectionId: work.id } }"
               class="work-item"
             >
-              <div class="work-number">{{ String(index + 1).padStart(2, '0') }}</div>
               <div class="work-image-wrap">
                 <img
                   v-if="work.coverPreviewUrl || work.coverThumbnailUrl || work.coverOriginalUrl"
                   :src="work.coverPreviewUrl || work.coverThumbnailUrl || work.coverOriginalUrl"
+                  :style="{ objectPosition: coverPosition(work) }"
                   :alt="work.title"
                   loading="lazy"
                 />
@@ -545,7 +545,7 @@ function formatDate(value) {
                   <p>{{ work.category?.name || '作品集' }}</p>
                   <h3>{{ work.title }}</h3>
                 </div>
-                <span>{{ work.locationText || work.creators.map((creator) => creator.displayName).join('、') }}</span>
+                <span>{{ String(index + 1).padStart(2, '0') }}<ArrowUpRight :size="21" /></span>
               </div>
             </RouterLink>
           </div>
@@ -1030,5 +1030,41 @@ function formatDate(value) {
   .hero-slide {
     transition: none;
   }
+}
+
+/* 首页其余区块沿用原有配色。 */
+.featured-section {
+  --pine: #254b39;
+  --ink: #1c211d;
+  --muted: #64665d;
+  --cinnabar: #8b302b;
+  background: #f3f0e7;
+  color: var(--ink);
+}
+.featured-section .work-item:hover .work-image-wrap img { transform: none; }
+.featured-section .compare-tag { max-width: calc(100% - 72px); }
+.featured-section .section-kicker { margin: 14px 0 0; letter-spacing: .24em; color: var(--muted); }
+.work-item .favorite-button { top: auto; bottom: 12px; width: 40px; height: 40px; }
+.work-meta > span { display: grid; justify-items: end; gap: 7px; }
+.work-meta svg { color: var(--pine); }
+@media (min-width: 761px) {
+  .featured-section {
+    display: grid;
+    grid-template-columns: minmax(150px, 19%) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 24px;
+  }
+  #portfolio { grid-area: 1 / 2 / 3 / 3; }
+  .featured-section .section-heading, .featured-section .works-filter-state {
+    display: grid;
+    gap: 14px;
+    margin-left: 0;
+    overflow-wrap: anywhere;
+  }
+  .featured-section h2 { font-size: clamp(30px, 3vw, 46px); color: var(--pine); }
+  .featured-section .work-filters { display: grid; align-content: start; justify-items: start; border: 0; }
+  .work-filters::before { content: ""; width: 42px; border-top: 1px solid var(--pine); margin-bottom: 15px; }
+  .work-filters button[aria-pressed="true"] { color: var(--pine); font-weight: 600; border: 0; }
+  .work-filters button[aria-pressed="true"]::after { content: "→"; margin-left: 16px; }
 }
 </style>

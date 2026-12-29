@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Rocket,
   Search,
-  ShieldCheck,
   Undo2,
   X,
 } from '@lucide/vue'
@@ -30,6 +29,14 @@ const loading = ref(false)
 const detailLoading = ref(false)
 const mutating = ref(false)
 const queue = ref([])
+
+const previewBatch = ref(0)
+function coverStatus(item) {
+  const available = item.coverThumbnailUrl && !item.previewFailed
+  if (item.coverPhotoId === undefined) return available ? '有缩略图' : '暂无预览'
+  if (item.coverPhotoId === null) return '未设置'
+  return '已设置'
+}
 const page = ref(0)
 const size = ref(20)
 const totalElements = ref(0)
@@ -93,6 +100,7 @@ async function loadQueue() {
       publishStatus: filters.publishStatus || undefined,
     }
     const { data } = await reviewApi.list(params)
+    previewBatch.value++
     queue.value = data.content
     totalElements.value = data.totalElements
   } catch (error) {
@@ -438,9 +446,10 @@ function canPublish(item) {
 
       <div class="management-table review-management-table" role="table" aria-label="内容审核队列">
         <div class="management-row management-table-head" role="row">
-          <span>作品集</span>
+          <span>作品 / 编号</span>
+          <span>封面状态</span>
           <span>字段状态</span>
-          <span>图片状态</span>
+          <span>待审 / 总数</span>
           <span>提交时间</span>
           <span>审核</span>
           <span>发布</span>
@@ -448,20 +457,29 @@ function canPublish(item) {
         </div>
         <article v-for="item in queue" :key="item.id" class="management-row" role="row">
           <div class="primary-cell review-title-cell" data-label="作品集">
-            <img loading="lazy" v-if="item.coverThumbnailUrl" :src="item.coverThumbnailUrl" alt="" />
-            <span v-else class="collection-cover-placeholder"><ShieldCheck :size="18" /></span>
+            <el-image v-if="item.coverPhotoId !== null && item.coverThumbnailUrl" :key="previewBatch" class="review-cover"
+              @error="item.previewFailed = true" @load="item.previewFailed = false" fit="cover" loading="lazy"
+              :src="item.coverThumbnailUrl" :alt="item.title" preview-teleported
+              :preview-src-list="[item.coverPreviewUrl || item.coverThumbnailUrl]">
+              <template #error>加载失败</template>
+            </el-image>
+            <span v-else class="collection-cover-placeholder">暂无图</span>
             <div>
-              <strong>{{ item.title }}</strong>
-              <small>{{ item.categoryName }}</small>
+              <strong :title="item.title">{{ item.title }}</strong>
+              <small>#{{ item.id }}　{{ item.categoryName }}</small>
             </div>
           </div>
+          <span data-label="封面状态" :class="{ attention: item.coverPhotoId === null || item.previewFailed || !item.coverThumbnailUrl }">
+            {{ coverStatus(item) }}
+            <small v-if="item.coverPhotoId != null && (item.previewFailed || !item.coverThumbnailUrl)" class="preview-warning">预览不可用</small>
+          </span>
           <div class="review-photo-counts" data-label="字段状态">
             <span>{{ item.pendingFields }} 待审</span>
             <small>{{ item.rejectedFields }} 驳回 · {{ item.approvedFields }} 通过</small>
           </div>
-          <div class="review-photo-counts" data-label="图片状态">
-            <span>{{ item.totalPhotos }} 张</span>
-            <small>{{ item.pendingPhotos }} 待审 · {{ item.rejectedPhotos }} 驳回 · {{ item.approvedPhotos }} 通过</small>
+          <div class="review-photo-counts" data-label="待审 / 总数">
+            <span><strong :class="{ attention: item.pendingPhotos > 0 }">待审 {{ item.pendingPhotos }}</strong> / {{ item.totalPhotos }}</span>
+            <small>{{ item.rejectedPhotos }} 驳回 · {{ item.approvedPhotos }} 通过</small>
           </div>
           <span data-label="提交时间">{{ formatDateTime(item.submittedAt || item.updatedAt) }}</span>
           <span data-label="审核" :class="['state-chip', statusTone(item.reviewStatus)]">
@@ -694,4 +712,15 @@ function canPublish(item) {
   flex-wrap: wrap;
   flex-shrink: 0;
 }
+
+.review-title-cell .review-cover, .review-title-cell .collection-cover-placeholder {
+  width: 58px;
+  flex: 0 0 58px;
+  height: 48px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.review-title-cell strong { white-space: normal; overflow-wrap: anywhere; }
+.preview-warning { display: block; font-size: 12px; line-height: 1.5; }
+.review-management-table .attention { color: #a33b30; font-weight: 600; }
 </style>

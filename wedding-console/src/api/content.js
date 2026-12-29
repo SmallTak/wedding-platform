@@ -211,7 +211,7 @@ export const photoApi = {
     return http.put(`/collections/${collectionId}/photos/compare`, payload)
   },
   /**
-   * 把指定照片设为作品集封面，payload 含 version 与 photoId。
+   * 设置封面。可选 coverFocusX/Y 成对提交，heroPhotoId 指定详情横图，显式 null 清除。
    * @param {number|string} collectionId 作品集 id
    * @param {Object} payload 含 version、photoId
    * @returns {Promise} axios 请求 Promise，成功时 data 为更新后的照片批次
