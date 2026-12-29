@@ -10,11 +10,11 @@ import {
   Pause,
   Play,
   Search,
-  Star,
   X,
 } from '@lucide/vue'
 import { publicApi } from '../api/public'
 import brandMark from '../assets/brand/mark-dark.svg'
+import storyWatercolor from '../assets/brand/story-watercolor.png'
 import BrandLogo from '../components/BrandLogo.vue'
 import FavoriteButton from '../components/FavoriteButton.vue'
 import { useCustomerFavoritesStore } from '../stores/customerFavorites'
@@ -30,9 +30,9 @@ const loadError = ref('')
 const categories = ref([])
 const categoriesError = ref(false)
 const collections = ref([])
-const feedback = ref([])
-const about = ref({ summary: '', offerings: [] })
-const solarTerm = ref(null)
+const featuredQuote = ref('')
+const aboutSummary = ref('')
+const solarTermCaption = ref('')
 const currentWorkIndex = ref(0)
 const keyword = ref('')
 const appliedKeyword = ref('')
@@ -77,19 +77,21 @@ onBeforeUnmount(() => {
   stopWorkRotation()
 })
 
+async function loadSolarTerm() {
+  try {
+    const { data } = await publicApi.solarTerm()
+    const line = data?.line?.trim()
+    const name = data?.name?.trim()
+    solarTermCaption.value = line ? [name, line].filter(Boolean).join(' · ') : ''
+  } catch {
+    solarTermCaption.value = ''
+  }
+}
+
 /**
  * 展开/收起顶部搜索框，展开时关闭菜单并聚焦搜索输入框。
  * @returns {Promise<void>}
  */
-async function loadSolarTerm() {
-  try {
-    const { data } = await publicApi.solarTerm()
-    solarTerm.value = data
-  } catch {
-    solarTerm.value = null
-  }
-}
-
 async function toggleSearch() {
   searchOpen.value = !searchOpen.value
   menuOpen.value = false
@@ -168,7 +170,7 @@ async function loadHomepage() {
   try {
     const { data } = await publicApi.home()
     collections.value = data.collections || []
-    feedback.value = data.feedback || []
+    featuredQuote.value = data.feedback?.find(item => item.content?.trim())?.content || ''
     const previousSlides = workSlides.value
     workSlides.value = (data.carousel || []).slice(0, 5).flatMap(slide => {
       const src = slide.previewUrl || slide.thumbnailUrl || slide.originalUrl
@@ -176,14 +178,11 @@ async function loadHomepage() {
       const ready = previousSlides.some(previous => previous.ready && previous.photoId === slide.photoId && previous.src === src)
       return [{ ...slide, src, ready }]
     })
-    about.value = {
-      summary: data.about?.summary || '',
-      offerings: Array.isArray(data.about?.offerings) ? data.about.offerings : [],
-    }
+    aboutSummary.value = data.about?.summary || ''
     startWorkRotation()
   } catch {
     collections.value = []
-    feedback.value = []
+    featuredQuote.value = ''
     workSlides.value = []
     loadError.value = '首页内容暂时无法加载，请稍后再试。'
   } finally {
@@ -313,17 +312,6 @@ async function searchCollections() {
   }
   appliedKeyword.value = keyword.value.trim()
   await loadCollections()
-  await nextTick()
-  document.querySelector('#works')?.scrollIntoView({ behavior: reduceMotion.value ? 'auto' : 'smooth' })
-}
-
-/**
- * 从服务项目入口按分类筛选作品并滚动到作品区。
- * @param {number|string} categoryId 分类 id
- * @returns {Promise<void>}
- */
-async function openOffering(categoryId) {
-  await selectCategory(categoryId)
   await nextTick()
   document.querySelector('#works')?.scrollIntoView({ behavior: reduceMotion.value ? 'auto' : 'smooth' })
 }
@@ -566,55 +554,35 @@ function formatDate(value) {
         </div>
       </section>
 
-      <section v-if="feedback.length" id="voices" class="homepage-feedback-section" aria-labelledby="voices-heading">
-        <div class="section-heading">
-          <div>
-            <p class="section-kicker">客户评价</p>
-            <h2 id="voices-heading">她们的来信</h2>
-          </div>
-          <RouterLink v-if="feedback.length" class="text-link" :to="{ name: 'reviews' }">
-            读更多来信
-            <ArrowUpRight :size="17" />
-          </RouterLink>
-        </div>
-        <div v-if="feedback.length" :class="['public-feedback-list', { 'is-single': feedback.length === 1, 'is-pair': feedback.length === 2 }]">
-          <blockquote v-for="(item, index) in feedback" :key="item.id" class="public-feedback-item">
-            <span class="feedback-index">{{ String(index + 1).padStart(2, '0') }}</span>
-            <div class="public-feedback-rating" :aria-label="`${item.rating} 星`">
-              <Star v-for="rating in 5" :key="rating" :size="14" :class="{ filled: rating <= item.rating }" />
-            </div>
-            <p>“{{ item.content }}”</p>
-            <footer>
-              <strong>{{ item.customerDisplayName }}</strong>
-              <span>{{ item.collectionTitle }} · {{ item.creatorDisplayName }}</span>
-            </footer>
-            <div v-if="item.reply" class="public-feedback-reply">
-              <span>创作者回复</span>
-              <p>{{ item.reply.content }}</p>
-            </div>
-          </blockquote>
-        </div>
-      </section>
-
       <section id="story" class="brand-story-section" aria-labelledby="story-heading">
         <div class="brand-story-heading">
           <div class="brand-story-label">
             <img class="brand-story-mark" :src="brandMark" alt="" />
             <p class="section-kicker">关于糖诗</p>
+            <span class="brand-story-origin">ZHOUKOU · 2015</span>
           </div>
-          <h2 id="story-heading">从周口出发，<br />陪你探索形象、<wbr />生活与成长。</h2>
+          <h2 id="story-heading">从一袭嫁衣，<br />到每天的穿搭</h2>
         </div>
-        <div class="brand-story-copy">
-          <p v-if="about.summary">{{ about.summary }}</p>
-          <p v-if="solarTerm?.line">{{ solarTerm.name }} · {{ solarTerm.line }}</p>
+        <img class="brand-story-watercolor" :src="storyWatercolor" alt="" loading="lazy" />
+        <div v-if="aboutSummary || solarTermCaption" class="brand-story-copy">
+          <p v-if="aboutSummary">{{ aboutSummary }}</p>
+          <p v-if="solarTermCaption" class="brand-story-season">{{ solarTermCaption }}</p>
         </div>
-        <ul v-if="about.offerings.length" class="brand-offerings">
-          <li v-for="item in about.offerings" :key="item.id">
-            <button type="button" @click="openOffering(item.id)">{{ item.name }}</button>
-          </li>
-        </ul>
-      </section>
 
+        <section v-if="featuredQuote" id="voices" class="story-voices" aria-labelledby="voices-heading">
+          <div class="story-voices-heading">
+            <h3 id="voices-heading">她们的来信</h3>
+            <RouterLink class="text-link" :to="{ name: 'reviews' }">
+              查看全部评价
+              <ArrowUpRight :size="19" aria-hidden="true" />
+            </RouterLink>
+          </div>
+          <blockquote class="story-quote">
+            <span aria-hidden="true">“</span>
+            <p>{{ featuredQuote }}</p>
+          </blockquote>
+        </section>
+      </section>
     </main>
 
     <footer class="site-footer">
@@ -791,7 +759,71 @@ function formatDate(value) {
 .work-meta h3 { font-family: var(--album-serif); }
 .work-meta > span { display: grid; justify-items: end; gap: 7px; }
 .work-meta svg { color: var(--pine); }
-.brand-story-copy p { white-space: pre-line; overflow-wrap: anywhere; }
+.home-page .brand-story-section {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .85fr) minmax(0, 1.85fr);
+  gap: 22px 24px;
+  padding-block: clamp(42px, 4.6vw, 72px);
+  background: linear-gradient(110deg, #f3f0e8, #f1f1e9);
+  color: var(--pine);
+}
+.brand-story-label {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.brand-story-label .section-kicker { color: #8c392f; }
+.brand-story-mark { width: 32px; height: 32px; }
+.brand-story-origin {
+  font-family: var(--album-serif);
+  font-size: 12px;
+  letter-spacing: .12em;
+}
+.brand-story-heading h2 {
+  margin-top: 24px;
+  font-family: var(--album-serif);
+  font-size: clamp(30px, 3.15vw, 48px);
+}
+.brand-story-watercolor {
+  width: min(100%, 210px);
+  aspect-ratio: 113 / 120;
+  object-fit: contain;
+  justify-self: center;
+}
+.brand-story-copy { max-width: none; }
+.brand-story-copy p,
+.story-quote p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.home-page .brand-story-copy p { font-size: 17px; line-height: 2; }
+.home-page .brand-story-copy .brand-story-season {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.brand-story-copy p + .brand-story-season { margin-top: 12px; }
+.story-voices {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 24px;
+  margin-top: 24px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+.story-voices h3 {
+  margin: 0;
+  font: 500 clamp(22px, 2.15vw, 32px)/1.4 var(--album-serif);
+}
+.story-voices .text-link { min-height: 44px; margin-top: 9px; }
+.story-quote {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(12px, 2vw, 28px);
+  margin: 0;
+  font: 500 clamp(16px, 1.4vw, 20px)/1.85 var(--album-serif);
+}
+.story-quote > span { font: 68px/.95 Georgia, serif; color: #809885; }
 
 .home-page :is(a, button, input):focus-visible {
   outline: 2px solid var(--pine);
@@ -817,8 +849,23 @@ function formatDate(value) {
   .hero-media { grid-row: 1; aspect-ratio: 4 / 3; }
   .hero-controls { gap: 3px; }
   .slide-picker button { width: 23px; }
-  .home-page :is(.homepage-feedback-section, .brand-story-section, .site-footer) { padding-inline: var(--album-gutter); }
-  .home-page .brand-story-section { padding-block: 36px; gap: 20px; }
+  .home-page .site-footer { padding-inline: var(--album-gutter); }
+  .home-page .brand-story-section {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    padding: 32px max(20px, var(--album-gutter));
+    gap: 16px 8px;
+  }
+  .brand-story-heading { display: contents; }
+  .brand-story-label { grid-column: 1 / -1; }
+  .brand-story-mark { width: 26px; height: 26px; }
+  .brand-story-origin { font-size: 10px; }
+  .brand-story-heading h2 { margin: 0; font-size: clamp(23px, 7vw, 36px); }
+  .brand-story-copy { grid-column: 1 / -1; }
+  .home-page .brand-story-copy p { font-size: 15px; }
+  .story-voices { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; padding-top: 16px; }
+  .story-voices-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+  .story-voices .text-link { margin-top: 0; }
+  .story-quote > span { font-size: 46px; }
   .site-footer-nav { grid-column: 1 / -1; gap: 12px 20px; }
 }
 
