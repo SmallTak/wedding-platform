@@ -56,7 +56,6 @@ const navItems = [
 ]
 
 const visibleNavItems = computed(() => navItems.filter((item) => auth.hasPermission(item.permission)))
-const isCollections = computed(() => route.name === 'collections')
 const pageTitle = computed(() => route.meta.title || '工作台')
 const accountLabel = computed(() => (auth.user?.accountType === 'ADMIN' ? '管理员' : '创作者'))
 const today = new Intl.DateTimeFormat('zh-CN', {
@@ -119,10 +118,10 @@ function logout() {
 </script>
 
 <template>
-  <div class="console-shell" :class="{ 'collection-shell': isCollections }" @keydown.esc="closeMobileMenu(true)">
+  <div class="console-shell" @keydown.esc="closeMobileMenu(true)">
     <aside class="sidebar">
       <RouterLink class="console-brand" to="/" aria-label="糖诗美学工作台">
-        <BrandLogo :light="!isCollections" />
+        <BrandLogo />
       </RouterLink>
 
       <nav class="console-nav" aria-label="工作台导航">
@@ -165,12 +164,20 @@ function logout() {
 
     <div class="console-main">
       <header class="console-header">
-        <nav v-if="isCollections" class="collection-breadcrumb" aria-label="当前位置">
-          <span>管理工作台</span><span aria-hidden="true">/</span><span aria-current="page">作品集</span>
-        </nav>
-        <div v-else class="console-title">
-          <h1>{{ pageTitle }}</h1>
-          <p>{{ today }}</p>
+        <div class="console-heading">
+          <nav class="console-breadcrumb" aria-label="当前位置">
+            <span>管理工作台</span>
+            <template v-if="route.name === 'collection-photos'">
+              <span aria-hidden="true">/</span>
+              <RouterLink to="/collections">作品集</RouterLink>
+            </template>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{{ pageTitle }}</span>
+          </nav>
+          <div class="console-title">
+            <h1>{{ pageTitle }}</h1>
+            <p>{{ today }}</p>
+          </div>
         </div>
         <div class="console-actions">
           <span class="api-state" :class="{ online: serviceOnline }">

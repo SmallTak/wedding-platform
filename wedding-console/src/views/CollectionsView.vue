@@ -630,10 +630,7 @@ function collectionActions(collection) {
 <template>
   <main class="dashboard-content management-content collections-content" v-loading="loading || supportLoading">
     <div class="collections-heading">
-      <div>
-        <h1>作品集</h1>
-        <span v-if="!collectionLoadError">共 {{ totalElements }} 个作品集</span>
-      </div>
+      <span v-if="!collectionLoadError">共 {{ totalElements }} 个作品集</span>
       <button class="primary-command compact-command" type="button" @click="openCreateDialog">
         <Plus :size="17" />新建作品集
       </button>
