@@ -1,8 +1,9 @@
 <script setup>
 import { computed, getCurrentInstance, nextTick, ref } from 'vue'
-import { onPullDownRefresh, onShow, onShareAppMessage } from '@dcloudio/uni-app'
+import { onPageScroll, onPullDownRefresh, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import HomeCover from '../../components/HomeCover.vue'
 import { request, session, ensureLogin } from '../../lib/api'
+import { buildHomeCatalog } from '../../lib/home-catalog'
 import { openCategory } from '../../lib/references'
 import { refreshFavorites } from '../../lib/favorites'
 
@@ -16,33 +17,32 @@ let greetTimer = 0
 let greetHideTimer = 0
 let playStartedAt = 0
 const pageProxy = getCurrentInstance()?.proxy
-const artSlots = {
-  '主题妆造': { art: 'eye', imageStyle: 'left:22.2414%;top:6.6107%;width:20.6897%;height:8.1847%', labelStyle: 'left:7.7586%;top:9.2340%;width:15.0000%;height:4.1973%' },
-  '美妆私教': { art: 'brush', imageStyle: 'left:52.9310%;top:2.6233%;width:33.6207%;height:8.6044%', labelStyle: 'left:65.3448%;top:8.7093%;width:15.1724%;height:4.0923%' },
-  '色彩分析': { art: 'palette', imageStyle: 'left:68.4483%;top:13.4313%;width:24.4828%;height:9.4439%', labelStyle: 'left:82.0690%;top:20.2518%;width:14.8276%;height:3.7775%' },
-  '风格诊断': { art: 'portrait', imageStyle: 'left:30.1724%;top:16.3694%;width:36.8966%;height:14.3757%', labelStyle: 'left:60.3448%;top:30.2204%;width:15.8621%;height:4.1973%' },
-  '服装搭配': { art: 'dress', imageStyle: 'left:2.0690%;top:20.5666%;width:25.6897%;height:20.5666%', labelStyle: 'left:20.5172%;top:37.2508%;width:14.8276%;height:3.9874%' },
-  '女子瑜伽': { art: 'yoga', imageStyle: 'left:63.4483%;top:31.8993%;width:28.9655%;height:9.8636%', labelStyle: 'left:81.7241%;top:41.1333%;width:15.3448%;height:3.9874%' },
-  '摄影摄像': { art: 'camera', imageStyle: 'left:3.6207%;top:45.9601%;width:29.8276%;height:12.8017%', labelStyle: 'left:33.2759%;top:50.0525%;width:15.1724%;height:4.0923%' },
-  '空间收纳': { art: 'basket', imageStyle: 'left:55.5172%;top:49.5278%;width:26.7241%;height:10.2833%', labelStyle: 'left:81.3793%;top:51.9412%;width:15.3448%;height:4.1973%' },
-  '美甲美睫': { art: 'nails', imageStyle: 'left:4.8276%;top:60.9654%;width:30.3448%;height:13.9559%', labelStyle: 'left:23.6207%;top:68.2057%;width:15.3448%;height:4.3022%' },
-  '女性成长主题沙龙': { art: 'salon', imageStyle: 'left:48.9655%;top:66.9465%;width:32.9310%;height:14.6905%', labelStyle: 'left:81.5517%;top:70.7240%;width:15.3448%;height:6.7156%' },
-  '婚礼定制': { art: 'rings', imageStyle: 'left:30.0000%;top:81.8468%;width:28.4483%;height:10.1784%', labelStyle: 'left:40.5172%;top:88.6674%;width:15.6897%;height:4.0923%' },
-}
-const aliases = { 女子塑形: '女子瑜伽', 女子塑性: '女子瑜伽', 化妆培训: '美妆私教' }
 const categories = ref([])
-const projects = computed(() => {
-  const items = [...(home.value?.about?.offerings || [])]
-  // V47 hides the salon on the website. Only link it when publicly active.
-  const salon = categories.value.find(item => item.name === '女性成长主题沙龙')
-  if (salon && !items.some(item => item.id === salon.id)) items.push(salon)
-  return items.filter(item => item.id != null).map(item => {
-    const name = aliases[item.name] || item.name
-    return { id: item.id, name, slot: artSlots[name] }
+const catalog = computed(() => buildHomeCatalog(home.value?.about?.offerings || [], categories.value))
+
+// 自定义导航栏：让标题在微信胶囊左侧对齐，滑出深色封面后改用深色状态栏文字。
+let headingStyle = {}
+// #ifdef MP-WEIXIN
+const capsule = uni.getMenuButtonBoundingClientRect()
+const screen = uni.getSystemInfoSync()
+if (capsule.height > 0) {
+  headingStyle = {
+    paddingTop: capsule.top + 'px',
+    paddingRight: (screen.windowWidth - capsule.left + 8) + 'px',
+    lineHeight: capsule.height + 'px',
+  }
+}
+let darkText = false
+onPageScroll(({ scrollTop }) => {
+  const next = scrollTop >= screen.windowHeight - screen.statusBarHeight
+  if (next === darkText) return
+  darkText = next
+  uni.setNavigationBarColor({
+    frontColor: next ? '#000000' : '#ffffff',
+    backgroundColor: next ? '#faf7f1' : '#252525',
   })
 })
-const illustrated = computed(() => projects.value.filter(item => item.slot))
-const additional = computed(() => projects.value.filter(item => !item.slot))
+// #endif
 
 function explore() { uni.pageScrollTo({ selector: '#projects', duration: 400 }) }
 function about() { uni.switchTab({ url: '/pages/about/index' }) }
@@ -61,8 +61,6 @@ async function load() {
       request('/public/content/categories').then(active => {
         if (version === loadVersion) categories.value = active
       }).catch(() => {})
-    } else {
-      categories.value = []
     }
   } catch (e) { if (version === loadVersion) error.value = e.message }
   finally { if (version === loadVersion) loading.value = false }
@@ -144,19 +142,26 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
       <view class="projects">
         <view v-if="loading && !home" class="empty">正在加载项目…</view>
         <view v-else-if="error && !home" class="empty">{{ error }}<button @tap="load">重新加载</button></view>
-        <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
-        <view v-else class="painting">
-          <image class="paper" src="/static/home-art/paper.jpg" mode="scaleToFill" />
-          <view class="heading">探索项目 <text>SERVICES</text></view>
-          <block v-for="item in illustrated" :key="item.id">
-            <view class="illustration" :style="item.slot.imageStyle">
-              <image v-if="item.slot.art !== 'portrait'" :src="'/static/home-art/' + item.slot.art + '.jpg'" mode="scaleToFill" />
-              <view class="hotspot" :class="item.slot.art" role="button" :aria-label="item.name" @tap="openCategory(item.id)" />
+        <view v-else-if="!catalog.sections.length && !catalog.additional.length" class="empty">项目正在整理中</view>
+        <template v-else>
+          <view class="heading" :style="headingStyle">探索项目<text>SERVICES</text></view>
+          <view v-for="(group, index) in catalog.sections" :key="group.title" class="project-group" :class="group.title">
+            <view class="photos">
+              <view v-for="photo in group.photos" :key="photo.asset" class="photo" :class="photo.asset"
+                :role="photo.id != null ? 'button' : 'img'" :aria-label="photo.name"
+                @tap="photo.id != null && openCategory(photo.id)">
+                <image :src="'/static/home-art/' + photo.asset + '.jpg'" mode="aspectFill" />
+              </view>
             </view>
-            <view class="art-label" :style="item.slot.labelStyle" role="button" @tap="openCategory(item.id)">{{ item.slot.art === 'salon' ? '女性成长\n主题沙龙' : item.name }}</view>
-          </block>
-        </view>
-        <view v-for="item in additional" :key="item.id" class="extra" role="button" @tap="openCategory(item.id)">{{ item.name }} →</view>
+            <view class="links">
+              <view class="chapter"><text>0{{ index + 1 }}</text>{{ group.title }}</view>
+              <view v-for="item in group.links" :key="item.id" class="project" role="button"
+                hover-class="pressed" @tap="openCategory(item.id)">{{ item.name }}<view class="arrow" /></view>
+            </view>
+          </view>
+          <view v-for="item in catalog.additional" :key="item.id" class="project extra" role="button"
+            hover-class="pressed" @tap="openCategory(item.id)">{{ item.name }}<view class="arrow" /></view>
+        </template>
       </view>
       <view class="story" hover-class="story-pressed" @tap="about" role="button">
         <image class="story-art" src="/static/home-art/story.jpg" mode="aspectFit" />
@@ -183,26 +188,41 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
-.explore-section { min-height:100vh; background:#fbf3e9; }
+.explore-section { min-height:100vh; background:#faf7f1; color:#293e34; }
+.projects { min-height:100vh; padding:0 38rpx 46rpx; }
 /* #ifdef H5 */
-.explore-section { min-height:calc(100vh - var(--window-bottom)); min-height:calc(100dvh - var(--window-bottom)); }
+.explore-section,.projects { min-height:calc(100vh - var(--window-bottom)); min-height:calc(100dvh - var(--window-bottom)); }
 /* #endif */
-.projects,.story { background:#fbf3e9; color:#263f36; }
-.painting { position:relative; width:100%; height:1232.33rpx; }
-.paper,.illustration image { display:block; width:100%; height:100%; }
-.heading,.illustration,.hotspot,.art-label { position:absolute; }
-.hotspot { inset:12%; }
-.hotspot.brush { inset:15% 18% 30% 10%; }
-.hotspot.palette { inset:8% 6% 30%; }
-.hotspot.yoga { inset:28% 8% 9%; }
-.hotspot.dress { inset:6% 10% 22%; }
-.hotspot.nails { inset:7% 7% 52%; }
-.hotspot.rings { inset:8% 7% 34%; }
-.heading { top:1.4%; left:4%; font-size:34rpx; letter-spacing:3rpx; }
-.heading text,.year { font: bold 14rpx Georgia,serif; letter-spacing:4rpx; }
-.art-label { white-space:pre-line; z-index:1; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.16; font-size:23rpx; font-weight:600; }
-.empty,.extra { padding:32rpx; }
-.story { position:relative; padding:26rpx 32rpx; min-height:162rpx; overflow:hidden; }
+.heading {
+  position:sticky; top:0; z-index:2; padding:49px 0 50rpx; background:#faf7f1;
+  font-size:42rpx; font-weight:500; letter-spacing:4rpx; line-height:32px; white-space:nowrap;
+}
+.heading text { margin-left:24rpx; font:16rpx Georgia,serif; letter-spacing:3rpx; color:#81745e; }
+.project-group { display:flex; align-items:center; }
+.project-group + .project-group { margin-top:42rpx; }
+.photos { flex:none; width:360rpx; height:383rpx; margin-right:47rpx; }
+.photo,.photo image { display:block; width:100%; height:100%; }
+.Style { flex-direction:row-reverse; }
+.Style .photos { display:flex; align-items:flex-end; width:429rpx; height:336rpx; margin:0 0 0 26rpx; }
+.swatches { width:162rpx; height:208rpx; margin-right:12rpx; }
+.gown { width:255rpx; }
+.Life .photos { width:323rpx; height:368rpx; margin-right:44rpx; }
+.links { flex:1; min-width:0; }
+.chapter { margin-bottom:13rpx; font:italic 35rpx/1.2 "Baskerville",Georgia,serif; color:#8c7153; }
+.chapter text { margin-right:20rpx; font:20rpx Georgia,serif; letter-spacing:1rpx; }
+.project { display:flex; align-items:center; min-height:76rpx; font-size:28rpx; letter-spacing:1.4rpx; line-height:1.4; font-weight:500; }
+.arrow { flex:none; width:14rpx; height:14rpx; margin-left:18rpx; border:solid #9b8364; border-width:1px 1px 0 0; position:relative; }
+.arrow::before { content:""; position:absolute; right:0; top:0; width:19rpx; height:1px; background:#9b8364; transform-origin:right top; transform:rotate(-45deg); }
+@media (max-width:345px) {
+  .project-group + .project-group { margin-top:32rpx; }
+  .heading { padding-bottom:30rpx; }
+  .project { min-height:34px; font-size:13px; }
+  .chapter { margin-bottom:10rpx; }
+}
+.empty { padding:32rpx; }
+.extra { margin-top:16rpx; }
+.pressed,.photo:active { opacity:.6; }
+.story { position:relative; background:#fbf3e9; color:#263f36; padding:46rpx 38rpx; line-height:1.4; min-height:222rpx; overflow:hidden; }
 .story-art { position:absolute; right:0; top:0; width:35%; height:215rpx; }
 .story-heading,.story-line,.solar,.read { position:relative; }
 .story-heading { font-size:22rpx; }
@@ -211,7 +231,7 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 .story-line { margin:18rpx 0 10rpx; font-size:34rpx; }
 .read { font-size:19rpx; text-decoration:underline; }
 .solar { margin-top:12rpx; max-width:64%; font-size:18rpx; }
-.story-pressed,.hotspot:active,.art-label:active { opacity:.83; }
+.story-pressed { opacity:.83; }
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,250,248,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
 .greet-card{width:640rpx;max-width:100%;padding:52rpx 40rpx 44rpx;display:flex;flex-direction:column;align-items:center;gap:20rpx;background:var(--card-surface);border:1rpx solid var(--rule);box-shadow:0 24rpx 70rpx rgba(37,37,37,.12);animation:greet-in .45s ease-out}
