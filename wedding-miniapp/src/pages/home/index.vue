@@ -140,29 +140,31 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 <template>
   <view class="home-root">
     <HomeCover :pending="!home && !error" :photos="home ? (home.miniappCarousel || []) : undefined" @explore="explore" />
-    <view id="projects" class="projects">
-      <view v-if="loading && !home" class="empty">正在加载项目…</view>
-      <view v-else-if="error && !home" class="empty">{{ error }}<button @tap="load">重新加载</button></view>
-      <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
-      <view v-else class="painting">
-        <image class="paper" src="/static/home-art/paper.jpg" mode="scaleToFill" />
-        <view class="heading">探索项目 <text>SERVICES</text></view>
-        <block v-for="item in illustrated" :key="item.id">
-          <view class="illustration" :style="item.slot.imageStyle">
-            <image v-if="item.slot.art !== 'portrait'" :src="'/static/home-art/' + item.slot.art + '.jpg'" mode="scaleToFill" />
-            <view class="hotspot" :class="item.slot.art" role="button" :aria-label="item.name" @tap="openCategory(item.id)" />
-          </view>
-          <view class="art-label" :style="item.slot.labelStyle" role="button" @tap="openCategory(item.id)">{{ item.slot.art === 'salon' ? '女性成长\n主题沙龙' : item.name }}</view>
-        </block>
+    <view id="projects" class="explore-section">
+      <view class="projects">
+        <view v-if="loading && !home" class="empty">正在加载项目…</view>
+        <view v-else-if="error && !home" class="empty">{{ error }}<button @tap="load">重新加载</button></view>
+        <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
+        <view v-else class="painting">
+          <image class="paper" src="/static/home-art/paper.jpg" mode="scaleToFill" />
+          <view class="heading">探索项目 <text>SERVICES</text></view>
+          <block v-for="item in illustrated" :key="item.id">
+            <view class="illustration" :style="item.slot.imageStyle">
+              <image v-if="item.slot.art !== 'portrait'" :src="'/static/home-art/' + item.slot.art + '.jpg'" mode="scaleToFill" />
+              <view class="hotspot" :class="item.slot.art" role="button" :aria-label="item.name" @tap="openCategory(item.id)" />
+            </view>
+            <view class="art-label" :style="item.slot.labelStyle" role="button" @tap="openCategory(item.id)">{{ item.slot.art === 'salon' ? '女性成长\n主题沙龙' : item.name }}</view>
+          </block>
+        </view>
+        <view v-for="item in additional" :key="item.id" class="extra" role="button" @tap="openCategory(item.id)">{{ item.name }} →</view>
       </view>
-      <view v-for="item in additional" :key="item.id" class="extra" role="button" @tap="openCategory(item.id)">{{ item.name }} →</view>
-    </view>
-    <view class="story" hover-class="story-pressed" @tap="about" role="button">
-      <image class="story-art" src="/static/home-art/story.jpg" mode="aspectFit" />
-      <view class="story-heading"><text class="seal">糖</text> │ 关于糖诗 <text class="year">ZHOUKOU · 2015</text></view>
-      <view class="story-line">从一袭嫁衣，到每天的穿搭</view>
-      <view class="read">糖诗历程 →</view>
-      <view v-if="solar?.line" class="solar">{{ solar.name }} · {{ solar.line }}</view>
+      <view class="story" hover-class="story-pressed" @tap="about" role="button">
+        <image class="story-art" src="/static/home-art/story.jpg" mode="aspectFit" />
+        <view class="story-heading"><text class="seal">糖</text> │ 关于糖诗 <text class="year">ZHOUKOU · 2015</text></view>
+        <view class="story-line">从一袭嫁衣，到每天的穿搭</view>
+        <view class="read">糖诗历程 →</view>
+        <view v-if="solar?.line" class="solar">{{ solar.name }} · {{ solar.line }}</view>
+      </view>
     </view>
 
   <view v-if="greetOpen" class="greet-veil"></view>
@@ -181,6 +183,10 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
+.explore-section { min-height:100vh; background:#fbf3e9; }
+/* #ifdef H5 */
+.explore-section { min-height:calc(100vh - var(--window-bottom)); min-height:calc(100dvh - var(--window-bottom)); }
+/* #endif */
 .projects,.story { background:#fbf3e9; color:#263f36; }
 .painting { position:relative; width:100%; height:1232.33rpx; }
 .paper,.illustration image { display:block; width:100%; height:100%; }
