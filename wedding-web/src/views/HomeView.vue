@@ -14,7 +14,7 @@ import {
 } from '@lucide/vue'
 import { publicApi } from '../api/public'
 import brandMark from '../assets/brand/mark-dark.svg'
-import storyWatercolor from '../assets/brand/story-watercolor.png'
+import storyPortrait from '../assets/brand/story-portrait.png'
 import BrandLogo from '../components/BrandLogo.vue'
 import FavoriteButton from '../components/FavoriteButton.vue'
 import { useCustomerAuthStore } from '../stores/customerAuth'
@@ -562,7 +562,7 @@ function formatDate(value) {
           </div>
           <h2 id="story-heading">从一袭嫁衣，<br />到每天的穿搭</h2>
         </div>
-        <img class="brand-story-watercolor" :src="storyWatercolor" alt="" loading="lazy" />
+        <img class="brand-story-portrait" :src="storyPortrait" alt="" loading="lazy" />
         <div v-if="aboutSummary || solarTermCaption" class="brand-story-copy">
           <p v-if="aboutSummary">{{ aboutSummary }}</p>
           <p v-if="solarTermCaption" class="brand-story-season">{{ solarTermCaption }}</p>
@@ -781,9 +781,9 @@ function formatDate(value) {
   font-family: var(--album-serif);
   font-size: clamp(30px, 3.15vw, 48px);
 }
-.brand-story-watercolor {
+.brand-story-portrait {
   width: min(100%, 210px);
-  aspect-ratio: 113 / 120;
+  aspect-ratio: 1;
   object-fit: contain;
   justify-self: center;
 }
