@@ -16,10 +16,18 @@ let greetTimer = 0
 let greetHideTimer = 0
 let playStartedAt = 0
 const pageProxy = getCurrentInstance()?.proxy
-const projectIcons = {
-  主题妆造: 'eye', 美妆私教: 'brush', 色彩分析: 'color', 风格诊断: 'face',
-  服装搭配: 'hanger', 女子瑜伽: 'yoga', 摄影摄像: 'camera', 空间收纳: 'box',
-  美甲美睫: 'nails', 女性成长主题沙龙: 'salon', 婚礼定制: 'bride',
+const artSlots = {
+  '主题妆造': { art: 'eye', imageStyle: 'left:22.2414%;top:6.6107%;width:20.6897%;height:8.1847%', labelStyle: 'left:7.7586%;top:9.2340%;width:15.0000%;height:4.1973%' },
+  '美妆私教': { art: 'brush', imageStyle: 'left:52.9310%;top:2.6233%;width:33.6207%;height:8.6044%', labelStyle: 'left:65.3448%;top:8.7093%;width:15.1724%;height:4.0923%' },
+  '色彩分析': { art: 'palette', imageStyle: 'left:68.4483%;top:13.4313%;width:24.4828%;height:9.4439%', labelStyle: 'left:82.0690%;top:20.2518%;width:14.8276%;height:3.7775%' },
+  '风格诊断': { art: 'portrait', imageStyle: 'left:30.1724%;top:16.3694%;width:36.8966%;height:14.3757%', labelStyle: 'left:60.3448%;top:30.2204%;width:15.8621%;height:4.1973%' },
+  '服装搭配': { art: 'dress', imageStyle: 'left:2.0690%;top:20.5666%;width:25.6897%;height:20.5666%', labelStyle: 'left:20.5172%;top:37.2508%;width:14.8276%;height:3.9874%' },
+  '女子瑜伽': { art: 'yoga', imageStyle: 'left:63.4483%;top:31.8993%;width:28.9655%;height:9.8636%', labelStyle: 'left:81.7241%;top:41.1333%;width:15.3448%;height:3.9874%' },
+  '摄影摄像': { art: 'camera', imageStyle: 'left:3.6207%;top:45.9601%;width:29.8276%;height:12.8017%', labelStyle: 'left:33.2759%;top:50.0525%;width:15.1724%;height:4.0923%' },
+  '空间收纳': { art: 'basket', imageStyle: 'left:55.5172%;top:49.5278%;width:26.7241%;height:10.2833%', labelStyle: 'left:81.3793%;top:51.9412%;width:15.3448%;height:4.1973%' },
+  '美甲美睫': { art: 'nails', imageStyle: 'left:4.8276%;top:60.9654%;width:30.3448%;height:13.9559%', labelStyle: 'left:23.6207%;top:68.2057%;width:15.3448%;height:4.3022%' },
+  '女性成长主题沙龙': { art: 'salon', imageStyle: 'left:48.9655%;top:66.9465%;width:32.9310%;height:14.6905%', labelStyle: 'left:81.5517%;top:70.7240%;width:15.3448%;height:6.7156%' },
+  '婚礼定制': { art: 'rings', imageStyle: 'left:30.0000%;top:81.8468%;width:28.4483%;height:10.1784%', labelStyle: 'left:40.5172%;top:88.6674%;width:15.6897%;height:4.0923%' },
 }
 const aliases = { 女子塑形: '女子瑜伽', 女子塑性: '女子瑜伽', 化妆培训: '美妆私教' }
 const categories = ref([])
@@ -28,24 +36,13 @@ const projects = computed(() => {
   // V47 hides the salon on the website. Only link it when publicly active.
   const salon = categories.value.find(item => item.name === '女性成长主题沙龙')
   if (salon && !items.some(item => item.id === salon.id)) items.push(salon)
-  return items.map(item => {
+  return items.filter(item => item.id != null).map(item => {
     const name = aliases[item.name] || item.name
-    return { id: item.id, name, icon: projectIcons[name] || 'eye' }
-  }).sort((a, b) => Number(a.icon === 'bride') - Number(b.icon === 'bride'))
+    return { id: item.id, name, slot: artSlots[name] }
+  })
 })
-
-const studies = computed(() => {
-  const ordinary = projects.value.filter(item => item.icon !== 'bride')
-  const pairs = []
-  for (let i = 0; i < ordinary.length; i += 2) pairs.push(ordinary.slice(i, i + 2))
-  return pairs
-})
-const weddings = computed(() => projects.value.filter(item => item.icon === 'bride'))
-let markTop = 18
-// #ifdef MP-WEIXIN
-const capsule = uni.getMenuButtonBoundingClientRect()
-markTop = capsule.height ? capsule.top : (uni.getSystemInfoSync().statusBarHeight || 0) + 8
-// #endif
+const illustrated = computed(() => projects.value.filter(item => item.slot))
+const additional = computed(() => projects.value.filter(item => !item.slot))
 
 function explore() { uni.pageScrollTo({ selector: '#projects', duration: 400 }) }
 function about() { uni.switchTab({ url: '/pages/about/index' }) }
@@ -58,6 +55,7 @@ async function load() {
   try {
     const data = await request('/public/home')
     if (version !== loadVersion) return
+    categories.value = []
     home.value = data
     if (!home.value.about?.offerings?.some(item => item.name === '女性成长主题沙龙')) {
       request('/public/content/categories').then(active => {
@@ -143,34 +141,27 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
   <view class="home-root">
     <HomeCover :pending="!home && !error" :photos="home ? (home.miniappCarousel || []) : undefined" @explore="explore" />
     <view id="projects" class="projects">
-      <image class="project-mark" :style="{ top: markTop + 'px' }" src="/static/brand/tangshi-lockup-2026-light.png" mode="aspectFit" aria-label="糖诗美学" />
-      <view class="heading" :style="{ paddingTop: (markTop + 58) + 'px' }">探索项目</view>
-      <view class="english">SERVICES</view>
       <view v-if="loading && !home" class="empty">正在加载项目…</view>
-      <view v-else-if="error && !home" class="empty">{{ error }}<button class="link" @tap="load">重新加载</button></view>
+      <view v-else-if="error && !home" class="empty">{{ error }}<button @tap="load">重新加载</button></view>
       <view v-else-if="!projects.length" class="empty">项目正在整理中</view>
-      <view v-else class="composition">
-        <view v-for="(pair, index) in studies" :key="pair[0].id" class="study" :class="{ returning: index % 2 === 1 }">
-          <view v-if="index % 3 !== 1" class="sprig" aria-hidden="true"><view /><view /><view /></view>
-          <view v-for="item in pair" :key="item.id" class="cell" role="button" :aria-label="item.name"
-            hover-class="cell-pressed" :hover-stay-time="120" @tap="openCategory(item.id)">
-            <image class="illustration" :class="item.icon" :src="'/static/services/' + item.icon + '.png'" mode="aspectFit" />
-            <text class="service-name">{{ item.name }}</text>
+      <view v-else class="painting">
+        <image class="paper" src="/static/home-art/paper.jpg" mode="scaleToFill" />
+        <view class="heading">探索项目 <text>SERVICES</text></view>
+        <block v-for="item in illustrated" :key="item.id">
+          <view class="illustration" :style="item.slot.imageStyle">
+            <image v-if="item.slot.art !== 'portrait'" :src="'/static/home-art/' + item.slot.art + '.jpg'" mode="scaleToFill" />
+            <view class="hotspot" :class="item.slot.art" role="button" :aria-label="item.name" @tap="openCategory(item.id)" />
           </view>
-        </view>
-        <view v-for="item in weddings" :key="item.id" class="cell wedding" role="button" :aria-label="item.name"
-          hover-class="cell-pressed" :hover-stay-time="120" @tap="openCategory(item.id)">
-          <image class="bride" src="/static/services/bride.png" mode="aspectFit" />
-          <view class="wedding-copy">{{ item.name }}<view class="wedding-en">WEDDING PLANNING</view></view>
-        </view>
+          <view class="art-label" :style="item.slot.labelStyle" role="button" @tap="openCategory(item.id)">{{ item.slot.art === 'salon' ? '女性成长\n主题沙龙' : item.name }}</view>
+        </block>
       </view>
+      <view v-for="item in additional" :key="item.id" class="extra" role="button" @tap="openCategory(item.id)">{{ item.name }} →</view>
     </view>
-    <view class="story brand-copy" hover-class="story-pressed" @tap="about" role="button">
-      <view class="story-heading">
-        <view class="brand-title">关于糖诗</view>
-        <text class="read">糖诗历程 <text class="arrow">→</text></text>
-      </view>
-      <view class="story-line">从婚礼到日常，陪你找到自己的风格。</view>
+    <view class="story" hover-class="story-pressed" @tap="about" role="button">
+      <image class="story-art" src="/static/home-art/story.jpg" mode="aspectFit" />
+      <view class="story-heading"><text class="seal">糖</text> │ 关于糖诗 <text class="year">ZHOUKOU · 2015</text></view>
+      <view class="story-line">从一袭嫁衣，到每天的穿搭</view>
+      <view class="read">糖诗历程 →</view>
       <view v-if="solar?.line" class="solar">{{ solar.name }} · {{ solar.line }}</view>
     </view>
 
@@ -190,43 +181,31 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
 
 <style scoped>
 .home-root { background:var(--paper); color:var(--ink); font-family:"Songti SC","STSong","Noto Serif CJK SC",serif; }
-.projects,.story { background:#faf9f5; color:#384d40; }
-.projects { position:relative; text-align:center; padding-bottom:22px; }
-.project-mark { position:absolute; left:20px; width:114px; height:31px; }
-.heading { font-size:26px; line-height:1.4; letter-spacing:.12em; }
-.english { margin:2px 0 16px; font:11px/1.5 Baskerville,Georgia,serif; letter-spacing:.28em; }
-.composition { max-width:560px; margin:auto; }
-.study { position:relative; display:flex; align-items:flex-start; gap:10px; padding:4px 5% 8px; }
-.study.returning { flex-direction:row-reverse; }
-.study:nth-child(4n+1) { padding-right:20%; background:radial-gradient(ellipse at 20% 32%,#f7e9df 0%,transparent 37%); }
-.study:nth-child(4n+2) { padding-left:22%; background:radial-gradient(ellipse at 83% 36%,#f5f0dc,transparent 46%); }
-.study:nth-child(4n+3) { padding-right:14%; background:radial-gradient(ellipse at 25% 32%,#f8ebe5,transparent 45%); }
-.study:nth-child(4n) { padding-left:10%; background:radial-gradient(ellipse at 70% 40%,#eef0e6,transparent 48%); }
-.cell { display:flex; position:relative; flex:1; min-width:0; flex-direction:column; align-items:center; justify-content:center; font-size:16px; line-height:1.55; transition:opacity 120ms; }
-.study .cell + .cell { margin-top:34px; }
-.study .cell { max-width:52%; }
-.illustration { width:100%; height:76px; }
-.illustration.eye,.illustration.camera,.illustration.salon { height:92px; }
-.illustration.brush,.illustration.hanger,.illustration.nails { height:66px; }
-.service-name { max-width:100%; overflow-wrap:anywhere; }
-.sprig { pointer-events:none; position:absolute; top:16px; right:7%; width:1px; height:49px; background:#c7ceb9; transform:rotate(42deg); }
-.returning .sprig { right:auto; left:8%; transform:rotate(-38deg); }
-.sprig view { position:absolute; left:0; top:0; width:6px; height:14px; border-radius:100% 0; background:#c7ceb9; }
-.sprig view:nth-child(2) { top:14px; left:-6px; transform:scaleX(-1); }
-.sprig view:last-child { top:25px; }
-.cell.wedding { flex-direction:row; gap:8px; padding:12px 6%; margin-top:8px; background:radial-gradient(ellipse at 55% 55%,#f4e5d8,transparent 74%); }
-.bride { width:58%; height:clamp(120px,36vw,170px); }
-.wedding-copy { font-size:23px; letter-spacing:.08em; }
-.wedding-en { font:10px/2 Baskerville,Georgia,serif; letter-spacing:.09em; }
-.cell-pressed { opacity:.68; }
-.story { padding:0 5% 30px; }
-.story-heading { border-top:1px solid #deded4; padding-top:14px; }
-.story-pressed { background:var(--surface); }
-.story-heading { display:flex; justify-content:space-between; align-items:center; }
-.read { display:flex; align-items:center; gap:8px; min-height:44px; color:var(--accent); font-size:14px; }
-.arrow { font:20px Georgia,serif; }
-.story-line,.solar { font-size:14px; color:var(--subtle); }
-.solar { margin-top:12px; }
+.projects,.story { background:#fbf3e9; color:#263f36; }
+.painting { position:relative; width:100%; height:1232.33rpx; }
+.paper,.illustration image { display:block; width:100%; height:100%; }
+.heading,.illustration,.hotspot,.art-label { position:absolute; }
+.hotspot { inset:12%; }
+.hotspot.brush { inset:15% 18% 30% 10%; }
+.hotspot.palette { inset:8% 6% 30%; }
+.hotspot.yoga { inset:28% 8% 9%; }
+.hotspot.dress { inset:6% 10% 22%; }
+.hotspot.nails { inset:7% 7% 52%; }
+.hotspot.rings { inset:8% 7% 34%; }
+.heading { top:1.4%; left:4%; font-size:34rpx; letter-spacing:3rpx; }
+.heading text,.year { font: bold 14rpx Georgia,serif; letter-spacing:4rpx; }
+.art-label { white-space:pre-line; z-index:1; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.16; font-size:23rpx; font-weight:600; }
+.empty,.extra { padding:32rpx; }
+.story { position:relative; padding:26rpx 32rpx; min-height:162rpx; overflow:hidden; }
+.story-art { position:absolute; right:0; top:0; width:35%; height:215rpx; }
+.story-heading,.story-line,.solar,.read { position:relative; }
+.story-heading { font-size:22rpx; }
+.seal { background:#a23d25; color:#fff5da; border-radius:5rpx; padding:1rpx 4rpx; }
+.year { font-size:11rpx; letter-spacing:2rpx; }
+.story-line { margin:18rpx 0 10rpx; font-size:34rpx; }
+.read { font-size:19rpx; text-decoration:underline; }
+.solar { margin-top:12rpx; max-width:64%; font-size:18rpx; }
+.story-pressed,.hotspot:active,.art-label:active { opacity:.83; }
 .greet-veil{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;background:rgba(250,250,248,.78);pointer-events:none}
 .greet{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:10000;display:flex;align-items:center;justify-content:center;padding:0 48rpx 8vh;box-sizing:border-box;pointer-events:none}
 .greet-card{width:640rpx;max-width:100%;padding:52rpx 40rpx 44rpx;display:flex;flex-direction:column;align-items:center;gap:20rpx;background:var(--card-surface);border:1rpx solid var(--rule);box-shadow:0 24rpx 70rpx rgba(37,37,37,.12);animation:greet-in .45s ease-out}
