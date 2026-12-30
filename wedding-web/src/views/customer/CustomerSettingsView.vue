@@ -77,10 +77,12 @@ async function changePassword() {
         <p>Account settings</p>
         <h1>账号设置</h1>
       </div>
+      <RouterLink to="/">返回官网</RouterLink>
+      <button type="button" @click="auth.logout(); $router.replace({ name: 'home' })">退出登录</button>
     </section>
 
     <section v-if="auth.setupRequired" class="customer-context-notice warning">
-      管理员已重置您的密码。继续使用客户中心前，请先设置只有您本人知道的新密码。
+      管理员已重置您的密码。继续使用账号前，请先设置只有您本人知道的新密码。
     </section>
 
     <p v-if="errorMessage" class="customer-form-message error" role="alert">{{ errorMessage }}</p>

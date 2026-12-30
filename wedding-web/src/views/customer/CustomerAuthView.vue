@@ -24,6 +24,12 @@ const auth = useCustomerAuthStore()
 const submitting = ref(false)
 const passwordVisible = ref(false)
 const errorMessage = ref('')
+const returnTo = computed(() => {
+  const path = route.query.redirect
+  if (typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')
+      && ['home', 'collection-detail', 'reviews', 'customer-settings'].includes(router.resolve(path).name)) return path
+  return { name: 'home' }
+})
 const isRegister = computed(() => route.name === 'customer-register')
 const form = reactive({
   mobile: '',
@@ -59,7 +65,7 @@ async function submit() {
         nickname: form.nickname.trim(),
         password: form.password,
       })
-      await router.replace({ name: 'customer-feedback' })
+      await router.replace(returnTo.value)
     } else {
       const user = await auth.login({
         mobile: form.mobile.trim(),
@@ -67,7 +73,7 @@ async function submit() {
       })
       const destination = user.setupRequired
         ? { name: 'customer-settings' }
-        : (route.query.redirect || { name: 'customer-feedback' })
+        : returnTo.value
       await router.replace(destination)
     }
   } catch (error) {
@@ -90,8 +96,8 @@ async function submit() {
         <BrandLogo light />
       </RouterLink>
       <div class="customer-auth-caption">
-        <span>糖诗美学 · 客户中心</span>
-        <strong>登录后查看账号和评价记录。</strong>
+        <span>糖诗美学</span>
+        <strong>登录后即可收藏喜欢的作品。</strong>
       </div>
     </section>
 
@@ -102,7 +108,7 @@ async function submit() {
       </RouterLink>
       <div class="customer-auth-heading">
         <p>{{ isRegister ? '创建客户账号' : '欢迎回来' }}</p>
-        <h1>{{ isRegister ? '注册客户中心' : '登录客户中心' }}</h1>
+        <h1>{{ isRegister ? '注册账号' : '账号登录' }}</h1>
       </div>
 
       <form class="customer-auth-form" @submit.prevent="submit">
@@ -188,7 +194,7 @@ async function submit() {
 
       <p class="customer-auth-switch">
         {{ isRegister ? '已经注册？' : '还没有客户账号？' }}
-        <RouterLink :to="{ name: isRegister ? 'customer-login' : 'customer-register' }">
+        <RouterLink :to="{ name: isRegister ? 'customer-login' : 'customer-register', query: route.query }">
           {{ isRegister ? '直接登录' : '立即注册' }}
         </RouterLink>
       </p>

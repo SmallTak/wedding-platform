@@ -17,8 +17,10 @@ import brandMark from '../assets/brand/mark-dark.svg'
 import storyWatercolor from '../assets/brand/story-watercolor.png'
 import BrandLogo from '../components/BrandLogo.vue'
 import FavoriteButton from '../components/FavoriteButton.vue'
+import { useCustomerAuthStore } from '../stores/customerAuth'
 import { useCustomerFavoritesStore } from '../stores/customerFavorites'
 
+const auth = useCustomerAuthStore()
 const menuOpen = ref(false)
 const searchOpen = ref(false)
 const searchTrigger = ref(null)
@@ -373,9 +375,6 @@ function formatDate(value) {
       </nav>
 
       <div class="header-actions">
-        <RouterLink class="customer-link" :to="{ name: 'customer-feedback' }">
-          客户中心 <ArrowRight :size="22" :stroke-width="1" />
-        </RouterLink>
         <button
           ref="searchTrigger"
           class="icon-button"
@@ -592,7 +591,7 @@ function formatDate(value) {
         <a href="#works">作品集</a>
         <a href="#story">关于糖诗</a>
         <RouterLink :to="{ name: 'reviews' }">客户评价</RouterLink>
-        <RouterLink :to="{ name: 'customer-feedback' }">客户中心</RouterLink>
+        <RouterLink v-if="auth.token" :to="{ name: 'customer-settings' }">账号设置</RouterLink>
       </nav>
       <span>© 2026 糖诗美学</span>
       <a class="site-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026046322号</a>
@@ -840,8 +839,6 @@ function formatDate(value) {
   .brand { min-width: 0; }
   .brand :deep(.tangshi-logo-img) { height: 32px; object-fit: contain; object-position: left; }
   .header-actions { gap: 4px; }
-  .customer-link { font-size: 13px; white-space: nowrap; }
-  .customer-link svg { display: none; }
   .search-bar { top: 68px; }
   .hero-section { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .cover-intro { padding: 12px 0 0; gap: 8px; }

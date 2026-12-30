@@ -73,36 +73,15 @@ const router = createRouter({
       meta: { title: '客户注册', customerGuest: true },
     },
     {
+      path: '/customer/settings',
+      name: 'customer-settings',
+      component: () => import('../views/customer/CustomerSettingsView.vue'),
+      meta: { title: '账号设置', customer: true },
+    },
+    {
       path: '/customer',
-      component: () => import('../layouts/CustomerCenterLayout.vue'),
-      meta: { customer: true },
-      children: [
-        { path: '', redirect: { name: 'customer-feedback' } },
-        {
-          path: 'messages',
-          name: 'customer-messages',
-          component: () => import('../views/customer/CustomerMessagesView.vue'),
-          meta: { title: '站内消息', customer: true },
-        },
-        {
-          path: 'feedback',
-          name: 'customer-feedback',
-          component: () => import('../views/customer/CustomerFeedbackView.vue'),
-          meta: { title: '我的评价', customer: true },
-        },
-        {
-          path: 'favorites',
-          name: 'customer-favorites',
-          component: () => import('../views/customer/CustomerFavoritesView.vue'),
-          meta: { title: '我的收藏', customer: true },
-        },
-        {
-          path: 'settings',
-          name: 'customer-settings',
-          component: () => import('../views/customer/CustomerSettingsView.vue'),
-          meta: { title: '账号设置', customer: true },
-        },
-      ],
+      alias: ['/customer/feedback', '/customer/messages', '/customer/favorites'],
+      redirect: { name: 'home' },
     },
     {
       path: '/:pathMatch(.*)*',
@@ -128,7 +107,7 @@ const router = createRouter({
 })
 
 /**
- * 客户中心路由守卫：访客页（登录/注册）在已登录时跳回客户中心；
+ * 已登录用户访问登录或注册页时回到首页，首次改密除外。
  * 受保护页未登录跳登录并带回跳地址；资料未完善时强制先去账号设置。
  */
 router.beforeEach(async (to) => {
@@ -140,7 +119,7 @@ router.beforeEach(async (to) => {
       if (!auth.user) await auth.fetchCurrentUser()
       return auth.setupRequired
         ? { name: 'customer-settings' }
-        : { name: 'customer-feedback' }
+        : { name: 'home' }
     } catch {
       auth.logout()
       return true
