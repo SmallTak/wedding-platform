@@ -1,13 +1,13 @@
 <script setup>
-import { computed, getCurrentInstance, nextTick, ref } from 'vue'
+import { getCurrentInstance, nextTick, ref } from 'vue'
 import { onPageScroll, onPullDownRefresh, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import HomeCover from '../../components/HomeCover.vue'
 import { request, session, ensureLogin } from '../../lib/api'
-import { buildHomeCatalog } from '../../lib/home-catalog'
+import { loadHomeCatalog } from '../../lib/home-catalog'
 import { openCategory } from '../../lib/references'
 import { refreshFavorites } from '../../lib/favorites'
 
-const home = ref(null), loading = ref(false), error = ref('')
+const home = ref(null), catalog = ref(null), error = ref('')
 const birthday = ref(null)
 const solar = ref(null)
 const greetOpen = ref(false)
@@ -17,8 +17,6 @@ let greetTimer = 0
 let greetHideTimer = 0
 let playStartedAt = 0
 const pageProxy = getCurrentInstance()?.proxy
-const categories = ref([])
-const catalog = computed(() => buildHomeCatalog(home.value?.about?.offerings || [], categories.value))
 
 // 自定义导航栏：让标题在微信胶囊左侧对齐，滑出深色封面后改用深色状态栏文字。
 let headingStyle = {}
@@ -50,20 +48,15 @@ function about() { uni.switchTab({ url: '/pages/about/index' }) }
 let loadVersion = 0
 async function load() {
   const version = ++loadVersion
-  loading.value = true
   error.value = ''
   try {
     const data = await request('/public/home')
     if (version !== loadVersion) return
-    categories.value = []
     home.value = data
-    if (!home.value.about?.offerings?.some(item => item.name === '女性成长主题沙龙')) {
-      request('/public/content/categories').then(active => {
-        if (version === loadVersion) categories.value = active
-      }).catch(() => {})
-    }
+    // 封面先展示。返回首页时保留原列表，等补充分类到齐再一次替换，避免 Life 跳行。
+    const next = await loadHomeCatalog(data.about?.offerings || [], () => request('/public/content/categories'), catalog.value)
+    if (version === loadVersion) catalog.value = next
   } catch (e) { if (version === loadVersion) error.value = e.message }
-  finally { if (version === loadVersion) loading.value = false }
 }
 function findConfetti() {
   const page = getCurrentPages().slice(-1)[0]
@@ -140,8 +133,8 @@ onShareAppMessage(() => ({ title: '糖诗美学｜重要场合 找糖诗', path:
     <HomeCover :pending="!home && !error" :photos="home ? (home.miniappCarousel || []) : undefined" @explore="explore" />
     <view id="projects" class="explore-section">
       <view class="projects">
-        <view v-if="loading && !home" class="empty">正在加载项目…</view>
-        <view v-else-if="error && !home" class="empty">{{ error }}<button @tap="load">重新加载</button></view>
+        <view v-if="error && !catalog" class="empty">{{ error }}<button @tap="load">重新加载</button></view>
+        <view v-else-if="!catalog" class="empty">正在加载项目…</view>
         <view v-else-if="!catalog.sections.length && !catalog.additional.length" class="empty">项目正在整理中</view>
         <template v-else>
           <view class="heading" :style="headingStyle">探索项目<text>SERVICES</text></view>

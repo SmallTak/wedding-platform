@@ -1,3 +1,4 @@
+const salonName = '女性成长主题沙龙'
 const groups = [
   {
     title: 'Beauty',
@@ -11,8 +12,8 @@ const groups = [
   },
   {
     title: 'Life',
-    names: ['女子瑜伽', '空间收纳', '女性成长主题沙龙', '婚礼定制'],
-    photos: [{ asset: 'gathering', name: '女性成长主题沙龙' }],
+    names: ['女子瑜伽', '空间收纳', salonName, '婚礼定制'],
+    photos: [{ asset: 'gathering', name: salonName }],
   },
 ]
 const aliases = new Map([['女子塑形', '女子瑜伽'], ['女子塑性', '女子瑜伽'], ['化妆培训', '美妆私教']])
@@ -27,7 +28,7 @@ export function buildHomeCatalog(offerings = [], categories = []) {
   }
   offerings.forEach(add)
   // 官网不展示沙龙，小程序仅在公开分类中仍有该项时补上。
-  add(categories.find(item => item.name === '女性成长主题沙龙'))
+  add(categories.find(item => item.name === salonName))
 
   const extra = new Map(active)
   const sections = []
@@ -42,4 +43,18 @@ export function buildHomeCatalog(offerings = [], categories = []) {
     })
   }
   return { sections, additional: [...extra.values()] }
+}
+
+export async function loadHomeCatalog(offerings, fetchCategories, previous) {
+  if (offerings.some(item => item?.name === salonName && item.id != null)) {
+    return buildHomeCatalog(offerings)
+  }
+  let categories
+  try {
+    categories = await fetchCategories()
+  } catch {
+    // 网络失败不能当成分类下架。首次加载没有旧数据时，仍展示首页已返回的项目。
+    return previous ?? buildHomeCatalog(offerings)
+  }
+  return buildHomeCatalog(offerings, categories)
 }
