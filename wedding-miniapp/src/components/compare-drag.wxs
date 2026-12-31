@@ -1,0 +1,59 @@
+// 在视图层按每张图分别锁定手势，横拖时同步截住滚动，竖滑交给页面。
+function start(event, owner) {
+  var state = owner.getState()
+  state.active = event.touches.length === 1
+  if (!state.active) return
+  var touch = event.touches[0]
+  state.x = touch.clientX
+  state.y = touch.clientY
+  state.axis = ''
+  var box = event.currentTarget.dataset
+  state.left = +box.left
+  state.width = +box.width
+}
+
+function paint(node, state, x) {
+  if (!(state.width > 0)) return
+  var ratio = Math.max(0, Math.min(1, (x - state.left) / state.width))
+  if (ratio <= 0.38) state.hint = true
+  if (ratio >= 0.55) state.hint = false
+  node.setStyle({ '--split': ratio * 100 + '%', '--hint': state.hint ? 'block' : 'none' })
+}
+
+function move(event, owner) {
+  var state = owner.getState()
+  if (!state.active || event.touches.length !== 1) {
+    state.active = false
+    return
+  }
+  var touch = event.touches[0]
+  if (!state.axis) {
+    var dx = Math.abs(touch.clientX - state.x)
+    var dy = Math.abs(touch.clientY - state.y)
+    if (Math.max(dx, dy) < 5) return
+    state.axis = dx > dy ? 'x' : 'y'
+  }
+  if (state.axis === 'x') {
+    paint(event.instance, state, touch.clientX)
+    return false
+  }
+}
+
+function end(event, owner) {
+  var state = owner.getState()
+  if (!state.active) return
+  state.active = false
+  if (state.axis === 'y') return
+  var touch = event.changedTouches[0]
+  if (!touch) return
+  var dx = Math.abs(touch.clientX - state.x)
+  var dy = Math.abs(touch.clientY - state.y)
+  if (!state.axis && dy >= 5 && dy >= dx) return
+  paint(event.instance, state, touch.clientX)
+}
+
+function cancel(event, owner) {
+  owner.getState().active = false
+}
+
+module.exports = { start: start, move: move, end: end, cancel: cancel }
